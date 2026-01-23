@@ -1,0 +1,29 @@
+# Chrollo: High-Level Implementation Roadmap
+
+This document outlines the phased development plan for the Chrollo library organization app.
+
+## Phase 1: Core CLI Prototype (No UI/DB)
+- **Goal**: Verify that LiteLLM can accurately extract book data from images.
+- **Backend**: Implement `llm_service.py` with a hardcoded System Prompt (Agentic approach).
+- **Interface**: A CLI script that takes an image path as input and logs JSON output of detected books.
+
+## Phase 2: Persistence Layer
+- **Goal**: Save detected data locally.
+- **Database**: Initialize SQLite using raw SQL via `sqlite3`.
+- **Logic**: Update Phase 1 script to save JSON output into the `books` table automatically.
+
+## Phase 3: Agentic Interface & Rough UI
+- **Goal**: Create the interactive loop.
+- **Frontend**: Basic React chat interface with an attachment button.
+- **Agentic Logic**: The backend combines a System Prompt with dynamic User Input and Image attachments.
+- **Workflow**: Provide a review UI for detected books (with blanks for partial data) unless the user explicitly skips review.
+
+## Phase 4: Verification & Polished UI
+- **Goal**: Improve data quality and UX.
+- **Enrichment**: Use external APIs (e.g., OpenLibrary) to verify books and assign ISBNs.
+- **UI Polish**: Implement status colors (Green = Verified, Red = Review Needed).
+
+## Phase 5: Multi-User & Security
+- **Goal**: Support multiple accounts.
+- **Database**: Add `users` table and link `books` via `user_id`.
+- **Auth**: Implement secure login/session management and signup UI.
