@@ -3,14 +3,14 @@
 # Default target
 help:
 	@echo "Available targets:"
-	@echo "  install   Install backend dependencies using uv"
+	@echo "  install   Install/sync backend dependencies using uv"
 	@echo "  lint      Lint backend code using uvx ruff"
 	@echo "  format    Format backend code using uvx ruff"
 	@echo "  test      Run backend tests using pytest"
 	@echo "  clean     Clean up temporary files"
 
 install:
-	uv pip install -r backend/requirements.txt
+	uv sync
 
 lint:
 	uvx ruff check backend
