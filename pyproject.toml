@@ -17,3 +17,8 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "B", "C4"]
 ignore = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]
