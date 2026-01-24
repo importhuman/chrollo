@@ -1,5 +1,6 @@
 from backend.app.schemas import Book, DetectionResult
 
+
 def test_book_schema():
     book = Book(title="The Hobbit", author="J.R.R. Tolkien")
     assert book.title == "The Hobbit"
