@@ -1,0 +1,19 @@
+[project]
+name = "chrollo-backend"
+version = "0.1.0"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "litellm",
+    "pydantic",
+    "python-multipart",
+    "python-dotenv",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "B", "C4"]
+ignore = []
