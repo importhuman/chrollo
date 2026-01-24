@@ -1,0 +1,5 @@
+{
+  "python.defaultInterpreterPath": "./.venv/bin/python",
+  "python.analysis.extraPaths": ["./backend"],
+  "python.terminal.activateEnvInSelectedTerminal": true
+}

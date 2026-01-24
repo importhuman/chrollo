@@ -1,7 +1,0 @@
-fastapi
-uvicorn
-litellm
-pydantic
-python-multipart
-python-dotenv
-pytest
