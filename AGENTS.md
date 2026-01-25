@@ -2,6 +2,10 @@
 
 A local-first library organization application.
 
+## General
+- For python, use uv to manage the project.
+- Always use skills when applicable, especially superpowers.
+
 ## Core Features
 - Upload photos of bookshelves or individual books.
 - Automated book detection using Multimodal LLMs (Gemini, Claude, etc.).
