@@ -22,5 +22,5 @@ test:
 	uv run pytest backend/tests -v
 
 clean:
-	rm -rf .pytest_cache .ruff_cache
-	find . -type d \( -name "__pycache__" -o -name ".venv" \) -exec rm -rf {} +
+	rm -rf .pytest_cache .ruff_cache .venv
+	find . -type d -name "__pycache__" -exec rm -rf {} +
