@@ -25,7 +25,7 @@ def encode_image(image_path: str) -> str:
 
 
 def detect_books(
-    image_path: str, model: str = "gemini/gemini-1.5-flash"
+    image_path: str, model: str = "gemini/gemini-3-flash-preview"
 ) -> DetectionResult:
     """Send the image to the LLM and parse the structured response."""
     base64_image = encode_image(image_path)
