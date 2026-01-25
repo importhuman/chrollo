@@ -5,6 +5,20 @@
 
 ---
 
+## 📅 Log: 2026-01-26
+- [x] **Phase 1 - Task 4:** LLM Detection Service
+  - Implemented `detect_books` with the LiteLLM completion call plus schema parsing in `backend/app/services/detection.py`.
+  - Added `backend/tests/test_detection_service.py` coverage that mocks `completion` and verifies the parsed result.
+- [x] **Phase 1 - Task 5:** CLI Tool
+  - Added `backend/cli.py` and `backend/tests/test_cli.py` to expose the detection flow via a CLI and smoke test the usage output.
+  - Documented CLI usage in `README.md` with the exact `uv run python backend/cli.py <path>` command to run from the repo root.
+- Verified CLI successfully detects images via LLM call. Updated default model to gemini-3-flash-preview.
+
+## 📅 Log: 2026-01-25
+- [x] **Phase 1 - Task 3:** Image Encoding Logic
+  - Added `backend/app/services/detection.py` with `encode_image`.
+  - Added `backend/tests/test_detection_service.py` and confirmed it passes via `uv run pytest backend/tests/test_detection_service.py -v`.
+
 ## 📅 Log: 2026-01-24
 - [x] **Phase 1 - Task 1:** Scaffolding and Environment
   - Set up `uv` project, `pyproject.toml`, and `.venv`.
@@ -12,11 +26,6 @@
 - [x] **Phase 1 - Task 2:** Data Schema Validation
   - Implemented Pydantic models for `Book` and `DetectionResult`.
   - Verified via TDD in `backend/tests/test_schemas.py`.
-
-## 📅 Log: 2026-01-25
-- [x] **Phase 1 - Task 3:** Image Encoding Logic
-  - Added `backend/app/services/detection.py` with `encode_image`.
-  - Added `backend/tests/test_detection_service.py` and confirmed it passes via `uv run pytest backend/tests/test_detection_service.py -v`.
 
 ---
 
