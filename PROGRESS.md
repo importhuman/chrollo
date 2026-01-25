@@ -27,7 +27,7 @@
 - [x] Task 2: Data Schema Validation
 - [x] Task 3: Image Encoding Logic
 - [x] Task 4: LLM Detection Service
-- [ ] Task 5: CLI Tool
+- [x] Task 5: CLI Tool
 
 ### [ ] Phase 2: Persistence Layer
 - [ ] SQLite Schema & raw SQL operations
