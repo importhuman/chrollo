@@ -25,8 +25,8 @@
 ### [ ] Phase 1: Core CLI Prototype
 - [x] Task 1: Scaffolding and Environment
 - [x] Task 2: Data Schema Validation
-- [x] Task 3: Image Encoding Logic (Next)
-- [ ] Task 4: LLM Detection Service
+- [x] Task 3: Image Encoding Logic
+- [x] Task 4: LLM Detection Service
 - [ ] Task 5: CLI Tool
 
 ### [ ] Phase 2: Persistence Layer

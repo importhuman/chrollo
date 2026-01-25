@@ -13,7 +13,7 @@ install:
 	uv sync
 
 lint:
-	uvx ruff check backend
+	uvx ruff check --fix backend
 
 format:
 	uvx ruff format backend

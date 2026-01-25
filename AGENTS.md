@@ -4,6 +4,7 @@ A local-first library organization application.
 
 ## General
 - For python, use uv to manage the project.
+- Ensure `make lint` and `make format` always pass.
 - Always use skills when applicable, especially superpowers.
 
 ## Core Features

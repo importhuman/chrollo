@@ -1,4 +1,6 @@
-from backend.app.services.detection import encode_image
+from unittest.mock import MagicMock, patch
+
+from backend.app.services.detection import detect_books, encode_image
 
 
 def test_encode_image(tmp_path):
@@ -9,3 +11,23 @@ def test_encode_image(tmp_path):
 
     assert isinstance(encoded, str)
     assert len(encoded) > 0
+
+
+@patch("backend.app.services.detection.completion")
+def test_detect_books(mock_completion, tmp_path):
+    image_file = tmp_path / "test.jpg"
+    image_file.write_bytes(b"fake-image-data")
+
+    mock_response = MagicMock()
+    mock_choice = MagicMock()
+    mock_choice.message.content = (
+        '{"books": [{"title": "Test Book", "author": "Test Author"}]}'
+    )
+    mock_response.choices = [mock_choice]
+    mock_completion.return_value = mock_response
+
+    result = detect_books(str(image_file))
+
+    assert len(result.books) == 1
+    assert result.books[0].title == "Test Book"
+    assert result.books[0].author == "Test Author"

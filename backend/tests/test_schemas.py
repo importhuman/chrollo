@@ -1,6 +1,7 @@
-from backend.app.schemas import Book, DetectionResult
 import pytest
 from pydantic import ValidationError
+
+from backend.app.schemas import Book, DetectionResult
 
 
 def test_book_schema():
