@@ -7,14 +7,14 @@ from backend.app.schemas import DetectionResult
 SYSTEM_PROMPT = """
 You are a library organization assistant. Your task is to identify books
 from images of bookshelves or individual covers. Extract the title and
-author for every book you can clearly see. Return the results in a strict
-JSON format matching this schema:
+author for every book you can clearly see.
+If a field is unknown, use an empty string instead. Do not invent details.
+Return the results in a strict JSON format matching this schema:
 {
   "books": [
     {"title": "string", "author": "string"}
   ]
 }
-If a field is unknown, use an empty string.
 """
 
 
