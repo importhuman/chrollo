@@ -6,21 +6,30 @@
 ---
 
 ## 📅 Log: 2026-01-26
+- [x] **Phase 2 - Task 1:** SQLite schema & validation test
+  - Added `backend/sql/schema.sql` defining `images`, `detections`, and `books` plus indexes.
+  - Added `backend/tests/test_schema_sql.py` that executes the schema and asserts all tables exist.
+- [x] **Phase 2 - Task 2:** Manual DB initialization workflow
+  - Added `Makefile` target `db-init`, `data` directory ignores, and a CLI test that fails until the schema exists.
+  - Updated `.gitignore` to keep local DB/uploads out of version control.
+- [x] **Phase 2 - Task 3:** Config defaults
+  - Added `backend/app/config.py` with env overrides for `CHROLLO_DB_PATH`/`CHROLLO_UPLOADS_DIR` and tests.
+- [x] **Phase 2 - Task 4:** Storage helper
+  - Added `backend/app/services/storage.py` and `backend/tests/test_storage_service.py` to copy uploads into `data/uploads`.
+- [x] **Phase 2 - Task 5:** Raw SQLite helpers
+  - Added `backend/app/database.py` with connection/check helpers plus insert functions and `backend/tests/test_database.py`.
+
+## 📅 Log: 2026-01-25
+- [x] **Phase 1 - Task 3:** Image Encoding Logic
+  - Added `backend/app/services/detection.py` with `encode_image`.
+  - Added `backend/tests/test_detection_service.py` and confirmed it passes via `uv run pytest backend/tests/test_detection_service.py -v`.
 - [x] **Phase 1 - Task 4:** LLM Detection Service
   - Implemented `detect_books` with the LiteLLM completion call plus schema parsing in `backend/app/services/detection.py`.
   - Added `backend/tests/test_detection_service.py` coverage that mocks `completion` and verifies the parsed result.
 - [x] **Phase 1 - Task 5:** CLI Tool
   - Added `backend/cli.py` and `backend/tests/test_cli.py` to expose the detection flow via a CLI and smoke test the usage output.
   - Documented CLI usage in `README.md` with the exact `uv run python backend/cli.py <path>` command to run from the repo root.
-- [x] **Phase 2 - Task 1:** SQLite schema & validation test
-  - Added `backend/sql/schema.sql` defining `images`, `detections`, and `books` plus indexes.
-  - Added `backend/tests/test_schema_sql.py` that executes the schema and asserts all tables exist.
 - Verified CLI successfully detects images via LLM call. Updated default model to gemini-3-flash-preview.
-
-## 📅 Log: 2026-01-25
-- [x] **Phase 1 - Task 3:** Image Encoding Logic
-  - Added `backend/app/services/detection.py` with `encode_image`.
-  - Added `backend/tests/test_detection_service.py` and confirmed it passes via `uv run pytest backend/tests/test_detection_service.py -v`.
 
 ## 📅 Log: 2026-01-24
 - [x] **Phase 1 - Task 1:** Scaffolding and Environment
@@ -34,7 +43,7 @@
 
 ## 🗺️ Roadmap Overview
 
-### [ ] Phase 1: Core CLI Prototype
+### [x] Phase 1: Core CLI Prototype
 - [x] Task 1: Scaffolding and Environment
 - [x] Task 2: Data Schema Validation
 - [x] Task 3: Image Encoding Logic
@@ -42,7 +51,15 @@
 - [x] Task 5: CLI Tool
 
 ### [ ] Phase 2: Persistence Layer
-- [ ] SQLite Schema & raw SQL operations
+- [x] Task 1: SQLite schema & validation test
+- [x] Task 2: Manual DB initialization workflow
+- [x] Task 3: Config defaults
+- [x] Task 4: Storage helper
+- [x] Task 5: Raw SQLite helpers
+- [ ] Task 6: Persistence orchestration + image copy transaction
+- [ ] Task 7: Detection API returns raw JSON
+- [ ] Task 8: CLI persistence wiring
+- [ ] Task 9: Docs & progress logging
 
 ### [ ] Phase 3: Agentic Interface & Rough UI
 - [ ] React chat interface & image attachments
