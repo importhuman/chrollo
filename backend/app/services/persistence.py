@@ -1,10 +1,5 @@
 from __future__ import annotations
 
-import json
-import sqlite3
-from pathlib import Path
-from typing import Iterable
-
 from backend.app import config
 from backend.app.database import (
     connect,

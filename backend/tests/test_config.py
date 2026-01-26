@@ -1,5 +1,3 @@
-import os
-
 from backend.app import config
 
 

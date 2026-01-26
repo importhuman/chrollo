@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
 import uuid
+from pathlib import Path
 
 
 def copy_image_to_uploads(source_path: str, uploads_dir: str) -> str:

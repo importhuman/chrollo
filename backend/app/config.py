@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-
 DEFAULT_DB_PATH = Path("data/library.db")
 DEFAULT_UPLOADS_DIR = Path("data/uploads")
 

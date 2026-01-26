@@ -2,7 +2,7 @@ import sqlite3
 from pathlib import Path
 
 from backend.app import database
-from backend.app.schemas import Book, DetectionResult
+from backend.app.schemas import Book
 
 
 def test_database_helpers(tmp_path):
