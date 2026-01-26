@@ -12,6 +12,9 @@
 - [x] **Phase 1 - Task 5:** CLI Tool
   - Added `backend/cli.py` and `backend/tests/test_cli.py` to expose the detection flow via a CLI and smoke test the usage output.
   - Documented CLI usage in `README.md` with the exact `uv run python backend/cli.py <path>` command to run from the repo root.
+- [x] **Phase 2 - Task 1:** SQLite schema & validation test
+  - Added `backend/sql/schema.sql` defining `images`, `detections`, and `books` plus indexes.
+  - Added `backend/tests/test_schema_sql.py` that executes the schema and asserts all tables exist.
 - Verified CLI successfully detects images via LLM call. Updated default model to gemini-3-flash-preview.
 
 ## 📅 Log: 2026-01-25
