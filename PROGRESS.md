@@ -13,6 +13,9 @@
 - [x] **Phase 2 - Task 8:** CLI persistence wiring
   - Updated `backend/cli.py` to enforce an initialized DB, call the new detection API, and persist results through `persist_detection_success` while keeping the existing output.
   - Added a CLI test that supplies schema/env overrides, mocks `detect_books`, runs `backend_cli.main()`, and asserts the DB rows and CLI output remain correct.
+- [x] **Phase 2 - Task 9:** Docs & progress logging
+  - Extended `README.md` to include the `make db-init` step and explain the database/uploads defaults plus override env vars.
+  - Confirmed Progress.md now reflects each completed Phase 2 task and the roadmap has Task 9 pending until this update.
 
 ## 📅 Log: 2026-01-26
 - [x] **Phase 1 - Task 4:** LLM Detection Service
