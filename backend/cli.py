@@ -3,7 +3,10 @@ import sys
 
 from dotenv import load_dotenv
 
+from backend.app.config import get_db_path
+from backend.app.database import is_db_initialized
 from backend.app.services.detection import detect_books
+from backend.app.services.persistence import persist_detection_success
 
 
 def print_usage() -> None:
@@ -22,9 +25,17 @@ def main() -> None:
         print(f"Error: File {image_path} not found.")
         sys.exit(1)
 
+    db_path = get_db_path()
+    if not is_db_initialized(db_path):
+        print("DB not initialized; run `make db-init` before running the CLI")
+        sys.exit(1)
+
     try:
         print(f"Analyzing {image_path}...")
-        result = detect_books(image_path)
+        result, raw_json = detect_books(image_path)
+        persist_detection_success(
+            image_path, "gemini/gemini-3-flash-preview", raw_json, result
+        )
 
         print("\nDetected Books:")
         for book in result.books:

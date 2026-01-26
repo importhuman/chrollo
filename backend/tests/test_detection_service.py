@@ -26,8 +26,9 @@ def test_detect_books(mock_completion, tmp_path):
     mock_response.choices = [mock_choice]
     mock_completion.return_value = mock_response
 
-    result = detect_books(str(image_file))
+    result, raw_json = detect_books(str(image_file))
 
     assert len(result.books) == 1
     assert result.books[0].title == "Test Book"
     assert result.books[0].author == "Test Author"
+    assert raw_json == '{"books": [{"title": "Test Book", "author": "Test Author"}]}'
