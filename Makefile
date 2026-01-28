@@ -21,6 +21,10 @@ format:
 test:
 	uv run pytest backend/tests -v
 
+db-init:
+	@mkdir -p data data/uploads
+	@sqlite3 data/library.db < backend/sql/schema.sql
+
 clean:
 	rm -rf .pytest_cache .ruff_cache .venv
 	find . -type d -name "__pycache__" -exec rm -rf {} +

@@ -26,7 +26,7 @@ def encode_image(image_path: str) -> str:
 
 def detect_books(
     image_path: str, model: str = "gemini/gemini-3-flash-preview"
-) -> DetectionResult:
+) -> tuple[DetectionResult, str]:
     """Send the image to the LLM and parse the structured response."""
     base64_image = encode_image(image_path)
 
@@ -52,4 +52,4 @@ def detect_books(
     )
 
     content = response.choices[0].message.content
-    return DetectionResult.model_validate_json(content)
+    return DetectionResult.model_validate_json(content), content

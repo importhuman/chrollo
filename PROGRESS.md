@@ -1,45 +1,58 @@
 # Chrollo Project Progress
 
-**Current Status:** Phase 1 (Core CLI Prototype)
-**Overall Completion:** ~10%
+**Current Status:** Phase 2 (Persistence Layer)
+**Overall Completion:** ~50%
 
 ---
 
 ## 📅 Log: 2026-01-26
-- [x] **Phase 1 - Task 4:** LLM Detection Service
-  - Implemented `detect_books` with the LiteLLM completion call plus schema parsing in `backend/app/services/detection.py`.
-  - Added `backend/tests/test_detection_service.py` coverage that mocks `completion` and verifies the parsed result.
-- [x] **Phase 1 - Task 5:** CLI Tool
-  - Added `backend/cli.py` and `backend/tests/test_cli.py` to expose the detection flow via a CLI and smoke test the usage output.
-  - Documented CLI usage in `README.md` with the exact `uv run python backend/cli.py <path>` command to run from the repo root.
-- Verified CLI successfully detects images via LLM call. Updated default model to gemini-3-flash-preview.
+- [x] **Phase 2 - Task 6:** Persistence orchestration
+  - Added `backend/app/services/persistence.py` and `backend/tests/test_persistence_service.py` to copy uploaded images and insert `images`, `detections`, and `books` rows inside a single transaction.
+- [x] **Phase 2 - Task 7:** Detection API raw JSON
+  - Updated `backend/app/services/detection.py` so `detect_books` returns `(DetectionResult, raw_json)` and expanded `backend/tests/test_detection_service.py` to assert the raw string.
+- [x] **Phase 2 - Task 8:** CLI persistence wiring
+  - CLI now enforces an initialized DB (`make db-init`), uses the new detection signature, calls `persist_detection_success`, and prints the same titles/authors output. `backend/tests/test_cli.py` mocks `detect_books`, runs `backend_cli.main()`, and asserts the uploads/DB rows appear.
+- [x] **Phase 2 - Task 9:** Docs & progress logging
+  - README explains `make db-init`, the default `data/library.db` and `data/uploads/` paths, and the CLI env overrides; `PROGRESS.md` now mirrors the Phase 2 task list.
+- [x] **Phase 2 - Task 10:** Verification
+  - Ran `make format`, `make lint`, and `uv run pytest backend/tests -v` to prove formatting, linting, and all backend tests pass.
 
 ## 📅 Log: 2026-01-25
 - [x] **Phase 1 - Task 3:** Image Encoding Logic
-  - Added `backend/app/services/detection.py` with `encode_image`.
-  - Added `backend/tests/test_detection_service.py` and confirmed it passes via `uv run pytest backend/tests/test_detection_service.py -v`.
+  - Added `backend/app/services/detection.py` with `encode_image` and tests.
+- [x] **Phase 1 - Task 4:** LLM Detection Service
+  - Implemented `detect_books` with the LiteLLM completion call plus schema parsing and mocked tests.
+- [x] **Phase 1 - Task 5:** CLI Tool
+  - Added `backend/cli.py` and `backend/tests/test_cli.py`, plus README instructions using `uv run python -m backend.cli`.
 
 ## 📅 Log: 2026-01-24
 - [x] **Phase 1 - Task 1:** Scaffolding and Environment
-  - Set up `uv` project, `pyproject.toml`, and `.venv`.
-  - Configured `ruff` and `pytest` paths.
+  - Set up `uv` tooling, `pyproject.toml`, and `ruff`/`pytest` configuration.
 - [x] **Phase 1 - Task 2:** Data Schema Validation
-  - Implemented Pydantic models for `Book` and `DetectionResult`.
-  - Verified via TDD in `backend/tests/test_schemas.py`.
+  - Implemented Pydantic models for `Book` and `DetectionResult` with TDD coverage.
 
 ---
 
 ## 🗺️ Roadmap Overview
 
-### [ ] Phase 1: Core CLI Prototype
+### [x] Phase 1: Core CLI Prototype
 - [x] Task 1: Scaffolding and Environment
 - [x] Task 2: Data Schema Validation
 - [x] Task 3: Image Encoding Logic
 - [x] Task 4: LLM Detection Service
 - [x] Task 5: CLI Tool
 
-### [ ] Phase 2: Persistence Layer
-- [ ] SQLite Schema & raw SQL operations
+### [x] Phase 2: Persistence Layer
+- [x] Task 1: SQLite Schema & raw SQL operations
+- [x] Task 2: Manual DB initialization workflow
+- [x] Task 3: Config defaults
+- [x] Task 4: Storage helper
+- [x] Task 5: Raw SQLite helpers
+- [x] Task 6: Persistence orchestration + image copy transaction
+- [x] Task 7: Detection API returns raw JSON
+- [x] Task 8: CLI persistence wiring
+- [x] Task 9: Docs & progress logging
+- [x] Task 10: Verification
 
 ### [ ] Phase 3: Agentic Interface & Rough UI
 - [ ] React chat interface & image attachments
@@ -49,3 +62,4 @@
 
 ### [ ] Phase 5: Multi-User & Security
 - [ ] Auth & User-isolated data
+

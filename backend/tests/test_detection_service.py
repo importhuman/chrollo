@@ -1,3 +1,4 @@
+import base64
 from unittest.mock import MagicMock, patch
 
 from backend.app.services.detection import detect_books, encode_image
@@ -8,9 +9,9 @@ def test_encode_image(tmp_path):
     image_file.write_bytes(b"fake-image-data")
 
     encoded = encode_image(str(image_file))
+    expected = base64.b64encode(b"fake-image-data").decode("utf-8")
 
-    assert isinstance(encoded, str)
-    assert len(encoded) > 0
+    assert encoded == expected
 
 
 @patch("backend.app.services.detection.completion")
@@ -26,8 +27,9 @@ def test_detect_books(mock_completion, tmp_path):
     mock_response.choices = [mock_choice]
     mock_completion.return_value = mock_response
 
-    result = detect_books(str(image_file))
+    result, raw_json = detect_books(str(image_file))
 
     assert len(result.books) == 1
     assert result.books[0].title == "Test Book"
     assert result.books[0].author == "Test Author"
+    assert raw_json == '{"books": [{"title": "Test Book", "author": "Test Author"}]}'

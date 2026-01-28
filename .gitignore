@@ -6,3 +6,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 test-images/
+.worktrees/
+data/library.db
+data/uploads/
