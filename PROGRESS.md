@@ -11,6 +11,8 @@
 - [x] **Phase 3 - Task 5:** Added Draft/Persist schema models and tests so the FastAPI layer can rely on consistent payloads.
 - [x] **Phase 3 - Task 6:** Implemented FastAPI `/api/books`, `/api/chat`, and `/api/drafts/{id}/persist` endpoints, wired drafts/persistence, and added TestClient coverage for the new flows.
 - [x] **Phase 3 - Task 7:** Documented the backend API dev run command in the README for local server work.
+- [x] **Phase 3 - Task 8:** Scaffolded the frontend shell, Tailwind styling, and Vitest tooling so the React app renders a hero heading with a passing smoke test (`npm run test`).
+- [x] **Phase 3 - Task 9:** Built the current books list UI, wired `/api/books` fetching with loading/error states, and added a Vitest test that mocks the API response.
 
 ## 📅 Log: 2026-01-28
 - [x] Phase 3 started; plan approved; worktree created; baseline verified (uv sync + make format/lint/test)
@@ -85,8 +87,8 @@
 - [x] Task 5: Add API schemas for drafts & persist
 - [x] Task 6: Implement FastAPI endpoints for drafts + books
 - [x] Task 7: Document backend dev run command
-- [ ] Task 8: Scaffold frontend app & test tooling
-- [ ] Task 9: Current books list UI
+- [x] Task 8: Scaffold frontend app & test tooling
+- [x] Task 9: Current books list UI
 - [ ] Task 10: Chat + attachment scan (draft)
 - [ ] Task 11: Review + persist UI
 - [ ] Task 12: Unified Makefile & README for frontend
@@ -97,4 +99,3 @@
 
 ### [ ] Phase 5: Multi-User & Security
 - [ ] Auth & User-isolated data
-
