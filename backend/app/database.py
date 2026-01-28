@@ -85,15 +85,3 @@ def insert_books(
         "INSERT INTO books (detection_id, title, author) VALUES (?, ?, ?)",
         [(detection_id, book.title, book.author) for book in books],
     )
-
-
-def list_books(conn: sqlite3.Connection) -> list[sqlite3.Row]:
-    previous_factory = conn.row_factory
-    conn.row_factory = sqlite3.Row
-    try:
-        cursor = conn.execute(
-            "SELECT id, detection_id, title, author, created_at FROM books ORDER BY id DESC"
-        )
-        return list(cursor.fetchall())
-    finally:
-        conn.row_factory = previous_factory
