@@ -6,7 +6,6 @@ from backend.app.database import (
     insert_books,
     insert_detection,
     insert_image,
-    is_db_initialized,
 )
 from backend.app.schemas import DetectionResult
 from backend.app.services.storage import copy_image_to_uploads
@@ -19,11 +18,6 @@ def persist_detection_success(
     result: DetectionResult,
 ) -> None:
     db_path = config.get_db_path()
-    if not is_db_initialized(db_path):
-        raise RuntimeError(
-            "DB not initialized; run `make db-init` before running the CLI"
-        )
-
     stored_path = copy_image_to_uploads(original_image_path, config.get_uploads_dir())
 
     with connect(db_path) as conn:

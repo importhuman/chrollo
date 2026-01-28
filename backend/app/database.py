@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
-from typing import Iterable
+from threading import Lock
+from typing import Iterable, Iterator
 
 from backend.app.schemas import Book
 
 REQUIRED_TABLES = frozenset({"images", "detections", "books"})
+_connection_cache: dict[str, sqlite3.Connection] = {}
+_cache_lock = Lock()
 
 
 def is_db_initialized(db_path: str) -> bool:
@@ -27,11 +30,26 @@ def is_db_initialized(db_path: str) -> bool:
     return REQUIRED_TABLES.issubset(tables)
 
 
-def connect(db_path: str) -> sqlite3.Connection:
-    connection = sqlite3.connect(db_path)
-    with closing(connection.cursor()) as cursor:
-        cursor.execute("PRAGMA foreign_keys = ON")
-    return connection
+def _get_connection(db_path: str) -> sqlite3.Connection:
+    with _cache_lock:
+        connection = _connection_cache.get(db_path)
+        if connection is not None:
+            return connection
+        connection = sqlite3.connect(db_path)
+        connection.execute("PRAGMA foreign_keys = ON")
+        _connection_cache[db_path] = connection
+        return connection
+
+
+@contextmanager
+def connect(db_path: str) -> Iterator[sqlite3.Connection]:
+    connection = _get_connection(db_path)
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
 
 
 def db_has_required_tables(conn: sqlite3.Connection) -> bool:

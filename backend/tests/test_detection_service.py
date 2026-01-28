@@ -1,3 +1,4 @@
+import base64
 from unittest.mock import MagicMock, patch
 
 from backend.app.services.detection import detect_books, encode_image
@@ -8,9 +9,9 @@ def test_encode_image(tmp_path):
     image_file.write_bytes(b"fake-image-data")
 
     encoded = encode_image(str(image_file))
+    expected = base64.b64encode(b"fake-image-data").decode("utf-8")
 
-    assert isinstance(encoded, str)
-    assert len(encoded) > 0
+    assert encoded == expected
 
 
 @patch("backend.app.services.detection.completion")

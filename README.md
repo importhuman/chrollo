@@ -21,3 +21,25 @@
    uv run python -m backend.cli
    ```
    It will output the `Usage:` line and exit with a non-zero status.
+
+## Inspecting the SQLite database
+
+1. If you used the default setup, the database lives at `data/library.db`. Point the `sqlite3` CLI (or others, like `litecli`) at it (or override `CHROLLO_DB_PATH` to inspect another file):
+   ```bash
+   sqlite3 data/library.db
+   ```
+2. Inside the SQLite shell you can list the tables that the persistence layer expects:
+   ```sql
+   .tables
+   ```
+   or run explicit queries like
+   ```sql
+   SELECT name FROM sqlite_master WHERE type='table';
+   ```
+3. Query the persisted records to prove the inserts work:
+   ```sql
+   SELECT COUNT(*) FROM images;
+   SELECT COUNT(*) FROM detections;
+   SELECT COUNT(*) FROM books;
+   ```
+   Exit the shell with `.quit` when you are done.

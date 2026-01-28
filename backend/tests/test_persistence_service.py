@@ -47,25 +47,3 @@ def test_persistence_success(tmp_path, monkeypatch):
     assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
-
-
-def test_persistence_requires_initialized_db(tmp_path, monkeypatch):
-    db_path = tmp_path / "library.db"
-    uploads = tmp_path / "uploads"
-
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
-
-    image_path = tmp_path / "image.jpg"
-    image_path.write_bytes(b"fake image data")
-
-    detection_result = make_detection_result()
-    raw_json = '{"books": [{"title": "Alpha", "author": "Beta"}]}'
-
-    with pytest.raises(RuntimeError, match="DB not initialized"):
-        persist_detection_success(
-            str(image_path),
-            "gemini/gemini-3-flash-preview",
-            raw_json,
-            detection_result,
-        )

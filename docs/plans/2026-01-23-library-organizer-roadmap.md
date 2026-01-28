@@ -25,5 +25,5 @@ This document outlines the phased development plan for the Chrollo library organ
 
 ## Phase 5: Multi-User & Security
 - **Goal**: Support multiple accounts.
-- **Database**: Add `users` table and link `books` via `user_id`.
+- **Database**: Add `users` table and link `books` via `user_id`. Expand connection pooling logic.
 - **Auth**: Implement secure login/session management and signup UI.

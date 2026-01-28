@@ -1,6 +1,8 @@
 import sqlite3
 from pathlib import Path
 
+from backend.app.database import REQUIRED_TABLES
+
 
 def test_schema_sql_creates_tables(tmp_path):
     db_path = tmp_path / "test.db"
@@ -12,4 +14,4 @@ def test_schema_sql_creates_tables(tmp_path):
         "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
     ).fetchall()
     names = {r[0] for r in rows}
-    assert {"images", "detections", "books"}.issubset(names)
+    assert REQUIRED_TABLES.issubset(names)
