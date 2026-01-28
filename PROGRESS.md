@@ -5,6 +5,9 @@
 
 ---
 
+## 📅 Log: 2026-01-29
+- [x] **Phase 3 - Task 3:** Added the draft storage service, a safety test for round-trip metadata + image persistence, and cleanup helpers so reviews can run before persisting detections.
+
 ## 📅 Log: 2026-01-28
 - [x] Phase 3 started; plan approved; worktree created; baseline verified (uv sync + make format/lint/test)
 - [x] **Phase 3 - Task 1:** Added `user_message` parameter to `detect_books`, updated the CLI to pass the prompt, and confirmed `backend/tests/test_detection_service.py` + `backend/tests/test_cli.py` still pass.
@@ -73,7 +76,7 @@
 - [x] Task 0: Worktree + baseline + Phase 3 kickoff
 - [x] Task 1: Allow dynamic user input in detection requests
 - [x] Task 2: Add DB read helper for "current books" list
-- [ ] Task 3: Add draft service (review-before-persist)
+- [x] Task 3: Add draft service (review-before-persist)
 - [ ] Task 4: Return detection_id from persistence service
 - [ ] Task 5: Add API schemas for drafts & persist
 - [ ] Task 6: Implement FastAPI endpoints for drafts + books
