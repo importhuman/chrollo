@@ -81,9 +81,9 @@
 - [x] Task 1: Allow dynamic user input in detection requests
 - [x] Task 2: Add DB read helper for "current books" list
 - [x] Task 3: Add draft service (review-before-persist)
-- [ ] Task 4: Return detection_id from persistence service
-- [ ] Task 5: Add API schemas for drafts & persist
-- [ ] Task 6: Implement FastAPI endpoints for drafts + books
+- [x] Task 4: Return detection_id from persistence service
+- [x] Task 5: Add API schemas for drafts & persist
+- [x] Task 6: Implement FastAPI endpoints for drafts + books
 - [x] Task 7: Document backend dev run command
 - [ ] Task 8: Scaffold frontend app & test tooling
 - [ ] Task 9: Current books list UI
