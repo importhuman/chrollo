@@ -1,8 +1,6 @@
 import sqlite3
 from pathlib import Path
 
-import pytest
-
 from backend.app.schemas import DetectionResult
 from backend.app.services.persistence import persist_detection_success
 
