@@ -1,9 +1,13 @@
 # Chrollo Project Progress
 
-**Current Status:** Phase 2 (Persistence Layer)
-**Overall Completion:** ~50%
+**Current Status:** Phase 3 (Agentic Interface & Rough UI)
+**Overall Completion:** ~60%
 
 ---
+
+## 📅 Log: 2026-01-28
+- [x] Phase 3 started; plan approved; worktree created; baseline verified (uv sync + make format/lint/test)
+- [x] **Phase 3 - Task 1:** Added `user_message` parameter to `detect_books`, updated the CLI to pass the prompt, and confirmed `backend/tests/test_detection_service.py` + `backend/tests/test_cli.py` still pass.
 
 ## 📅 Log: 2026-01-26
 - [x] **Phase 2 - Task 1:** SQLite schema & raw SQL helpers
@@ -65,7 +69,20 @@
 - [x] Task 10: Verification
 
 ### [ ] Phase 3: Agentic Interface & Rough UI
-- [ ] React chat interface & image attachments
+- [x] Task 0: Worktree + baseline + Phase 3 kickoff
+- [x] Task 1: Allow dynamic user input in detection requests
+- [ ] Task 2: Add DB read helper for "current books" list
+- [ ] Task 3: Add draft service (review-before-persist)
+- [ ] Task 4: Return detection_id from persistence service
+- [ ] Task 5: Add API schemas for drafts & persist
+- [ ] Task 6: Implement FastAPI endpoints for drafts + books
+- [ ] Task 7: Document backend dev run command
+- [ ] Task 8: Scaffold frontend app & test tooling
+- [ ] Task 9: Current books list UI
+- [ ] Task 10: Chat + attachment scan (draft)
+- [ ] Task 11: Review + persist UI
+- [ ] Task 12: Unified Makefile & README for frontend
+- [ ] Task 13: Full verification
 
 ### [ ] Phase 4: Verification & Polished UI
 - [ ] External API enrichment & status indicators
