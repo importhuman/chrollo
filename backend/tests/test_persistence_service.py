@@ -30,7 +30,7 @@ def test_persistence_success(tmp_path, monkeypatch):
     detection_result = make_detection_result()
     raw_json = '{"books": [{"title": "Alpha", "author": "Beta"}]}'
 
-    persist_detection_success(
+    detection_id = persist_detection_success(
         str(image_path),
         "gemini/gemini-3-flash-preview",
         raw_json,
@@ -45,3 +45,11 @@ def test_persistence_success(tmp_path, monkeypatch):
     assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
+
+    assert isinstance(detection_id, int)
+    assert (
+        conn.execute(
+            "SELECT COUNT(*) FROM detections WHERE id = ?", (detection_id,)
+        ).fetchone()[0]
+        == 1
+    )

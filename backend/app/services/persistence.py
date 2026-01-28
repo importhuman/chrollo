@@ -16,7 +16,7 @@ def persist_detection_success(
     model: str,
     raw_json: str,
     result: DetectionResult,
-) -> None:
+) -> int:
     db_path = config.get_db_path()
     stored_path = copy_image_to_uploads(original_image_path, config.get_uploads_dir())
 
@@ -24,3 +24,5 @@ def persist_detection_success(
         image_id = insert_image(conn, stored_path)
         detection_id = insert_detection(conn, image_id, model, raw_json)
         insert_books(conn, detection_id, result.books)
+
+    return detection_id

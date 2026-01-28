@@ -7,6 +7,7 @@
 
 ## 📅 Log: 2026-01-29
 - [x] **Phase 3 - Task 3:** Added the draft storage service, a safety test for round-trip metadata + image persistence, and cleanup helpers so reviews can run before persisting detections.
+- [x] **Phase 3 - Task 4:** 17:30 IST - Persisted detections now return an `int` `detection_id`, and the persistence test asserts the returned id matches a `detections` row while the uploaded image still lands in `uploads/`.
 
 ## 📅 Log: 2026-01-28
 - [x] Phase 3 started; plan approved; worktree created; baseline verified (uv sync + make format/lint/test)
