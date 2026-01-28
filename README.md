@@ -43,3 +43,11 @@
    SELECT COUNT(*) FROM books;
    ```
    Exit the shell with `.quit` when you are done.
+
+## Running the backend API during development
+
+Use `uv` to run the FastAPI app with reload enabled on port 8000 so the frontend can proxy `/api` during development:
+
+```bash
+uv run uvicorn backend.app.main:app --reload --port 8000
+```

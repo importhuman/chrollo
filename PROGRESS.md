@@ -7,9 +7,10 @@
 
 ## 📅 Log: 2026-01-29
 - [x] **Phase 3 - Task 3:** Added the draft storage service, a safety test for round-trip metadata + image persistence, and cleanup helpers so reviews can run before persisting detections.
-- [x] **Phase 3 - Task 4:** 17:30 IST - Persisted detections now return an `int` `detection_id`, and the persistence test asserts the returned id matches a `detections` row while the uploaded image still lands in `uploads/`.
+- [x] **Phase 3 - Task 4:** 17:30 IST - Persisted detections now return an `int` `detection_id`; the persistence test asserts the returned id matches a `detections` row while the uploaded image still lands in `uploads/`.
 - [x] **Phase 3 - Task 5:** Added Draft/Persist schema models and tests so the FastAPI layer can rely on consistent payloads.
-- [x] **Phase 3 - Task 6:** Implemented FastAPI `/api/books`, `/api/chat`, and `/api/drafts/{id}/persist` endpoints, wired draft storage/persistence, and added TestClient coverage for the new flows.
+- [x] **Phase 3 - Task 6:** Implemented FastAPI `/api/books`, `/api/chat`, and `/api/drafts/{id}/persist` endpoints, wired drafts/persistence, and added TestClient coverage for the new flows.
+- [x] **Phase 3 - Task 7:** Documented the backend API dev run command in the README for local server work.
 
 ## 📅 Log: 2026-01-28
 - [x] Phase 3 started; plan approved; worktree created; baseline verified (uv sync + make format/lint/test)
@@ -83,7 +84,7 @@
 - [ ] Task 4: Return detection_id from persistence service
 - [ ] Task 5: Add API schemas for drafts & persist
 - [ ] Task 6: Implement FastAPI endpoints for drafts + books
-- [ ] Task 7: Document backend dev run command
+- [x] Task 7: Document backend dev run command
 - [ ] Task 8: Scaffold frontend app & test tooling
 - [ ] Task 9: Current books list UI
 - [ ] Task 10: Chat + attachment scan (draft)
