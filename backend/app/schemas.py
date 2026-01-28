@@ -8,16 +8,3 @@ class Book(BaseModel):
 
 class DetectionResult(BaseModel):
     books: list[Book]
-
-
-class DraftResponse(BaseModel):
-    draft_id: str
-    books: list[Book]
-
-
-class PersistDraftRequest(BaseModel):
-    books: list[Book]
-
-
-class PersistDraftResponse(BaseModel):
-    detection_id: int

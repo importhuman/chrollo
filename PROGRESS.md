@@ -41,9 +41,7 @@
 - [x] **Phase 1 - Task 2:** Data Schema Validation
   - Implemented Pydantic models for `Book` and `DetectionResult` with TDD coverage.
 
-## 📅 Log: 2026-01-29
-- [ ] **Phase 3 - Task 5:** Add API schemas for draft and persistence
-  - Wrote new schema tests covering `DraftResponse`, `PersistDraftRequest`, and `PersistDraftResponse`, then implemented the corresponding models.
+---
 
 ## 🗺️ Roadmap Overview
 
@@ -67,18 +65,11 @@
 - [x] Task 10: Verification
 
 ### [ ] Phase 3: Agentic Interface & Rough UI
-- [ ] Task 1: React chat interface & image attachments
-- [ ] Task 2: Current books list UI
-- [ ] Task 3: Review panel edits
-- [ ] Task 4: Persisted books filter
-- [x] Task 5: Add API schemas for draft and persistence
-- [ ] Task 6: FastAPI endpoints & draft pipeline
-- [ ] Task 7: Backend dev run command
+- [ ] React chat interface & image attachments
 
 ### [ ] Phase 4: Verification & Polished UI
 - [ ] External API enrichment & status indicators
 
 ### [ ] Phase 5: Multi-User & Security
 - [ ] Auth & User-isolated data
-
 
