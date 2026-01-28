@@ -6,6 +6,16 @@
 ---
 
 ## 📅 Log: 2026-01-26
+- [x] **Phase 2 - Task 1:** SQLite schema & raw SQL helpers
+  - Added `backend/sql/schema.sql`, `backend/app/database.py`, and `backend/tests/test_database.py` so the image/detection/book tables exist and helper functions insert/query rows against them.
+- [x] **Phase 2 - Task 2:** Manual DB init workflow
+  - Introduced `make db-init`, wired the README instructions, and taught the CLI/doc process how to bootstrap `data/library.db` before any persistence work runs.
+- [x] **Phase 2 - Task 3:** Config defaults
+  - Created `backend/app/config.py` with `CHROLLO_DB_PATH`/`CHROLLO_UPLOADS_DIR` defaults plus overrides and updated `backend/tests/test_config.py` to prove the env-var logic.
+- [x] **Phase 2 - Task 4:** Storage helper
+  - Added `backend/app/services/storage.py` to copy images into the uploads directory; tests exercise the copy logic as part of persistence.
+- [x] **Phase 2 - Task 5:** Raw SQLite helpers
+  - Ensured `backend/app/services/persistence.py` calls `insert_image`, `insert_detection`, and `insert_books` inside a single atomic flow, with tests returning expected rows when the DB is initialized.
 - [x] **Phase 2 - Task 6:** Persistence orchestration
   - Added `backend/app/services/persistence.py` and `backend/tests/test_persistence_service.py` to copy uploaded images and insert `images`, `detections`, and `books` rows inside a single transaction.
 - [x] **Phase 2 - Task 7:** Detection API raw JSON
