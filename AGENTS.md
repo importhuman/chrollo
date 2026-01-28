@@ -4,8 +4,9 @@ A local-first library organization application.
 
 ## General
 - For python, use uv to manage the project.
-- Ensure `make lint` and `make format` always pass.
+- Ensure the following Makefile targets always pass: `lint, format, test`.
 - Always use skills when applicable, especially superpowers.
+- Use Indian Standard Time (IST) for PROGRESS.md.
 
 ## Core Features
 - Upload photos of bookshelves or individual books.
