@@ -48,7 +48,7 @@ describe('App', () => {
       { title: 'The Catcher in the Rye', author: 'J.D. Salinger' },
     ]
 
-    const fetchStub = vi.fn((input) => {
+    const fetchStub = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((input) => {
       if (input === '/api/books') {
         const response = {
           ok: true,
@@ -100,7 +100,7 @@ describe('App', () => {
 
     const chatCall = fetchStub.mock.calls.find(([url]) => url === '/api/chat')
     expect(chatCall).toBeDefined()
-    const requestInit = chatCall![1]
+    const requestInit = chatCall![1] as RequestInit | undefined
     expect(requestInit).toHaveProperty('method', 'POST')
     const formData = requestInit?.body as FormData
     expect(formData.get('message')).toBe('Identify these books, please')
@@ -130,7 +130,7 @@ describe('App', () => {
     let bookFetchCount = 0
     let persistRequestInit: RequestInit | undefined
 
-    const fetchStub = vi.fn((input, init) => {
+    const fetchStub = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((input, init) => {
       if (input === '/api/books') {
         bookFetchCount += 1
         const response = {

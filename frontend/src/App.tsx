@@ -1,5 +1,7 @@
-import { ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { fetchBooks, BookRow } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
+import { fetchBooks } from './api'
+import type { BookRow } from './api'
 import './App.css'
 
 type LoadStatus = 'loading' | 'loaded' | 'error'
