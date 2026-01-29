@@ -75,7 +75,10 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
             ]
         }
     )
-    raw_json = '{"books": [{"title": "", "author": ""}, {"title": "Non-empty", "author": "Author"}]}'
+    raw_json = (
+        '{"books": [{"title": "", "author": ""}, '
+        '{"title": "Non-empty", "author": "Author"}]}'
+    )
 
     persist_detection_success(
         str(image_path),
