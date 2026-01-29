@@ -1,5 +1,8 @@
 import type { ChangeEvent, RefObject } from 'react'
 
+// `AgenticScanForm` is the left-hand form responsible for capturing the optional message + image
+// upload and triggering the `/api/chat` call. It keeps all markup/inputs here so `App` can remain
+// focused on managing global state and wiring the review/persist workflow.
 type Props = {
   message: string
   onMessageChange: (value: string) => void
@@ -65,6 +68,7 @@ export default function AgenticScanForm({
         </p>
       </div>
 
+      {/* The footer actions surface the scan button plus the inline status/error message. */}
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <button
           type="button"

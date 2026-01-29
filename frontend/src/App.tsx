@@ -9,6 +9,9 @@ import './App.css'
 import type { DetectedBook, LoadStatus, PendingDraft } from './types'
 
 function App() {
+  // Local state mirrors all of the core flows: loading the persisted books list,
+  // driving the agentic scan form, tracking the pending draft for review, and
+  // surfacing errors or spinners for each asynchronous interaction.
   const [books, setBooks] = useState<BookRow[]>([])
   const [status, setStatus] = useState<LoadStatus>('loading')
   const [error, setError] = useState<string>()
@@ -21,6 +24,7 @@ function App() {
   const [isPersisting, setIsPersisting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Fetch the latest persisted books from `/api/books` and update the loader state.
   const loadBooks = useCallback(async () => {
     setStatus('loading')
     setError(undefined)
@@ -38,11 +42,13 @@ function App() {
     loadBooks()
   }, [loadBooks])
 
+  // Keep a reference to the selected image so we can send it to the backend or clear the input afterwards.
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files
     setSelectedFile(fileList?.[0] ?? null)
   }
 
+  // Submit the message + image to `/api/chat` and stash the returned draft/books for review.
   const handleScan = async () => {
     if (!selectedFile) {
       setScanError('Attach an image before scanning.')
@@ -87,6 +93,7 @@ function App() {
     }
   }
 
+  // Update a single book field inside the pending draft while preserving immutability.
   const updateDraftBookField = (index: number, field: 'title' | 'author', value: string) => {
     setPendingDraft((current) => {
       if (!current) {
@@ -101,6 +108,7 @@ function App() {
     })
   }
 
+  // Send the reviewed book list to `/api/drafts/:id/persist`, refresh the bookshelf, and clear the draft.
   const persistDraft = async (booksToPersist: DetectedBook[]) => {
     if (!pendingDraft) {
       return

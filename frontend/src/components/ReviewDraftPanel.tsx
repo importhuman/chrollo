@@ -1,5 +1,8 @@
 import type { DetectedBook, PendingDraft } from '../types'
 
+// `ReviewDraftPanel` renders either the draft placeholder or a list of editable books plus
+// persist/skip actions. It keeps the review-specific UX inside a dedicated component so the
+// scan form and bookshelf remain separated.
 type Props = {
   pendingDraft: PendingDraft
   isPersisting: boolean
@@ -60,6 +63,7 @@ export default function ReviewDraftPanel({
               </div>
             </article>
           ))}
+          {/* Action buttons that persist the reviewed list or skip straight to persistence. */}
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"

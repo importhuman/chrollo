@@ -1,6 +1,9 @@
 import type { BookRow } from '../api'
 import type { LoadStatus } from '../types'
 
+// `CurrentBooks` is the right-hand list that shows the persisted bookshelf. It is fed the
+// latest `books`, their `status`, and an optional `error` so it can switch between empty,
+// loading, error, and populated states without carrying extra logic.
 type Props = {
   books: BookRow[]
   status: LoadStatus
