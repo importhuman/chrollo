@@ -6,58 +6,59 @@
 ---
 
 ## 📅 Log: 2026-01-29
-- [x] **Phase 3 - Task 13:** 21:26 IST - Ran `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init`; frontend/backend suites pass and the build succeeds (manual smoke run skipped in this environment).
-- [x] **Phase 3 - Task 12:** 21:16 IST - Added backend/frontend-specific Makefile targets plus unified `make install`, `lint`, `format`, and `test`, and documented the new targets plus frontend dev/npm commands in the README while preserving the existing `make db-init` instructions.
-- [x] **Phase 3 - Task 11:** 21:14 IST - Added editable review inputs, persist/skip buttons that POST `/api/drafts/{draft_id}/persist`, and Vitest coverage that verifies edited books reach the API and the current books list reloads from `/api/books`.
-  - [x] **Phase 3 - Task 10:** 21:06 IST - Added the chat + attachment scan UI that posts `/api/chat`, stores the pending draft/books, and surfaces the returned list with new Vitest coverage for the flow.
-- [x] **Phase 3 - Task 3:** Added the draft storage service, a safety test for round-trip metadata + image persistence, and cleanup helpers so reviews can run before persisting detections.
-- [x] **Phase 3 - Task 4:** 17:30 IST - Persisted detections now return an `int` `detection_id`; the persistence test asserts the returned id matches a `detections` row while the uploaded image still lands in `uploads/`.
-- [x] **Phase 3 - Task 5:** Added Draft/Persist schema models and tests so the FastAPI layer can rely on consistent payloads.
-- [x] **Phase 3 - Task 6:** Implemented FastAPI `/api/books`, `/api/chat`, and `/api/drafts/{id}/persist` endpoints, wired drafts/persistence, and added TestClient coverage for the new flows.
-- [x] **Phase 3 - Task 7:** Documented the backend API dev run command in the README for local server work.
-- [x] **Phase 3 - Task 8:** Scaffolded the frontend shell, Tailwind styling, and Vitest tooling so the React app renders a hero heading with a passing smoke test (`npm run test`).
+- [x] **Phase 3 - Verification rerun:** Repeated `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init` after the refactor to ensure backend/frontend flow stays green.
+- [x] **Phase 3 - Task 13:** Ran `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init`; backend/frontend suites pass and the build succeeds (manual smoke run skipped in this environment).
+- [x] **Phase 3 - Task 12:** Added backend/frontend-specific Makefile targets plus unified `make install`, `lint`, `format`, and `test`, and documented the new targets plus frontend dev/npm commands in the README while preserving the existing `make db-init` instructions.
+- [x] **Phase 3 - Task 11:** Added editable review inputs, persist/skip buttons that POST `/api/drafts/{draft_id}/persist`, and Vitest coverage that verifies edited books reach the API and the current books list reloads from `/api/books`.
+- [x] **Phase 3 - Task 10:** Added the chat + attachment scan UI that posts `/api/chat`, stores the pending draft/books, and surfaces the returned list with new Vitest coverage for the flow.
 - [x] **Phase 3 - Task 9:** Built the current books list UI, wired `/api/books` fetching with loading/error states, and added a Vitest test that mocks the API response.
+- [x] **Phase 3 - Task 8:** Scaffolded the frontend shell, Tailwind styling, and Vitest tooling so the React app renders a hero heading with a passing smoke test (`npm run test`).
+- [x] **Phase 3 - Task 7:** Documented the backend API dev run command in the README for local server work.
+- [x] **Phase 3 - Task 6:** Implemented FastAPI `/api/books`, `/api/chat`, and `/api/drafts/{id}/persist` endpoints, wired drafts/persistence, and added TestClient coverage for the new flows.
+- [x] **Phase 3 - Task 5:** Added Draft/Persist schema models and tests so the FastAPI layer can rely on consistent payloads.
+- [x] **Phase 3 - Task 4:** Persisted detections now return an `int` `detection_id`; the persistence test asserts the returned id matches a `detections` row while the uploaded image still lands in `uploads/`.
+- [x] **Phase 3 - Task 3:** Added the draft storage service, a safety test for round-trip metadata + image persistence, and cleanup helpers so reviews can run before persisting detections.
 
 ## 📅 Log: 2026-01-28
-- [x] Phase 3 started; plan approved; worktree created; baseline verified (uv sync + make format/lint/test)
-- [x] **Phase 3 - Task 1:** Added `user_message` parameter to `detect_books`, updated the CLI to pass the prompt, and confirmed `backend/tests/test_detection_service.py` + `backend/tests/test_cli.py` still pass.
 - [x] **Phase 3 - Task 2:** Added the `database.list_books` helper with order-by-ID logic plus a regression test that exercises the new API.
+- [x] **Phase 3 - Task 1:** Added `user_message` parameter to `detect_books`, updated the CLI to pass the prompt, and confirmed `backend/tests/test_detection_service.py` + `backend/tests/test_cli.py` still pass.
+- [x] Phase 3 started; plan approved; worktree created; baseline verified (uv sync + make format/lint/test)
 
 ## 📅 Log: 2026-01-26
-- [x] **Phase 2 - Task 1:** SQLite schema & raw SQL helpers
-  - Added `backend/sql/schema.sql`, `backend/app/database.py`, and `backend/tests/test_database.py` so the image/detection/book tables exist and helper functions insert/query rows against them.
-- [x] **Phase 2 - Task 2:** Manual DB init workflow
-  - Introduced `make db-init`, wired the README instructions, and taught the CLI/doc process how to bootstrap `data/library.db` before any persistence work runs.
-- [x] **Phase 2 - Task 3:** Config defaults
-  - Created `backend/app/config.py` with `CHROLLO_DB_PATH`/`CHROLLO_UPLOADS_DIR` defaults plus overrides and updated `backend/tests/test_config.py` to prove the env-var logic.
-- [x] **Phase 2 - Task 4:** Storage helper
-  - Added `backend/app/services/storage.py` to copy images into the uploads directory; tests exercise the copy logic as part of persistence.
-- [x] **Phase 2 - Task 5:** Raw SQLite helpers
-  - Ensured `backend/app/services/persistence.py` calls `insert_image`, `insert_detection`, and `insert_books` inside a single atomic flow, with tests returning expected rows when the DB is initialized.
-- [x] **Phase 2 - Task 6:** Persistence orchestration
-  - Added `backend/app/services/persistence.py` and `backend/tests/test_persistence_service.py` to copy uploaded images and insert `images`, `detections`, and `books` rows inside a single transaction.
-- [x] **Phase 2 - Task 7:** Detection API raw JSON
-  - Updated `backend/app/services/detection.py` so `detect_books` returns `(DetectionResult, raw_json)` and expanded `backend/tests/test_detection_service.py` to assert the raw string.
-- [x] **Phase 2 - Task 8:** CLI persistence wiring
-  - CLI now enforces an initialized DB (`make db-init`), uses the new detection signature, calls `persist_detection_success`, and prints the same titles/authors output. `backend/tests/test_cli.py` mocks `detect_books`, runs `backend_cli.main()`, and asserts the uploads/DB rows appear.
-- [x] **Phase 2 - Task 9:** Docs & progress logging
-  - README explains `make db-init`, the default `data/library.db` and `data/uploads/` paths, and the CLI env overrides; `PROGRESS.md` now mirrors the Phase 2 task list.
 - [x] **Phase 2 - Task 10:** Verification
   - Ran `make format`, `make lint`, and `uv run pytest backend/tests -v` to prove formatting, linting, and all backend tests pass.
+- [x] **Phase 2 - Task 9:** Docs & progress logging
+  - README explains `make db-init`, the default `data/library.db` and `data/uploads/` paths, and the CLI env overrides; `PROGRESS.md` now mirrors the Phase 2 task list.
+- [x] **Phase 2 - Task 8:** CLI persistence wiring
+  - CLI now enforces an initialized DB (`make db-init`), uses the new detection signature, calls `persist_detection_success`, and prints the same titles/authors output. `backend/tests/test_cli.py` mocks `detect_books`, runs `backend_cli.main()`, and asserts the uploads/DB rows appear.
+- [x] **Phase 2 - Task 7:** Detection API raw JSON
+  - Updated `backend/app/services/detection.py` so `detect_books` returns `(DetectionResult, raw_json)` and expanded `backend/tests/test_detection_service.py` to assert the raw string.
+- [x] **Phase 2 - Task 6:** Persistence orchestration
+  - Added `backend/app/services/persistence.py` and `backend/tests/test_persistence_service.py` to copy uploaded images and insert `images`, `detections`, and `books` rows inside a single transaction.
+- [x] **Phase 2 - Task 5:** Raw SQLite helpers
+  - Ensured `backend/app/services/persistence.py` calls `insert_image`, `insert_detection`, and `insert_books` inside a single atomic flow, with tests returning expected rows when the DB is initialized.
+- [x] **Phase 2 - Task 4:** Storage helper
+  - Added `backend/app/services/storage.py` to copy images into the uploads directory; tests exercise the copy logic as part of persistence.
+- [x] **Phase 2 - Task 3:** Config defaults
+  - Created `backend/app/config.py` with `CHROLLO_DB_PATH`/`CHROLLO_UPLOADS_DIR` defaults plus overrides and updated `backend/tests/test_config.py` to prove the env-var logic.
+- [x] **Phase 2 - Task 2:** Manual DB init workflow
+  - Introduced `make db-init`, wired the README instructions, and taught the CLI/doc process how to bootstrap `data/library.db` before any persistence work runs.
+- [x] **Phase 2 - Task 1:** SQLite schema & raw SQL helpers
+  - Added `backend/sql/schema.sql`, `backend/app/database.py`, and `backend/tests/test_database.py` so the image/detection/book tables exist and helper functions insert/query rows against them.
 
 ## 📅 Log: 2026-01-25
-- [x] **Phase 1 - Task 3:** Image Encoding Logic
-  - Added `backend/app/services/detection.py` with `encode_image` and tests.
-- [x] **Phase 1 - Task 4:** LLM Detection Service
-  - Implemented `detect_books` with the LiteLLM completion call plus schema parsing and mocked tests.
 - [x] **Phase 1 - Task 5:** CLI Tool
   - Added `backend/cli.py` and `backend/tests/test_cli.py`, plus README instructions using `uv run python -m backend.cli`.
+- [x] **Phase 1 - Task 4:** LLM Detection Service
+  - Implemented `detect_books` with the LiteLLM completion call plus schema parsing and mocked tests.
+- [x] **Phase 1 - Task 3:** Image Encoding Logic
+  - Added `backend/app/services/detection.py` with `encode_image` and tests.
 
 ## 📅 Log: 2026-01-24
-- [x] **Phase 1 - Task 1:** Scaffolding and Environment
-  - Set up `uv` tooling, `pyproject.toml`, and `ruff`/`pytest` configuration.
 - [x] **Phase 1 - Task 2:** Data Schema Validation
   - Implemented Pydantic models for `Book` and `DetectionResult` with TDD coverage.
+- [x] **Phase 1 - Task 1:** Scaffolding and Environment
+  - Set up `uv` tooling, `pyproject.toml`, and `ruff`/`pytest` configuration.
 
 ---
 
