@@ -12,6 +12,7 @@ from backend.app.database import (
     list_books,
 )
 from backend.app.schemas import (
+    Book,
     DetectionResult,
     DraftResponse,
     PersistDraftRequest,
@@ -42,11 +43,11 @@ def create_app() -> FastAPI:
     )
 
     @app.get("/api/books")
-    def get_books() -> list[dict]:
+    def get_books() -> list[Book]:
         db_path = config.get_db_path()
         with connect(db_path) as conn:
             rows = list_books(conn)
-        return [dict(row) for row in rows]
+        return [Book(**dict(row)) for row in rows]
 
     @app.post("/api/chat", response_model=DraftResponse)
     async def chat(
