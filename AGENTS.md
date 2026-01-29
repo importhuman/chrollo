@@ -7,6 +7,9 @@ A local-first library organization application.
 - Ensure the following Makefile targets always pass: `lint, format, test`.
 - Always use skills when applicable, especially superpowers.
 - Use Indian Standard Time (IST) for PROGRESS.md.
+    - Most recent dates first.
+    - Within each date, most recent task first.
+    - Timestamp is not required for a specific task, only the date heading.
 
 ## Core Features
 - Upload photos of bookshelves or individual books.
