@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-01-29
+- [x] **Phase 3 - Task 10:** 21:06 IST - Added the chat + attachment scan UI that posts `/api/chat`, stores the pending draft/books, and surfaces the returned list with new Vitest coverage for the flow.
 - [x] **Phase 3 - Task 3:** Added the draft storage service, a safety test for round-trip metadata + image persistence, and cleanup helpers so reviews can run before persisting detections.
 - [x] **Phase 3 - Task 4:** 17:30 IST - Persisted detections now return an `int` `detection_id`; the persistence test asserts the returned id matches a `detections` row while the uploaded image still lands in `uploads/`.
 - [x] **Phase 3 - Task 5:** Added Draft/Persist schema models and tests so the FastAPI layer can rely on consistent payloads.
@@ -89,7 +90,7 @@
 - [x] Task 7: Document backend dev run command
 - [x] Task 8: Scaffold frontend app & test tooling
 - [x] Task 9: Current books list UI
-- [ ] Task 10: Chat + attachment scan (draft)
+- [x] Task 10: Chat + attachment scan (draft)
 - [ ] Task 11: Review + persist UI
 - [ ] Task 12: Unified Makefile & README for frontend
 - [ ] Task 13: Full verification
