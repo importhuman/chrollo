@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useRef, useState } from 'react'
+import { ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { fetchBooks, BookRow } from './api'
 import './App.css'
 
@@ -12,6 +12,7 @@ type DetectedBook = {
 type PendingDraft = {
   draftId: string
   books: DetectedBook[]
+  originalBooks: DetectedBook[]
 }
 
 function App() {
@@ -23,32 +24,26 @@ function App() {
   const [pendingDraft, setPendingDraft] = useState<PendingDraft | null>(null)
   const [scanError, setScanError] = useState<string | null>(null)
   const [isScanning, setIsScanning] = useState(false)
+  const [isPersisting, setIsPersisting] = useState(false)
+  const [persistError, setPersistError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    let active = true
+  const loadBooks = useCallback(async () => {
     setStatus('loading')
-
-    fetchBooks()
-      .then((payload) => {
-        if (!active) {
-          return
-        }
-        setBooks(payload)
-        setStatus('loaded')
-      })
-      .catch((cause) => {
-        if (!active) {
-          return
-        }
-        setError(cause instanceof Error ? cause.message : 'Unable to load books')
-        setStatus('error')
-      })
-
-    return () => {
-      active = false
+    setError(undefined)
+    try {
+      const payload = await fetchBooks()
+      setBooks(payload)
+      setStatus('loaded')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to load books')
+      setStatus('error')
     }
   }, [])
+
+  useEffect(() => {
+    loadBooks()
+  }, [loadBooks])
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files
@@ -79,11 +74,14 @@ function App() {
       }
 
       const payload = (await response.json()) as { draft_id: string; books?: DetectedBook[] }
+      const normalizedBooks = (payload.books ?? []).map((book) => ({ ...book }))
 
       setPendingDraft({
         draftId: payload.draft_id,
-        books: payload.books ?? [],
+        books: normalizedBooks,
+        originalBooks: normalizedBooks.map((book) => ({ ...book })),
       })
+      setPersistError(null)
       setMessage('')
       setSelectedFile(null)
       if (fileInputRef.current) {
@@ -93,6 +91,51 @@ function App() {
       setScanError(cause instanceof Error ? cause.message : 'Scan failed')
     } finally {
       setIsScanning(false)
+    }
+  }
+
+  const updateDraftBookField = (index: number, field: 'title' | 'author', value: string) => {
+    setPendingDraft((current) => {
+      if (!current) {
+        return current
+      }
+
+      const updatedBooks = current.books.map((book, bookIndex) =>
+        bookIndex === index ? { ...book, [field]: value } : book,
+      )
+
+      return { ...current, books: updatedBooks }
+    })
+  }
+
+  const persistDraft = async (booksToPersist: DetectedBook[]) => {
+    if (!pendingDraft) {
+      return
+    }
+
+    setIsPersisting(true)
+    setPersistError(null)
+
+    try {
+      const response = await fetch(`/api/drafts/${pendingDraft.draftId}/persist`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ books: booksToPersist }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Unable to persist the draft.')
+      }
+
+      await response.json()
+      await loadBooks()
+      setPendingDraft(null)
+    } catch (cause) {
+      setPersistError(cause instanceof Error ? cause.message : 'Unable to persist the draft.')
+    } finally {
+      setIsPersisting(false)
     }
   }
 
@@ -186,18 +229,57 @@ function App() {
                       No books were detected in that image. Try another shot to populate the list.
                     </p>
                   ) : (
-                    <div className="mt-4 grid gap-4">
+                    <div className="mt-4 space-y-4">
                       {pendingDraft.books.map((book, index) => (
                         <article
                           key={`${pendingDraft.draftId}-${index}`}
                           className="rounded-2xl border border-slate-800 bg-slate-950/50 p-4"
                         >
-                          <p className="text-lg font-semibold text-slate-50">
-                            {book.title ?? 'Untitled'}
-                          </p>
-                          <p className="text-sm text-slate-400">{book.author ?? 'Unknown author'}</p>
+                          <div className="space-y-4">
+                            <label className="block space-y-1 text-xs uppercase tracking-[0.3em] text-slate-400">
+                              <span>Title</span>
+                              <input
+                                aria-label={`Title for book ${index + 1}`}
+                                value={book.title ?? ''}
+                                onChange={(event) => updateDraftBookField(index, 'title', event.target.value)}
+                                className="w-full rounded-2xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-sm text-slate-50 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                              />
+                            </label>
+                            <label className="block space-y-1 text-xs uppercase tracking-[0.3em] text-slate-400">
+                              <span>Author</span>
+                              <input
+                                aria-label={`Author for book ${index + 1}`}
+                                value={book.author ?? ''}
+                                onChange={(event) => updateDraftBookField(index, 'author', event.target.value)}
+                                className="w-full rounded-2xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-sm text-slate-50 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                              />
+                            </label>
+                          </div>
                         </article>
                       ))}
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => persistDraft(pendingDraft.books)}
+                          disabled={isPersisting}
+                          className="inline-flex items-center justify-center rounded-2xl border border-sky-500/40 bg-sky-500 px-6 py-3 text-sm font-semibold uppercase tracking-[0.3em] text-white disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Persist
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => persistDraft(pendingDraft.originalBooks)}
+                          disabled={isPersisting}
+                          className="inline-flex items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/70 px-6 py-3 text-sm font-semibold uppercase tracking-[0.3em] text-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Skip review & persist
+                        </button>
+                      </div>
+                      {persistError && (
+                        <p className="mt-2 text-sm text-rose-400" role="status">
+                          {persistError}
+                        </p>
+                      )}
                     </div>
                   )}
                 </section>

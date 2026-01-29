@@ -93,8 +93,10 @@ describe('App', () => {
 
     const reviewHeading = await screen.findByRole('heading', { name: /review draft/i })
     expect(reviewHeading).toBeInTheDocument()
-    expect(await screen.findByText('The Midnight Library')).toBeInTheDocument()
-    expect(await screen.findByText(/Matt Haig/i)).toBeInTheDocument()
+    const titleInput = await screen.findByLabelText('Title for book 1')
+    expect(titleInput).toHaveValue('The Midnight Library')
+    const authorInput = screen.getByLabelText('Author for book 1')
+    expect(authorInput).toHaveValue('Matt Haig')
 
     const chatCall = fetchStub.mock.calls.find(([url]) => url === '/api/chat')
     expect(chatCall).toBeDefined()
@@ -103,5 +105,90 @@ describe('App', () => {
     const formData = requestInit?.body as FormData
     expect(formData.get('message')).toBe('Identify these books, please')
     expect(formData.get('image')).toBe(file)
+  })
+
+  it('sends edited books to persist and refreshes the list', async () => {
+    const initialBooks = [
+      {
+        id: 1,
+        detection_id: 1,
+        title: 'Initial Book',
+        author: 'Initial Author',
+      },
+    ]
+
+    const refreshedBooks = [
+      {
+        id: 2,
+        detection_id: 99,
+        title: 'Persisted Volume',
+        author: 'Persisted Author',
+      },
+    ]
+
+    const draftBooks = [{ title: 'Draft Book', author: 'Draft Author' }]
+    let bookFetchCount = 0
+    let persistRequestInit: RequestInit | undefined
+
+    const fetchStub = vi.fn((input, init) => {
+      if (input === '/api/books') {
+        bookFetchCount += 1
+        const response = {
+          ok: true,
+          json: async () => (bookFetchCount === 1 ? initialBooks : refreshedBooks),
+        } as Response
+        return Promise.resolve(response)
+      }
+
+      if (input === '/api/chat') {
+        const response = {
+          ok: true,
+          json: async () => ({ draft_id: 'draft-1', books: draftBooks }),
+        } as Response
+        return Promise.resolve(response)
+      }
+
+      if (input === '/api/drafts/draft-1/persist') {
+        persistRequestInit = init
+        const response = { ok: true, json: async () => ({ detection_id: 101 }) } as Response
+        return Promise.resolve(response)
+      }
+
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    vi.stubGlobal('fetch', fetchStub)
+
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(await screen.findByText('Initial Book')).toBeInTheDocument()
+
+    const imageInput = screen.getByLabelText(/attach image/i)
+    const file = new File(['image'], 'shelf.jpg', { type: 'image/jpeg' })
+    await user.upload(imageInput, file)
+    await user.click(screen.getByRole('button', { name: /scan shelf/i }))
+
+    const titleInput = await screen.findByLabelText('Title for book 1')
+    const authorInput = screen.getByLabelText('Author for book 1')
+    await user.clear(titleInput)
+    await user.type(titleInput, 'Edited Title')
+    await user.clear(authorInput)
+    await user.type(authorInput, 'Edited Author')
+
+    await user.click(screen.getByRole('button', { name: /^Persist$/i }))
+
+    expect(await screen.findByText('Persisted Volume')).toBeInTheDocument()
+    expect(await screen.findByText(/Persisted Author/i)).toBeInTheDocument()
+
+    const persistCalls = fetchStub.mock.calls.filter(([url]) => url === '/api/drafts/draft-1/persist')
+    expect(persistCalls).toHaveLength(1)
+    expect(persistRequestInit).toBeDefined()
+    expect(persistRequestInit).toHaveProperty('method', 'POST')
+    const persistedPayload = JSON.parse(persistRequestInit?.body as string)
+    expect(persistedPayload).toEqual({ books: [{ title: 'Edited Title', author: 'Edited Author' }] })
+
+    const bookCalls = fetchStub.mock.calls.filter(([url]) => url === '/api/books')
+    expect(bookCalls).toHaveLength(2)
   })
 })
