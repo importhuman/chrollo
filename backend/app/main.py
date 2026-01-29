@@ -96,3 +96,6 @@ def create_app() -> FastAPI:
         return PersistDraftResponse(detection_id=detection_id)
 
     return app
+
+
+app = create_app()
