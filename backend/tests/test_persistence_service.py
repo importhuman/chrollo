@@ -53,3 +53,37 @@ def test_persistence_success(tmp_path, monkeypatch):
         ).fetchone()[0]
         == 1
     )
+
+
+def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    sqlite3.connect(db_path).executescript(schema)
+
+    uploads = tmp_path / "uploads"
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
+
+    image_path = tmp_path / "image.jpg"
+    image_path.write_bytes(b"fake image data")
+
+    detection_result = DetectionResult.model_validate(
+        {
+            "books": [
+                {"title": "", "author": ""},
+                {"title": "Non-empty", "author": "Author"},
+            ]
+        }
+    )
+    raw_json = '{"books": [{"title": "", "author": ""}, {"title": "Non-empty", "author": "Author"}]}'
+
+    persist_detection_success(
+        str(image_path),
+        "gemini/gemini-3-flash-preview",
+        raw_json,
+        detection_result,
+    )
+
+    conn = sqlite3.connect(db_path)
+    rows = conn.execute("SELECT title, author FROM books").fetchall()
+    assert rows == [("Non-empty", "Author")]
