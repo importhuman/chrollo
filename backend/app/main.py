@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-from typing import Iterable
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,14 +10,10 @@ from backend.app import config
 from backend.app.database import (
     connect,
     list_books,
-    insert_books,
-    insert_detection,
-    insert_image,
-    sqlite3,
 )
 from backend.app.schemas import (
-    DraftResponse,
     DetectionResult,
+    DraftResponse,
     PersistDraftRequest,
     PersistDraftResponse,
 )
@@ -26,10 +21,10 @@ from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
 from backend.app.services.persistence import persist_detection_success
 
-
 ALLOWED_ORIGINS = ["http://localhost:5173"]
 DRAFTS_DIR = Path("data/drafts")
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
+CHAT_IMAGE_DEP = File(...)
 
 
 def _ensure_draft_directory() -> Path:
@@ -56,7 +51,7 @@ def create_app() -> FastAPI:
     @app.post("/api/chat", response_model=DraftResponse)
     async def chat(
         message: str | None = Form(default=None),
-        image: UploadFile = File(...),
+        image: UploadFile = CHAT_IMAGE_DEP,
     ) -> DraftResponse:
         user_message = message or DEFAULT_USER_MESSAGE
         image_bytes = await image.read()

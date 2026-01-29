@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-01-29
+- [x] **Phase 3 - Task 12:** 21:16 IST - Added backend/frontend-specific Makefile targets plus unified `make install`, `lint`, `format`, and `test`, and documented the new targets plus frontend dev/npm commands in the README while preserving the existing `make db-init` instructions.
 - [x] **Phase 3 - Task 11:** 21:14 IST - Added editable review inputs, persist/skip buttons that POST `/api/drafts/{draft_id}/persist`, and Vitest coverage that verifies edited books reach the API and the current books list reloads from `/api/books`.
   - [x] **Phase 3 - Task 10:** 21:06 IST - Added the chat + attachment scan UI that posts `/api/chat`, stores the pending draft/books, and surfaces the returned list with new Vitest coverage for the flow.
 - [x] **Phase 3 - Task 3:** Added the draft storage service, a safety test for round-trip metadata + image persistence, and cleanup helpers so reviews can run before persisting detections.
@@ -93,7 +94,7 @@
 - [x] Task 9: Current books list UI
 - [x] Task 10: Chat + attachment scan (draft)
 - [x] Task 11: Review + persist UI
-- [ ] Task 12: Unified Makefile & README for frontend
+- [x] Task 12: Unified Makefile & README for frontend
 - [ ] Task 13: Full verification
 
 ### [ ] Phase 4: Verification & Polished UI

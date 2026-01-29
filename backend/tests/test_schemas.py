@@ -1,14 +1,7 @@
 import pytest
-import pytest
 from pydantic import ValidationError
 
 from backend.app.schemas import (
-    Book,
-    DetectionResult,
-    DraftResponse,
-    PersistDraftRequest,
-    PersistDraftResponse,
-)
     Book,
     DetectionResult,
     DraftResponse,
