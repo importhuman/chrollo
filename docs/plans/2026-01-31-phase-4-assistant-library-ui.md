@@ -1,6 +1,6 @@
 # Phase 4 (Assistant + Library UI) Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Replace the Phase 3 “scan + review” app with a tool-first AI assistant and a richer library UI (CRUD + statuses/tags/notes), plus a PoC for ISBN/metadata enrichment, while keeping strong guardrails against prompt injection.
 
