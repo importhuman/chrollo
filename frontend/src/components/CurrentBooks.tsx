@@ -30,15 +30,12 @@ export default function CurrentBooks({ books, status, error }: Props) {
       )}
       {status !== 'loading' && books.length > 0 && (
         <div className="grid gap-5">
-          {books.map((book) => (
+          {books.map((book, index) => (
             <article
-              key={`${book.id}-${book.detection_id}`}
+              key={`${book.title}-${book.author}-${index}`}
               className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 shadow-lg shadow-slate-950/40"
             >
-              <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
-                Detection #{book.detection_id}
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold text-slate-50">
+              <h2 className="text-2xl font-semibold text-slate-50">
                 {book.title || 'Untitled'}
               </h2>
               <p className="text-lg text-slate-300">{book.author || 'Unknown author'}</p>

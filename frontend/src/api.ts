@@ -1,6 +1,4 @@
 export interface BookRow {
-  id: number
-  detection_id: number
   title: string
   author: string
 }

@@ -1,20 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { fetchBooks } from './api'
-import type { BookRow } from './api'
 import AgenticScanForm from './components/AgenticScanForm'
 import CurrentBooks from './components/CurrentBooks'
 import ReviewDraftPanel from './components/ReviewDraftPanel'
 import './App.css'
 import type { DetectedBook, LoadStatus, PendingDraft } from './types'
+import useBooks from './hooks/useBooks'
 
 function App() {
   // Local state mirrors all of the core flows: loading the persisted books list,
   // driving the agentic scan form, tracking the pending draft for review, and
   // surfacing errors or spinners for each asynchronous interaction.
-  const [books, setBooks] = useState<BookRow[]>([])
-  const [status, setStatus] = useState<LoadStatus>('loading')
-  const [error, setError] = useState<string>()
+  const { books, status, error, reload } = useBooks()
   const [message, setMessage] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [pendingDraft, setPendingDraft] = useState<PendingDraft | null>(null)
@@ -25,23 +22,6 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Fetch the latest persisted books from `/api/books` and update the loader state.
-  const loadBooks = useCallback(async () => {
-    setStatus('loading')
-    setError(undefined)
-    try {
-      const payload = await fetchBooks()
-      setBooks(payload)
-      setStatus('loaded')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to load books')
-      setStatus('error')
-    }
-  }, [])
-
-  useEffect(() => {
-    loadBooks()
-  }, [loadBooks])
-
   // Keep a reference to the selected image so we can send it to the backend or clear the input afterwards.
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files
@@ -131,7 +111,7 @@ function App() {
       }
 
       await response.json()
-      await loadBooks()
+      await reload()
       setPendingDraft(null)
     } catch (cause) {
       setPersistError(cause instanceof Error ? cause.message : 'Unable to persist the draft.')

@@ -36,10 +36,21 @@ describe('App', () => {
 
     expect(await screen.findByText(/current bookshelf/i)).toBeInTheDocument()
     expect(await screen.findByText('The Fellowship of the Ring')).toBeInTheDocument()
-    expect(await screen.findByText(/Detection #42/i)).toBeInTheDocument()
     expect(await screen.findAllByText('J.R.R. Tolkien')).toHaveLength(2)
 
     expect(fetchStub).toHaveBeenCalledWith('/api/books')
+  })
+
+  it('shows an error card when fetching books fails', async () => {
+    const fetchStub = vi.fn(() =>
+      Promise.resolve({ ok: false, statusText: 'boom' } as Response),
+    )
+    vi.stubGlobal('fetch', fetchStub)
+
+    render(<App />)
+
+    expect(await screen.findByText(/current bookshelf/i)).toBeInTheDocument()
+    expect(await screen.findByText(/failed to load current books/i)).toBeInTheDocument()
   })
 
   it('uploads an image scan and shows the pending draft books', async () => {
@@ -190,5 +201,51 @@ describe('App', () => {
 
     const bookCalls = fetchStub.mock.calls.filter(([url]) => url === '/api/books')
     expect(bookCalls).toHaveLength(2)
+  })
+
+  it('renders persist error when backend rejects the draft persist request', async () => {
+    const draftBooks = [{ title: 'Draft Book', author: 'Draft Author' }]
+    let persistRequestInit: RequestInit | undefined
+
+    const fetchStub = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((input, init) => {
+      if (input === '/api/books') {
+        const response = {
+          ok: true,
+          json: async () => [],
+        } as Response
+        return Promise.resolve(response)
+      }
+
+      if (input === '/api/chat') {
+        const response = {
+          ok: true,
+          json: async () => ({ draft_id: 'draft-1', books: draftBooks }),
+        } as Response
+        return Promise.resolve(response)
+      }
+
+      if (input === '/api/drafts/draft-1/persist') {
+        persistRequestInit = init
+        const response = { ok: false, statusText: 'oops' } as Response
+        return Promise.resolve(response)
+      }
+
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    vi.stubGlobal('fetch', fetchStub)
+
+    const user = userEvent.setup()
+    render(<App />)
+
+    const imageInput = await screen.findByLabelText(/attach image/i)
+    const file = new File(['image'], 'shelf.jpg', { type: 'image/jpeg' })
+    await user.upload(imageInput, file)
+    await user.click(screen.getByRole('button', { name: /scan shelf/i }))
+
+    await user.click(screen.getByRole('button', { name: /^Persist$/i }))
+
+    expect(await screen.findByText(/unable to persist the draft/i)).toBeInTheDocument()
+    expect(persistRequestInit).toBeDefined()
   })
 })
