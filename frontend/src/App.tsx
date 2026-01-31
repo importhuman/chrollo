@@ -4,7 +4,7 @@ import AgenticScanForm from './components/AgenticScanForm'
 import CurrentBooks from './components/CurrentBooks'
 import ReviewDraftPanel from './components/ReviewDraftPanel'
 import './App.css'
-import type { DetectedBook, LoadStatus, PendingDraft } from './types'
+import type { DetectedBook, PendingDraft } from './types'
 import useBooks from './hooks/useBooks'
 
 function App() {

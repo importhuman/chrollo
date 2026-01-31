@@ -22,7 +22,10 @@ export default function useBooks() {
   }, [])
 
   useEffect(() => {
-    reload()
+    const handle = setTimeout(() => {
+      void reload()
+    }, 0)
+    return () => clearTimeout(handle)
   }, [reload])
 
   return { books, status, error, reload }

@@ -5,8 +5,9 @@
 
 ---
 
+- [x] **Phase 3 - Full rerun:** Re-ran `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init` after the latest frontend contract/structure changes.
 ## 📅 Log: 2026-01-29
-- [x] **Phase 3 - Verification rerun:** Repeated `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init` after the refactor to ensure backend/frontend flow stays green.
+  - [x] **Phase 3 - Verification rerun:** Repeated `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init` after the refactor to ensure backend/frontend flow stays green.
 - [x] **Phase 3 - Task 13:** Ran `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init`; backend/frontend suites pass and the build succeeds (manual smoke run skipped in this environment).
 - [x] **Phase 3 - Task 12:** Added backend/frontend-specific Makefile targets plus unified `make install`, `lint`, `format`, and `test`, and documented the new targets plus frontend dev/npm commands in the README while preserving the existing `make db-init` instructions.
 - [x] **Phase 3 - Task 11:** Added editable review inputs, persist/skip buttons that POST `/api/drafts/{draft_id}/persist`, and Vitest coverage that verifies edited books reach the API and the current books list reloads from `/api/books`.
