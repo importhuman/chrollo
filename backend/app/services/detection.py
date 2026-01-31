@@ -25,9 +25,11 @@ def encode_image(image_path: str) -> str:
 
 
 def detect_books(
-    image_path: str, model: str = "gemini/gemini-3-flash-preview"
+    image_path: str,
+    user_message: str,
+    model: str = "gemini/gemini-3-flash-preview",
 ) -> tuple[DetectionResult, str]:
-    """Send the image to the LLM and parse the structured response."""
+    """Send the image and user prompt to the LLM and parse the structured response."""
     base64_image = encode_image(image_path)
 
     response = completion(
@@ -37,10 +39,7 @@ def detect_books(
             {
                 "role": "user",
                 "content": [
-                    {
-                        "type": "text",
-                        "text": "Please identify the books in this image.",
-                    },
+                    {"type": "text", "text": user_message},
                     {
                         "type": "image_url",
                         "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"},

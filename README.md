@@ -1,5 +1,28 @@
 # Chrollo
 
+## Project automation
+
+The Makefile now orchestrates both layers while keeping the existing workflow intact:
+
+- `make install` runs `backend-install` followed by `frontend-install` so both environments stay in sync.
+- `make lint` and `make format` delegate to `backend-lint`/`backend-format` and `frontend-lint`/`frontend-format` respectively, so a single command exercises every surface.
+- `make test` depends on `backend-test` and `frontend-test` so the backend pytest suite and any frontend Vitest suite run together.
+- Per-layer targets (`make backend-install`, `backend-lint`, `backend-format`, `backend-test`, and `make frontend-install`, `frontend-lint`, `frontend-format`, `frontend-test`) exist for quicker iteration when you only need one side.
+
+### Backend-specific targets
+
+- `make backend-install` runs `uv sync` so the pinned interpreter and dependencies stay current.
+- `make backend-lint` runs `uvx ruff check --fix backend` to lint and fix backend files.
+- `make backend-format` runs `uvx ruff format backend`.
+- `make backend-test` runs `uv run pytest backend/tests -v`.
+
+### Frontend-specific targets
+
+- `make frontend-install` runs `npm --prefix frontend install` when the directory exists, or skips with a message otherwise.
+- `make frontend-lint` runs `npm --prefix frontend run lint` so ESLint already participates in `make lint`.
+- `make frontend-format` is still a placeholder until a formatter (e.g., Prettier) is wired in, and it reminds you to update the target when that happens.
+- `make frontend-test` runs `npm --prefix frontend run test` if the directory exists.
+
 ## Running the CLI
 
 1. Install dependencies and keep the virtual environment in sync:
@@ -43,3 +66,22 @@
    SELECT COUNT(*) FROM books;
    ```
    Exit the shell with `.quit` when you are done.
+
+## Running the backend API during development
+
+Use `uv` to run the FastAPI app with reload enabled on port 8000 so the frontend can proxy `/api` during development:
+
+```bash
+uv run uvicorn backend.app.main:app --reload --port 8000
+```
+
+## Running the frontend during development
+
+The React/Vite frontend lives under `frontend/`. Once the directory is populated, the Makefile targets and npm scripts work together:
+
+- Run `npm --prefix frontend install` or `make frontend-install` to install the frontend dependencies.
+- Start Vite with `npm --prefix frontend run dev` (it defaults to `http://localhost:5173` and should proxy `/api` to the backend).
+- Use `npm --prefix frontend run test` (or `make frontend-test`) to exercise the Vitest suite.
+- `npm --prefix frontend run lint` and `npm --prefix frontend run format` are available once ESLint/Prettier are configured; the Makefile placeholders remind you to wire them in.
+
+Frontend commands mirror the Makefile targets, so `make install`/`make test` already cover the npm workflows when the directory exists.

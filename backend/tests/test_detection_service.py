@@ -27,9 +27,14 @@ def test_detect_books(mock_completion, tmp_path):
     mock_response.choices = [mock_choice]
     mock_completion.return_value = mock_response
 
-    result, raw_json = detect_books(str(image_file))
+    user_message = "Please identify the books in this image."
+    result, raw_json = detect_books(str(image_file), user_message=user_message)
 
     assert len(result.books) == 1
     assert result.books[0].title == "Test Book"
     assert result.books[0].author == "Test Author"
     assert raw_json == '{"books": [{"title": "Test Book", "author": "Test Author"}]}'
+    assert (
+        mock_completion.call_args.kwargs["messages"][1]["content"][0]["text"]
+        == user_message
+    )

@@ -7,6 +7,9 @@ A local-first library organization application.
 - Ensure the following Makefile targets always pass: `lint, format, test`.
 - Always use skills when applicable, especially superpowers.
 - Use Indian Standard Time (IST) for PROGRESS.md.
+    - Most recent dates first.
+    - Within each date, most recent task first.
+    - Timestamp is not required for a specific task, only the date heading.
 
 ## Core Features
 - Upload photos of bookshelves or individual books.
@@ -18,3 +21,10 @@ A local-first library organization application.
 ## Tech Stack
 - **Backend:** FastAPI, LiteLLM, Pydantic, Raw SQL (SQLite).
 - **Frontend:** React, Vite, TypeScript, Tailwind CSS.
+
+## Frontend Code Guidelines
+- Break large pages into focused components (forms, lists, reviews) so each file has one responsibility.
+- Prefer shared types/util ties (`frontend/src/types.ts`) for domain models (DetectedBook, PendingDraft, LoadStatus).
+- Keep markup semantic (sections/articles) and extract repeated class sets or helpers when reuse grows.
+- Tests should drive the same user flows as the UI (Vitest + user-event) and assert both API calls and rendered states.
+- Run the frontend lint/build targets (`npm --prefix frontend run lint/test/build` or `make frontend-*`) before marking work complete.

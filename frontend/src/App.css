@@ -1,0 +1,9 @@
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+::selection {
+  background: #38bdf8;
+  color: #0f172a;
+}
