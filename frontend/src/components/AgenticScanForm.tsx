@@ -1,14 +1,14 @@
 import type { ChangeEvent, RefObject } from 'react'
 
 // `AgenticScanForm` is the left-hand form responsible for capturing the optional message + image
-// upload and triggering the `/api/chat` call. It keeps all markup/inputs here so `App` can remain
+// upload and triggering the `/api/assistant` call. It keeps all markup/inputs here so `App` can remain
 // focused on managing global state and wiring the review/persist workflow.
 type Props = {
   message: string
   onMessageChange: (value: string) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onScan: () => Promise<void>
-  selectedFileName: string | null
+  selectedFiles: File[]
   isScanning: boolean
   scanError: string | null
   canScan: boolean
@@ -20,7 +20,7 @@ export default function AgenticScanForm({
   onMessageChange,
   onFileChange,
   onScan,
-  selectedFileName,
+  selectedFiles,
   isScanning,
   scanError,
   canScan,
@@ -58,13 +58,18 @@ export default function AgenticScanForm({
             aria-label="Attach image"
             type="file"
             accept="image/*"
+            multiple
             onChange={onFileChange}
             className="w-full cursor-pointer rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 px-3 py-2 text-base text-slate-200 file:rounded-full file:border-none file:bg-slate-800 file:px-3 file:py-1 file:text-sm file:text-slate-100"
           />
         </label>
 
         <p className="text-sm text-slate-400">
-          {selectedFileName ? `Attached: ${selectedFileName}` : 'No image attached yet.'}
+          {selectedFiles.length > 0
+            ? `Attached (${selectedFiles.length}): ${selectedFiles
+                .map((file) => file.name)
+                .join(', ')}`
+            : 'No image attached yet.'}
         </p>
       </div>
 

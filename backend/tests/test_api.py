@@ -1,4 +1,7 @@
+import json
+import json
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,6 +11,10 @@ from fastapi.testclient import TestClient
 from backend.app import config, database
 from backend.app.main import create_app
 from backend.app.schemas import Book, DetectionResult
+from backend.app.services.conversations import (
+    ConversationExpiredError,
+    ConversationState,
+)
 
 
 def _init_db(path: Path) -> Path:
@@ -24,18 +31,22 @@ def api_client(tmp_path, monkeypatch):
     uploads_dir.mkdir()
     drafts_dir = tmp_path / "drafts"
     drafts_dir.mkdir()
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
 
     monkeypatch.setattr(config, "get_db_path", lambda: str(db_path))
     monkeypatch.setattr(config, "get_uploads_dir", lambda: str(uploads_dir))
+    monkeypatch.setattr(config, "get_conversations_dir", lambda: str(conversations_dir))
+    monkeypatch.setattr(config, "get_conversation_ttl_seconds", lambda: 86400)
     monkeypatch.setattr("backend.app.main.DRAFTS_DIR", drafts_dir)
 
     client = TestClient(create_app())
-    yield client, db_path, drafts_dir
+    yield client, db_path, drafts_dir, conversations_dir
     client.close()
 
 
 def test_get_books_returns_rows(api_client):
-    client, db_path, _ = api_client
+    client, db_path, _, _ = api_client
 
     with database.connect(str(db_path)) as conn:
         image_id = database.insert_image(conn, "data/uploads/test.jpg")
@@ -53,11 +64,17 @@ def test_get_books_returns_rows(api_client):
     assert len(data) == 1
     assert data[0]["title"] == "T1"
     assert data[0]["author"] == "A1"
+    assert data[0]["isbn"] is None
+    assert data[0]["status"] is None
+    assert data[0]["notes"] is None
+    assert data[0]["tags"] == []
+    row = sqlite3.connect(db_path).execute("SELECT tags FROM books").fetchone()[0]
+    assert json.loads(row) == {"status": None, "notes": None, "tags": []}
 
 
 @patch("backend.app.main.detect_books")
 def test_post_chat_creates_draft(mock_detect, api_client):
-    client, db_path, drafts_dir = api_client
+    client, db_path, drafts_dir, _ = api_client
     detection_result = DetectionResult.model_validate(
         {"books": [{"title": "Found", "author": "Lens"}]}  # noqa: WPS221
     )
@@ -78,7 +95,7 @@ def test_post_chat_creates_draft(mock_detect, api_client):
 
 @patch("backend.app.main.detect_books")
 def test_persist_draft_creates_books(mock_detect, api_client):
-    client, db_path, drafts_dir = api_client
+    client, db_path, drafts_dir, _ = api_client
     detection_result = DetectionResult.model_validate(
         {"books": [{"title": "Detected", "author": "AI"}]}
     )
@@ -104,3 +121,95 @@ def test_persist_draft_creates_books(mock_detect, api_client):
 
     get_response = client.get("/api/books")
     assert get_response.json()[0]["title"] == "Edited"
+
+
+@patch("backend.app.main.run_assistant_turn")
+def test_post_assistant_creates_conversation(mock_run, api_client):
+    client, _, _, _ = api_client
+    state = ConversationState(
+        conversation_id="conv-1",
+        created_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
+        expires_at=datetime(2025, 1, 1, tzinfo=timezone.utc) + timedelta(hours=1),
+    )
+    mock_run.return_value = (
+        state,
+        [Book(title="Cloud Atlas", author="David Mitchell")],
+        [
+            {
+                "tool": "detect_books",
+                "image": "img.jpg",
+                "books": [],
+                "raw_response": "{}",
+            }
+        ],
+    )
+
+    files = [
+        ("images", ("shelf-1.jpg", b"image1", "image/jpeg")),
+        ("images", ("shelf-2.jpg", b"image2", "image/jpeg")),
+    ]
+    response = client.post(
+        "/api/assistant",
+        data={"message": "Find books"},
+        files=files,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["conversation_id"] == "conv-1"
+    assert body["books"][0]["title"] == "Cloud Atlas"
+    assert len(mock_run.call_args[1]["image_paths"]) == 2
+
+
+@patch("backend.app.main.run_assistant_turn")
+def test_post_assistant_refreshes_ttl(mock_run, api_client):
+    client, _, _, _ = api_client
+    first_state = ConversationState(
+        conversation_id="conv-refresh",
+        created_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
+        expires_at=datetime(2025, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=5),
+    )
+    second_state = ConversationState(
+        conversation_id="conv-refresh",
+        created_at=first_state.created_at,
+        expires_at=first_state.expires_at + timedelta(minutes=5),
+    )
+    mock_run.side_effect = [
+        (first_state, [], []),
+        (second_state, [], []),
+    ]
+
+    single_file = [("images", ("shelf.jpg", b"image", "image/jpeg"))]
+    first = client.post("/api/assistant", files=single_file)
+    second = client.post(
+        "/api/assistant",
+        data={"conversation_id": first.json()["conversation_id"]},
+        files=single_file,
+    )
+
+    first_expires = datetime.fromisoformat(first.json()["expires_at"])
+    second_expires = datetime.fromisoformat(second.json()["expires_at"])
+
+    assert second_expires > first_expires
+    assert mock_run.call_args_list[1][1]["conversation_id"] == "conv-refresh"
+
+
+@patch("backend.app.main.run_assistant_turn")
+def test_post_assistant_rejects_expired_id(mock_run, api_client):
+    client, _, _, _ = api_client
+    mock_run.side_effect = ConversationExpiredError("conv-expired")
+
+    single = [("images", ("shelf.jpg", b"image", "image/jpeg"))]
+    response = client.post(
+        "/api/assistant",
+        data={"conversation_id": "conv-expired"},
+        files=single,
+    )
+
+    assert response.status_code == 410
+
+
+def test_post_assistant_needs_image(api_client):
+    client, _, _, _ = api_client
+    response = client.post("/api/assistant", data={"message": "hi"})
+    assert response.status_code == 400

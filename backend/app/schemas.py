@@ -1,9 +1,16 @@
-from pydantic import BaseModel
+from datetime import datetime
+
+from pydantic import BaseModel, Field
 
 
 class Book(BaseModel):
+    id: int | None = None
     title: str
     author: str
+    isbn: str | None = None
+    status: str | None = None
+    notes: str | None = None
+    tags: list[str] = Field(default_factory=list)
 
 
 class DetectionResult(BaseModel):
@@ -21,3 +28,19 @@ class PersistDraftRequest(BaseModel):
 
 class PersistDraftResponse(BaseModel):
     detection_id: int
+
+
+class AssistantToolLog(BaseModel):
+    tool: str
+    image: str | None
+    books: list[Book]
+    raw_response: str
+
+
+class AssistantResponse(BaseModel):
+    conversation_id: str
+    draft_id: str
+    expires_at: datetime
+    messages: list[dict[str, str]] = Field(default_factory=list)
+    books: list[Book] = Field(default_factory=list)
+    tool_logs: list[AssistantToolLog] = Field(default_factory=list)

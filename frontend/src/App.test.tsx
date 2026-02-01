@@ -9,12 +9,20 @@ const mockBooks = [
     detection_id: 42,
     title: 'The Fellowship of the Ring',
     author: 'J.R.R. Tolkien',
+    isbn: '9780261103573',
+    status: 'reading',
+    notes: 'Halfway through',
+    tags: ['fantasy', 'trilogy'],
   },
   {
     id: 2,
     detection_id: 43,
     title: 'The Two Towers',
     author: 'J.R.R. Tolkien',
+    isbn: '9780261102361',
+    status: 'to-read',
+    notes: 'Need to finish soon',
+    tags: ['fantasy', 'sequel'],
   },
 ]
 
@@ -59,6 +67,15 @@ describe('App', () => {
       { title: 'The Catcher in the Rye', author: 'J.D. Salinger' },
     ]
 
+    const assistantResponse = {
+      conversation_id: 'conv-1',
+      draft_id: 'draft-1',
+      expires_at: new Date().toISOString(),
+      messages: [],
+      books: reviewBooks,
+      tool_logs: [],
+    }
+
     const fetchStub = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((input) => {
       if (input === '/api/books') {
         const response = {
@@ -75,10 +92,10 @@ describe('App', () => {
         return Promise.resolve(response)
       }
 
-      if (input === '/api/chat') {
+      if (input === '/api/assistant') {
         const response = {
           ok: true,
-          json: async () => ({ draft_id: 'draft-1', books: reviewBooks }),
+          json: async () => assistantResponse,
         } as Response
         return Promise.resolve(response)
       }
@@ -102,20 +119,18 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: /scan shelf/i }))
 
-    const reviewHeading = await screen.findByRole('heading', { name: /review draft/i })
-    expect(reviewHeading).toBeInTheDocument()
-    const titleInput = await screen.findByLabelText('Title for book 1')
-    expect(titleInput).toHaveValue('The Midnight Library')
-    const authorInput = screen.getByLabelText('Author for book 1')
-    expect(authorInput).toHaveValue('Matt Haig')
+    const chatHeading = await screen.findByRole('heading', { name: /assistant chat/i })
+    expect(chatHeading).toBeInTheDocument()
+    expect(await screen.findByText(/The Midnight Library/)).toBeInTheDocument()
 
-    const chatCall = fetchStub.mock.calls.find(([url]) => url === '/api/chat')
-    expect(chatCall).toBeDefined()
-    const requestInit = chatCall![1] as RequestInit | undefined
+    const assistantCall = fetchStub.mock.calls.find(([url]) => url === '/api/assistant')
+    expect(assistantCall).toBeDefined()
+    const requestInit = assistantCall![1] as RequestInit | undefined
     expect(requestInit).toHaveProperty('method', 'POST')
     const formData = requestInit?.body as FormData
     expect(formData.get('message')).toBe('Identify these books, please')
-    expect(formData.get('image')).toBe(file)
+    expect(formData.getAll('images')).toHaveLength(1)
+    expect(formData.getAll('images')[0]).toBe(file)
   })
 
   it('sends edited books to persist and refreshes the list', async () => {
@@ -151,10 +166,17 @@ describe('App', () => {
         return Promise.resolve(response)
       }
 
-      if (input === '/api/chat') {
+      if (input === '/api/assistant') {
         const response = {
           ok: true,
-          json: async () => ({ draft_id: 'draft-1', books: draftBooks }),
+          json: async () => ({
+            conversation_id: 'conv-1',
+            draft_id: 'draft-1',
+            expires_at: new Date().toISOString(),
+            messages: [],
+            books: draftBooks,
+            tool_logs: [],
+          }),
         } as Response
         return Promise.resolve(response)
       }
@@ -180,6 +202,7 @@ describe('App', () => {
     await user.upload(imageInput, file)
     await user.click(screen.getByRole('button', { name: /scan shelf/i }))
 
+    await user.click(screen.getByRole('button', { name: /review edits/i }))
     const titleInput = await screen.findByLabelText('Title for book 1')
     const authorInput = screen.getByLabelText('Author for book 1')
     await user.clear(titleInput)
@@ -216,10 +239,17 @@ describe('App', () => {
         return Promise.resolve(response)
       }
 
-      if (input === '/api/chat') {
+      if (input === '/api/assistant') {
         const response = {
           ok: true,
-          json: async () => ({ draft_id: 'draft-1', books: draftBooks }),
+          json: async () => ({
+            conversation_id: 'conv-1',
+            draft_id: 'draft-1',
+            expires_at: new Date().toISOString(),
+            messages: [],
+            books: draftBooks,
+            tool_logs: [],
+          }),
         } as Response
         return Promise.resolve(response)
       }
@@ -242,6 +272,7 @@ describe('App', () => {
     const file = new File(['image'], 'shelf.jpg', { type: 'image/jpeg' })
     await user.upload(imageInput, file)
     await user.click(screen.getByRole('button', { name: /scan shelf/i }))
+    await user.click(screen.getByRole('button', { name: /review edits/i }))
 
     await user.click(screen.getByRole('button', { name: /^Persist$/i }))
 

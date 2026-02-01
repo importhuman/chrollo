@@ -6,8 +6,12 @@
 ---
 
 ## 📅 Log: 2026-02-01
-- [x] **Phase 4 - Task 0:** Created the Phase 4 worktree, ran `make install && make format && make lint && make test && npm --prefix frontend run build`, and confirmed a clean baseline.
+- [x] **Phase 4 - Task 5:** Rebuilt the assistant surface with the tool-first chat, collapsible conversation sidebar, and ephemeral edits drawer while keeping the scan form and library list intact; verified with `uv run pytest backend/tests/test_api.py -v` and `npm --prefix frontend run test -- App`.
+- [x] **Phase 4 - Task 4:** Added ISBN/status/notes/tags storage via schema updates, introduced the library service with filters/update/delete helpers, and surfaced the richer data in the `/api/books` response plus the React book list; verified with `uv run pytest backend/tests/test_library_service.py -v`, `uv run pytest backend/tests/test_api.py -v`, and `npm --prefix frontend run test -- App`.
+- [x] **Phase 4 - Task 3:** Built the tool-first `/api/assistant` flow that ingests multiple uploads, refreshes conversation TTLs, stores assistant drafts, and surfaces books/tool logs; verified with `uv run pytest backend/tests/test_api.py -k assistant -v` and `npm --prefix frontend run test -- App`.
+- [x] **Phase 4 - Task 2:** Added server-owned conversation state with 24h TTL, helper APIs + tests for `/api/assistant`, conversation persistence, cleanup, and tool logging; verified with `uv run pytest backend/tests/test_conversations.py -v` and `uv run pytest backend/tests/test_api.py -k assistant -v`.
 - [x] **Phase 4 - Task 1:** Added the enrichment PoC, verified only titled books are enriched, and added integration tests that assert specific ISBNs for the combined and title-only flows (marker keeps them optional); re-ran `make format && make lint && make test && npm --prefix frontend run build`.
+- [x] **Phase 4 - Task 0:** Created the Phase 4 worktree, ran `make install && make format && make lint && make test && npm --prefix frontend run build`, and confirmed a clean baseline.
 
 ## 📅 Log: 2026-01-31
 - [x] **Phase 3 - Full rerun:** Re-ran `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init` after the latest frontend contract/structure changes.
@@ -106,13 +110,13 @@
 - [x] Task 12: Unified Makefile & README for frontend
 - [x] Task 13: Full verification pass
 
-### [ ] Phase 4: Verification & Polished UI
+- [ ] Phase 4: Verification & Polished UI
 - [x] Task 0: Worktree + baseline verification
-- [ ] Task 1: PoC for enrichment + ISBN detection
-- [ ] Task 2: Conversation state + TTL enforcement
-- [ ] Task 3: Tool-first assistant + multi-image ingestion
-- [ ] Task 4: Library CRUD + statuses/tags/notes
-- [ ] Task 5: Frontend UX overhaul + ephemeral edit surface
+- [x] Task 1: PoC for enrichment + ISBN detection
+- [x] Task 2: Conversation state + TTL enforcement
+- [x] Task 3: Tool-first assistant + multi-image ingestion
+- [x] Task 4: Library CRUD + statuses/tags/notes
+- [x] Task 5: Frontend UX overhaul + ephemeral edit surface
 - [ ] Task 6: Security guardrails + tool allowlist
 - [ ] Task 7: Design review + polish
 - [ ] Task 8: Testing, docs, and onboarding notes

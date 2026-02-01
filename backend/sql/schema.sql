@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS books (
   detection_id INTEGER NOT NULL,
   title TEXT NOT NULL,
   author TEXT NOT NULL,
+  isbn TEXT,
+  tags TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   FOREIGN KEY (detection_id) REFERENCES detections(id) ON DELETE CASCADE
 );

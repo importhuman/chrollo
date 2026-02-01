@@ -2,21 +2,27 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app import config
-from backend.app.database import (
-    connect,
-    list_books,
-)
+from backend.app.services.library import list_books as list_library_books
 from backend.app.schemas import (
+    AssistantResponse,
     Book,
     DetectionResult,
     DraftResponse,
     PersistDraftRequest,
     PersistDraftResponse,
+)
+from backend.app.services.assistant import run_assistant_turn
+from backend.app.services.conversations import (
+    ConversationExpiredError,
+    ConversationNotFoundError,
+    ConversationState,
+    cleanup_expired_conversations,
 )
 from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
@@ -33,6 +39,12 @@ def _ensure_draft_directory() -> Path:
     return DRAFTS_DIR
 
 
+def _ensure_conversations_directory() -> Path:
+    path = Path(config.get_conversations_dir())
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def create_app() -> FastAPI:
     app = FastAPI()
     app.add_middleware(
@@ -43,11 +55,103 @@ def create_app() -> FastAPI:
     )
 
     @app.get("/api/books")
-    def get_books() -> list[Book]:
-        db_path = config.get_db_path()
-        with connect(db_path) as conn:
-            rows = list_books(conn)
-        return [Book(**dict(row)) for row in rows]
+    def get_books(status: str | None = None, tag: str | None = None) -> list[Book]:
+        return list_library_books(status=status, tag=tag)
+
+    @app.post("/api/assistant", response_model=AssistantResponse)
+    async def assistant(
+        conversation_id: str | None = Form(default=None),
+        message: str | None = Form(default=None),
+        images: list[UploadFile] | None = File(default=None),
+    ) -> AssistantResponse:
+        conversations_dir = _ensure_conversations_directory()
+        ttl_seconds = config.get_conversation_ttl_seconds()
+
+        uploads = images or []
+        if not uploads:
+            raise HTTPException(status_code=400, detail="Attach at least one image.")
+
+        temp_assets: list[dict[str, Any]] = []
+        response_state: ConversationState | None = None
+        response_books: list[Book] = []
+        response_tool_logs: list[dict[str, object]] = []
+        draft_id: str | None = None
+
+        try:
+            for upload in uploads:
+                contents = await upload.read()
+                if not contents:
+                    continue
+                suffix = Path(upload.filename).suffix or ".jpg"
+                with tempfile.NamedTemporaryFile(
+                    suffix=suffix, delete=False
+                ) as temp_file:
+                    temp_file.write(contents)
+                    temp_assets.append(
+                        {
+                            "path": Path(temp_file.name),
+                            "filename": upload.filename,
+                            "bytes": contents,
+                        }
+                    )
+
+            if not temp_assets:
+                raise HTTPException(status_code=400, detail="Image file is empty")
+
+            try:
+                state, books, tool_logs = run_assistant_turn(
+                    conversations_dir,
+                    ttl_seconds,
+                    message=message,
+                    image_paths=[asset["path"] for asset in temp_assets],
+                    conversation_id=conversation_id,
+                )
+            except ConversationNotFoundError:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+            except ConversationExpiredError:
+                raise HTTPException(status_code=410, detail="Conversation expired")
+
+            response_state = state
+            response_books = books
+            response_tool_logs = tool_logs
+
+            user_message = (
+                state.messages[-1]["content"]
+                if state.messages
+                else DEFAULT_USER_MESSAGE
+            )
+            first_asset = temp_assets[0]
+            json_payload = (
+                response_tool_logs[0].get("raw_response")
+                if response_tool_logs and response_tool_logs[0].get("raw_response")
+                else "{}"
+            )
+            draft_dir = _ensure_draft_directory()
+            draft = create_draft(
+                drafts_dir=str(draft_dir),
+                original_filename=first_asset.get("filename") or "upload.jpg",
+                image_bytes=first_asset["bytes"],
+                model="gemini/gemini-3-flash-preview",
+                raw_json=json_payload,
+                user_message=user_message,
+                books=list(response_books),
+            )
+            draft_id = draft.draft_id
+        finally:
+            for asset in temp_assets:
+                asset["path"].unlink(missing_ok=True)
+
+        cleanup_expired_conversations(conversations_dir)
+
+        assert response_state is not None
+        return AssistantResponse(
+            conversation_id=response_state.conversation_id,
+            expires_at=response_state.expires_at,
+            messages=response_state.messages,
+            books=response_books,
+            tool_logs=response_tool_logs,
+            draft_id=draft_id or "",
+        )
 
     @app.post("/api/chat", response_model=DraftResponse)
     async def chat(

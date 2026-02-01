@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator
+import json
 
 from backend.app.schemas import Book
 
@@ -75,9 +77,26 @@ def insert_books(
     detection_id: int,
     books: Iterable[Book],
 ) -> None:
+    def _metadata_json(book: Book) -> str:
+        payload = {
+            "status": book.status,
+            "notes": book.notes,
+            "tags": book.tags or [],
+        }
+        return json.dumps(payload)
+
     conn.executemany(
-        "INSERT INTO books (detection_id, title, author) VALUES (?, ?, ?)",
-        [(detection_id, book.title, book.author) for book in books],
+        "INSERT INTO books (detection_id, title, author, isbn, tags) VALUES (?, ?, ?, ?, ?)",
+        [
+            (
+                detection_id,
+                book.title,
+                book.author,
+                book.isbn,
+                _metadata_json(book),
+            )
+            for book in books
+        ],
     )
 
 
@@ -85,7 +104,9 @@ def list_books(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     previous_row_factory = conn.row_factory
     try:
         conn.row_factory = sqlite3.Row
-        cursor = conn.execute("SELECT title, author FROM books ORDER BY id DESC")
+        cursor = conn.execute(
+            "SELECT id, title, author, isbn, tags FROM books ORDER BY id DESC"
+        )
         return cursor.fetchall()
     finally:
         conn.row_factory = previous_row_factory
