@@ -26,3 +26,4 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = "."
+markers = ["integration: marks tests that require network access"]
