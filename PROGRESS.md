@@ -7,7 +7,7 @@
 
 ## 📅 Log: 2026-02-01
 - [x] **Phase 4 - Task 0:** Created the Phase 4 worktree, ran `make install && make format && make lint && make test && npm --prefix frontend run build`, and confirmed a clean baseline.
-- [x] **Phase 4 - Task 1:** Added the enrichment PoC plus an integration test that exercises the real OpenLibrary lookup (marker registered to keep it optional) and re-ran `make format && make lint && make test && npm --prefix frontend run build`.
+- [x] **Phase 4 - Task 1:** Added the enrichment PoC plus integration tests that confirm the actual ISBNs for the combined, title-only, and author-only flows (marker keeps them optional) and re-ran `make format && make lint && make test && npm --prefix frontend run build`.
 
 ## 📅 Log: 2026-01-31
 - [x] **Phase 3 - Full rerun:** Re-ran `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init` after the latest frontend contract/structure changes.
