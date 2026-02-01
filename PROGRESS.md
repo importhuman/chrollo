@@ -5,6 +5,9 @@
 
 ---
 
+## 📅 Log: 2026-02-01
+- [x] **Phase 4 - Task 0:** Created the Phase 4 worktree, ran `make install && make format && make lint && make test && npm --prefix frontend run build`, and confirmed a clean baseline.
+
 ## 📅 Log: 2026-01-31
 - [x] **Phase 3 - Full rerun:** Re-ran `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init` after the latest frontend contract/structure changes.
 
@@ -103,7 +106,15 @@
 - [x] Task 13: Full verification pass
 
 ### [ ] Phase 4: Verification & Polished UI
-- [ ] External API enrichment & status indicators
+- [x] Task 0: Worktree + baseline verification
+- [ ] Task 1: PoC for enrichment + ISBN detection
+- [ ] Task 2: Conversation state + TTL enforcement
+- [ ] Task 3: Tool-first assistant + multi-image ingestion
+- [ ] Task 4: Library CRUD + statuses/tags/notes
+- [ ] Task 5: Frontend UX overhaul + ephemeral edit surface
+- [ ] Task 6: Security guardrails + tool allowlist
+- [ ] Task 7: Design review + polish
+- [ ] Task 8: Testing, docs, and onboarding notes
 
 ### [ ] Phase 5: Multi-User & Security
 - [ ] Auth & User-isolated data
