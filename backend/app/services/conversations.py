@@ -7,7 +7,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 
 class ConversationError(Exception):
@@ -112,15 +112,15 @@ def load_conversation(
         path.unlink(missing_ok=True)
         raise ConversationExpiredError(conversation_id)
 
-        if refresh:
-            state = ConversationState(
-                conversation_id=state.conversation_id,
-                created_at=state.created_at,
-                expires_at=now + timedelta(seconds=ttl_seconds),
-                messages=state.messages,
-                tool_logs=state.tool_logs,
-            )
-            _write_state(conversations_dir, state)
+    if refresh:
+        state = ConversationState(
+            conversation_id=state.conversation_id,
+            created_at=state.created_at,
+            expires_at=now + timedelta(seconds=ttl_seconds),
+            messages=state.messages,
+            tool_logs=state.tool_logs,
+        )
+        _write_state(conversations_dir, state)
 
     return state
 

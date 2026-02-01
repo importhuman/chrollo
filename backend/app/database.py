@@ -5,7 +5,6 @@ import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator
-import json
 
 from backend.app.schemas import Book
 
@@ -86,7 +85,10 @@ def insert_books(
         return json.dumps(payload)
 
     conn.executemany(
-        "INSERT INTO books (detection_id, title, author, isbn, tags) VALUES (?, ?, ?, ?, ?)",
+        (
+            "INSERT INTO books (detection_id, title, author, isbn, "
+            "tags) VALUES (?, ?, ?, ?, ?)"
+        ),
         [
             (
                 detection_id,

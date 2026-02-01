@@ -8,7 +8,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app import config
-from backend.app.services.library import list_books as list_library_books
+from backend.app.middleware.security import SecurityMiddleware
 from backend.app.schemas import (
     AssistantResponse,
     Book,
@@ -24,15 +24,16 @@ from backend.app.services.conversations import (
     ConversationState,
     cleanup_expired_conversations,
 )
-from backend.app.middleware.security import SecurityMiddleware
 from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
+from backend.app.services.library import list_books as list_library_books
 from backend.app.services.persistence import persist_detection_success
 
 ALLOWED_ORIGINS = ["http://localhost:5173"]
 DRAFTS_DIR = Path("data/drafts")
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
 CHAT_IMAGE_DEP = File(...)
+ASSISTANT_IMAGES_DEP = File(default=None)
 
 
 def _ensure_draft_directory() -> Path:
@@ -64,7 +65,7 @@ def create_app() -> FastAPI:
     async def assistant(
         conversation_id: str | None = Form(default=None),
         message: str | None = Form(default=None),
-        images: list[UploadFile] | None = File(default=None),
+        images: list[UploadFile] | None = ASSISTANT_IMAGES_DEP,
     ) -> AssistantResponse:
         conversations_dir = _ensure_conversations_directory()
         ttl_seconds = config.get_conversation_ttl_seconds()
@@ -110,10 +111,14 @@ def create_app() -> FastAPI:
                     image_paths=[asset["path"] for asset in temp_assets],
                     conversation_id=conversation_id,
                 )
-            except ConversationNotFoundError:
-                raise HTTPException(status_code=404, detail="Conversation not found")
-            except ConversationExpiredError:
-                raise HTTPException(status_code=410, detail="Conversation expired")
+            except ConversationNotFoundError as err:
+                raise HTTPException(
+                    status_code=404, detail="Conversation not found"
+                ) from err
+            except ConversationExpiredError as err:
+                raise HTTPException(
+                    status_code=410, detail="Conversation expired"
+                ) from err
 
             response_state = state
             response_books = books
