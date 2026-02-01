@@ -15,6 +15,7 @@ The Makefile now orchestrates both layers while keeping the existing workflow in
 - `make backend-lint` runs `uvx ruff check --fix backend` to lint and fix backend files.
 - `make backend-format` runs `uvx ruff format backend`.
 - `make backend-test` runs `uv run pytest backend/tests -v`.
+- `make backend-test-integration` runs `OPENLIBRARY_NETWORK=1 uv run pytest backend/tests/test_enrichment_integration.py -v` so the optional live OpenLibrary verification stays tied to the Makefile.
 
 ### Frontend-specific targets
 

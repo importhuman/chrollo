@@ -44,6 +44,9 @@ backend-format:
 backend-test:
 	uv run pytest $(BACKEND_DIR)/tests -v
 
+backend-test-integration:
+	@OPENLIBRARY_NETWORK=1 uv run pytest backend/tests/test_enrichment_integration.py -v
+
 frontend-install:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
 		npm --prefix "$(FRONTEND_DIR)" install; \
