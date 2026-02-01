@@ -15,4 +15,5 @@ def test_enrich_book_hits_openlibrary() -> None:
 
     assert "Hobbit" in result.title
     assert "Tolkien" in result.author
+    assert result.isbn is not None
     assert result.confidence > 0

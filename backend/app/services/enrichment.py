@@ -62,7 +62,11 @@ def enrich_book(
     try:
         response = httpx.get(
             OPEN_LIBRARY_SEARCH_URL,
-            params={"q": " ".join(query_parts), "limit": 1},
+            params={
+                "q": " ".join(query_parts),
+                "limit": 1,
+                "fields": "title,author_name,isbn",
+            },
             timeout=DEFAULT_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
