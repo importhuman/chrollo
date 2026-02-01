@@ -5,6 +5,7 @@ from pathlib import Path
 
 DEFAULT_DB_PATH = Path("data/library.db")
 DEFAULT_UPLOADS_DIR = Path("data/uploads")
+DEFAULT_ALLOWED_TOOLS = ("detect_books",)
 DEFAULT_CONVERSATIONS_DIR = Path("data/conversations")
 DEFAULT_CONVERSATION_TTL_SECONDS = 24 * 60 * 60
 
@@ -31,3 +32,10 @@ def get_conversation_ttl_seconds() -> int:
         )
     except ValueError:  # pragma: no cover - defensive
         return DEFAULT_CONVERSATION_TTL_SECONDS
+
+
+def get_allowed_tools() -> set[str]:
+    raw = os.environ.get("CHROLLO_ALLOWED_TOOLS")
+    if not raw:
+        return set(DEFAULT_ALLOWED_TOOLS)
+    return {tool.strip() for tool in raw.split(",") if tool.strip()}

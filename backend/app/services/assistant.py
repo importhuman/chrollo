@@ -1,11 +1,12 @@
-"""Orchestrates the assistant turn that drives detection tools and conversation state."""
+"""Orchestrates tool-first assistant turns with sanitization and guarded tools."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from backend.app.schemas import Book
+from backend.app import config
+from backend.app.middleware.security import DisallowedToolError
 from backend.app.schemas import Book
 from backend.app.services.conversations import (
     ConversationState,
@@ -19,11 +20,12 @@ from backend.app.services.detection import detect_books
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
 
 
-def _normalize_message(value: str | None) -> str:
-    if not value:
+def sanitize_message(value: str | None) -> str:
+    raw = value.strip() if value else ""
+    sanitized = raw.replace("<script", "").replace("</script>", "")
+    if not sanitized:
         return DEFAULT_USER_MESSAGE
-    stripped = value.strip()
-    return stripped or DEFAULT_USER_MESSAGE
+    return sanitized
 
 
 def run_assistant_turn(
@@ -34,7 +36,7 @@ def run_assistant_turn(
     image_paths: Iterable[Path],
     conversation_id: str | None = None,
 ) -> tuple[ConversationState, Sequence[Book], list[dict[str, object]]]:
-    payload = _normalize_message(message)
+    payload = _sanitize_message(message)
     if conversation_id:
         state = load_conversation(conversations_dir, conversation_id, ttl_seconds)
     else:
@@ -44,6 +46,7 @@ def run_assistant_turn(
 
     aggregated_books: list[Book] = []
     new_tool_logs: list[dict[str, object]] = []
+    allowed_tools = config.get_allowed_tools()
 
     for image_path in image_paths:
         detection_result, raw_json = detect_books(str(image_path), payload)
@@ -55,6 +58,8 @@ def run_assistant_turn(
             "books": book_objs,
             "raw_response": raw_json,
         }
+        if tool_log["tool"] not in allowed_tools:
+            raise DisallowedToolError(f"Tool {tool_log['tool']} is not approved")
         state.tool_logs.append(tool_log)
         new_tool_logs.append(tool_log)
 

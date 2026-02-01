@@ -17,13 +17,14 @@ from backend.app.schemas import (
     PersistDraftRequest,
     PersistDraftResponse,
 )
-from backend.app.services.assistant import run_assistant_turn
+from backend.app.services.assistant import run_assistant_turn, sanitize_message
 from backend.app.services.conversations import (
     ConversationExpiredError,
     ConversationNotFoundError,
     ConversationState,
     cleanup_expired_conversations,
 )
+from backend.app.middleware.security import SecurityMiddleware
 from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
 from backend.app.services.persistence import persist_detection_success
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(SecurityMiddleware, allowed_tools=config.get_allowed_tools())
 
     @app.get("/api/books")
     def get_books(status: str | None = None, tag: str | None = None) -> list[Book]:
@@ -70,6 +72,8 @@ def create_app() -> FastAPI:
         uploads = images or []
         if not uploads:
             raise HTTPException(status_code=400, detail="Attach at least one image.")
+
+        safe_message = sanitize_message(message)
 
         temp_assets: list[dict[str, Any]] = []
         response_state: ConversationState | None = None
@@ -102,7 +106,7 @@ def create_app() -> FastAPI:
                 state, books, tool_logs = run_assistant_turn(
                     conversations_dir,
                     ttl_seconds,
-                    message=message,
+                    message=safe_message,
                     image_paths=[asset["path"] for asset in temp_assets],
                     conversation_id=conversation_id,
                 )

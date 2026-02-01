@@ -7,6 +7,7 @@
 
 ## 📅 Log: 2026-02-01
 - [x] **Phase 4 - Task 5:** Rebuilt the assistant surface with the tool-first chat, collapsible conversation sidebar, and ephemeral edits drawer while keeping the scan form and library list intact; verified with `uv run pytest backend/tests/test_api.py -v` and `npm --prefix frontend run test -- App`.
+- [x] **Phase 4 - Task 6:** Added a security middleware/tool allowlist, sanitized assistant inputs, and blockers for disallowed tool logs; verified through `uv run pytest backend/tests/test_security.py -v`, `uv run pytest backend/tests/test_api.py -v`, and `npm --prefix frontend run test -- App`.
 - [x] **Phase 4 - Task 4:** Added ISBN/status/notes/tags storage via schema updates, introduced the library service with filters/update/delete helpers, and surfaced the richer data in the `/api/books` response plus the React book list; verified with `uv run pytest backend/tests/test_library_service.py -v`, `uv run pytest backend/tests/test_api.py -v`, and `npm --prefix frontend run test -- App`.
 - [x] **Phase 4 - Task 3:** Built the tool-first `/api/assistant` flow that ingests multiple uploads, refreshes conversation TTLs, stores assistant drafts, and surfaces books/tool logs; verified with `uv run pytest backend/tests/test_api.py -k assistant -v` and `npm --prefix frontend run test -- App`.
 - [x] **Phase 4 - Task 2:** Added server-owned conversation state with 24h TTL, helper APIs + tests for `/api/assistant`, conversation persistence, cleanup, and tool logging; verified with `uv run pytest backend/tests/test_conversations.py -v` and `uv run pytest backend/tests/test_api.py -k assistant -v`.
@@ -117,7 +118,7 @@
 - [x] Task 3: Tool-first assistant + multi-image ingestion
 - [x] Task 4: Library CRUD + statuses/tags/notes
 - [x] Task 5: Frontend UX overhaul + ephemeral edit surface
-- [ ] Task 6: Security guardrails + tool allowlist
+- [x] Task 6: Security guardrails + tool allowlist
 - [ ] Task 7: Design review + polish
 - [ ] Task 8: Testing, docs, and onboarding notes
 
