@@ -54,3 +54,22 @@ def test_enrich_book_handles_http_error(monkeypatch: pytest.MonkeyPatch) -> None
     assert result.author == "Unknown"
     assert result.isbn is None
     assert result.confidence == 0.0
+
+
+def test_enrich_book_needs_title(monkeypatch: pytest.MonkeyPatch) -> None:
+    called = False
+
+    def fake_get(*args, **kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("Should not call httpx when no title")
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    result = enrich_book(author="Mysterious Author")
+
+    assert not called
+    assert result.title == ""
+    assert result.author == "Mysterious Author"
+    assert result.isbn is None
+    assert result.confidence == 0.0

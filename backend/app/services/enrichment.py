@@ -50,8 +50,10 @@ def enrich_book(
     preferred_title = _normalize_text(title)
     preferred_author = _normalize_text(author)
 
-    if not preferred_title and not preferred_author:
-        return EnrichmentResult(title="", author="", isbn=None, confidence=0.0)
+    if not preferred_title:
+        return EnrichmentResult(
+            title="", author=preferred_author, isbn=None, confidence=0.0
+        )
 
     query_parts: list[str] = []
     if preferred_title:
