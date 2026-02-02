@@ -1,10 +1,8 @@
-import { useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
-import AgenticScanForm from './components/AgenticScanForm'
-import AssistantChat from './components/AssistantChat'
-import ConversationSidebar from './components/ConversationSidebar'
-import CurrentBooks from './components/CurrentBooks'
-import EditsDrawer from './components/EditsDrawer'
+import { useState } from 'react'
+import Sidebar from './components/Sidebar'
+import UnifiedChat from './components/UnifiedChat'
+import LibraryList from './components/LibraryList'
+import EditDraftModal from './components/EditDraftModal'
 import './App.css'
 import type {
   AssistantMessage,
@@ -22,40 +20,41 @@ type ConversationSummary = {
 
 function App() {
   const { books, status, error, reload } = useBooks()
-  const [message, setMessage] = useState('')
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [pendingDraft, setPendingDraft] = useState<PendingDraft | null>(null)
   const [scanError, setScanError] = useState<string | null>(null)
   const [persistError, setPersistError] = useState<string | null>(null)
   const [isScanning, setIsScanning] = useState(false)
   const [isPersisting, setIsPersisting] = useState(false)
   const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([])
-  const [assistantBooks, setAssistantBooks] = useState<DetectedBook[]>([])
-  const [assistantToolLogs, setAssistantToolLogs] = useState<AssistantToolLog[]>([])
+  const [, setAssistantToolLogs] = useState<AssistantToolLog[]>([])
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
-  const [isEditsOpen, setIsEditsOpen] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const fileList = event.target.files
-    setSelectedFiles(fileList ? Array.from(fileList) : [])
-  }
-
-  const handleScan = async () => {
-    if (!selectedFiles.length) {
-      setScanError('Attach an image before scanning.')
+  const handleScan = async (userMessage: string, files: File[]) => {
+    if (files.length === 0 && !selectedConversationId) {
+      setScanError('Attach an image to start a new scan.')
       return
     }
 
     setIsScanning(true)
     setScanError(null)
 
+    // Optimistic update: Add user message to the thread immediately
+    const optimisticUserMessage: AssistantMessage = {
+      role: 'user',
+      content: userMessage || (files.length > 0 ? `[Uploaded ${files.length} image(s)]` : ''),
+    }
+    setAssistantMessages((prev) => [...prev, optimisticUserMessage])
+
     try {
       const formData = new FormData()
-      formData.append('message', message)
-      selectedFiles.forEach((file) => formData.append('images', file))
+      formData.append('message', userMessage)
+      files.forEach((file) => formData.append('images', file))
+      if (selectedConversationId) {
+        formData.append('conversation_id', selectedConversationId)
+      }
 
       const response = await fetch('/api/assistant', {
         method: 'POST',
@@ -74,19 +73,14 @@ function App() {
         books: normalizedBooks,
         originalBooks: normalizedBooks.map((book) => ({ ...book })),
       })
+
+      // Update with the full history from backend (which includes the assistant's reply)
       setAssistantMessages(payload.messages ?? [])
-      setAssistantBooks(payload.books ?? [])
       setAssistantToolLogs(payload.tool_logs ?? [])
-      setIsEditsOpen(true)
-      setSelectedFiles([])
-      setMessage('')
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''
-      }
 
       const timestamp = new Date().toISOString()
       setConversations((current) => {
-        const updated = current.filter((conversation) => conversation.id !== payload.conversation_id)
+        const updated = current.filter((c) => c.id !== payload.conversation_id)
         return [{ id: payload.conversation_id, lastActive: timestamp }, ...updated]
       })
       setSelectedConversationId(payload.conversation_id)
@@ -97,10 +91,8 @@ function App() {
     }
   }
 
-  const persistDraft = async (booksToPersist: DetectedBook[]) => {
-    if (!pendingDraft) {
-      return
-    }
+  const handleSaveDraft = async (booksToPersist: DetectedBook[]) => {
+    if (!pendingDraft) return
 
     setIsPersisting(true)
     setPersistError(null)
@@ -108,123 +100,81 @@ function App() {
     try {
       const response = await fetch(`/api/drafts/${pendingDraft.draftId}/persist`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ books: booksToPersist }),
       })
 
-      if (!response.ok) {
-        throw new Error('Unable to persist the draft.')
-      }
+      if (!response.ok) throw new Error('Unable to save to library.')
 
-      await response.json()
       await reload()
-      setIsEditsOpen(false)
-      setAssistantBooks([])
-      setAssistantToolLogs([])
+      setIsModalOpen(false)
       setPendingDraft(null)
     } catch (cause) {
-      setPersistError(cause instanceof Error ? cause.message : 'Unable to persist the draft.')
+      setPersistError(cause instanceof Error ? cause.message : 'Unable to save.')
     } finally {
       setIsPersisting(false)
     }
   }
 
-  const handleSkip = async () => {
-    if (!pendingDraft) {
-      return
-    }
-    await persistDraft(pendingDraft.originalBooks)
-  }
-
-  const handleOpenEdits = () => {
-    if (pendingDraft && pendingDraft.books.length > 0) {
-      setIsEditsOpen(true)
-    }
-  }
-
-  const handleSidebarSelect = (conversationId: string) => {
-    setSelectedConversationId(conversationId)
-  }
-
-  const handleToggleSidebar = () => {
-    setIsSidebarCollapsed((current) => !current)
+  const handleNewConversation = () => {
+    setSelectedConversationId(null)
+    setAssistantMessages([])
+    setAssistantToolLogs([])
+    setPendingDraft(null)
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-50">
-      <div className="relative isolate overflow-hidden px-4 py-12 sm:py-16">
-        <div className="mx-auto flex max-w-6xl flex-col gap-10">
-          <header className="space-y-3">
-            <p className="text-xs uppercase tracking-[0.4em] text-slate-400">
-              chrollo • library guard
-            </p>
-            <h1 className="text-4xl font-semibold text-slate-100 sm:text-5xl">Current Bookshelf</h1>
-            <p className="max-w-2xl text-lg text-slate-300">
-              Upload shelves or attach images, ask the assistant to inspect them, and review drafts
-              before publishing the latest detections.
-            </p>
-          </header>
+    <div className="flex h-screen bg-slate-950 text-slate-50 overflow-hidden font-sans">
+      <Sidebar
+        conversations={conversations}
+        activeId={selectedConversationId}
+        onSelect={setSelectedConversationId}
+        onNewConversation={handleNewConversation}
+        isCollapsed={isSidebarCollapsed}
+        onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+      />
 
-          <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-            <div className="space-y-6">
-              <AgenticScanForm
-                message={message}
-                onMessageChange={setMessage}
-                onFileChange={handleFileChange}
-                onScan={handleScan}
-                selectedFiles={selectedFiles}
-                isScanning={isScanning}
-                scanError={scanError}
-                canScan={selectedFiles.length > 0}
-                fileInputRef={fileInputRef}
-              />
-
-              <div className="grid gap-6 lg:grid-cols-[auto_1fr]">
-                <ConversationSidebar
-                  conversations={conversations}
-                  activeId={selectedConversationId}
-                  isCollapsed={isSidebarCollapsed}
-                  onSelect={handleSidebarSelect}
-                  onToggle={handleToggleSidebar}
-                />
-                <AssistantChat
-                  messages={assistantMessages}
-                  books={assistantBooks}
-                  toolLogs={assistantToolLogs}
-                  pendingDraftId={pendingDraft?.draftId ?? null}
-                  onOpenEdits={handleOpenEdits}
-                />
-              </div>
-            </div>
-
-            <CurrentBooks books={books} status={status} error={error} />
-          </div>
+      <main className="flex-1 flex overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0">
+          <UnifiedChat
+            messages={assistantMessages}
+            onScan={handleScan}
+            isScanning={isScanning}
+            scanError={scanError}
+            pendingDraft={pendingDraft}
+            onOpenEdits={() => setIsModalOpen(true)}
+          />
         </div>
-      </div>
 
-      <EditsDrawer
-        isOpen={isEditsOpen}
+        <div className="hidden lg:block w-80 min-w-[320px]">
+          <LibraryList books={books} status={status} error={error} />
+        </div>
+      </main>
+
+      <EditDraftModal
+        isOpen={isModalOpen}
         pendingDraft={pendingDraft}
         isPersisting={isPersisting}
         persistError={persistError}
-        onFieldChange={(index, field, value) =>
+        onFieldChange={(index, field, value) => {
           setPendingDraft((current) => {
-            if (!current) {
-              return current
-            }
-            const updatedBooks = current.books.map((book, bookIndex) =>
-              bookIndex === index ? { ...book, [field]: value } : book,
-            )
-            return { ...current, books: updatedBooks }
+            if (!current) return null
+            const updated = [...current.books]
+            updated[index] = { ...updated[index], [field]: value }
+            return { ...current, books: updated }
           })
-        }
-        onPersist={persistDraft}
-        onSkip={handleSkip}
-        onClose={() => setIsEditsOpen(false)}
+        }}
+        onRemove={(index) => {
+          setPendingDraft((current) => {
+            if (!current) return null
+            const updated = current.books.filter((_, i) => i !== index)
+            return { ...current, books: updated }
+          })
+        }}
+        onSave={handleSaveDraft}
+        onClose={() => setIsModalOpen(false)}
       />
-    </main>
+    </div>
   )
 }
 

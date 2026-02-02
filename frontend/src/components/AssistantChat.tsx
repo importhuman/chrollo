@@ -40,9 +40,7 @@ export default function AssistantChat({
               key={`${message.role}-${index}`}
               className="rounded-2xl border border-slate-800 bg-slate-950/50 p-4 text-sm leading-relaxed text-slate-200"
             >
-              <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
-                {message.role}
-              </p>
+              <p className="text-xs uppercase tracking-[0.3em] text-slate-500">{message.role}</p>
               <p>{message.content}</p>
             </article>
           ))

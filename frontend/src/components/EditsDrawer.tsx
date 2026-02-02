@@ -44,7 +44,9 @@ export default function EditsDrawer({
           </button>
         </header>
 
-        <p className="mt-2 text-sm text-slate-400">Tweak titles/authors before persisting the assistant suggestion.</p>
+        <p className="mt-2 text-sm text-slate-400">
+          Tweak titles/authors before persisting the assistant suggestion.
+        </p>
 
         {pendingDraft.books.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">No books to edit yet.</p>

@@ -64,14 +64,14 @@ frontend-lint:
 
 frontend-format:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		echo "Frontend format is not configured yet; add Prettier and update this target."; \
+		npm --prefix "$(FRONTEND_DIR)" run format; \
 	else \
 		echo "Skipping frontend-format: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-test:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run test; \
+		npm --prefix "$(FRONTEND_DIR)" run test -- --run; \
 	else \
 		echo "Skipping frontend-test: $(FRONTEND_DIR) directory does not exist."; \
 	fi

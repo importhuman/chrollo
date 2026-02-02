@@ -25,7 +25,8 @@ export default function CurrentBooks({ books, status, error }: Props) {
       )}
       {status === 'loaded' && books.length === 0 && (
         <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/70 p-6 text-slate-400">
-          No books have been persisted yet. Upload an image and publish a draft to see the first entry.
+          No books have been persisted yet. Upload an image and publish a draft to see the first
+          entry.
         </div>
       )}
       {status !== 'loading' && books.length > 0 && (
@@ -36,9 +37,7 @@ export default function CurrentBooks({ books, status, error }: Props) {
               className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 shadow-lg shadow-slate-950/40"
             >
               <div className="flex flex-col gap-1">
-                <h2 className="text-2xl font-semibold text-slate-50">
-                  {book.title || 'Untitled'}
-                </h2>
+                <h2 className="text-2xl font-semibold text-slate-50">{book.title || 'Untitled'}</h2>
                 <p className="text-lg text-slate-300">{book.author || 'Unknown author'}</p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-400">

@@ -36,9 +36,7 @@ export default function ConversationSidebar({
       </div>
       {!isCollapsed && (
         <ul className="mt-3 space-y-2">
-          {conversations.length === 0 && (
-            <li className="text-slate-500">No conversations yet.</li>
-          )}
+          {conversations.length === 0 && <li className="text-slate-500">No conversations yet.</li>}
           {conversations.map((conversation) => (
             <li key={conversation.id}>
               <button
@@ -51,7 +49,9 @@ export default function ConversationSidebar({
                 }`}
               >
                 <span className="font-semibold">{conversation.id}</span>
-                <span className="text-slate-500">{new Date(conversation.lastActive).toLocaleTimeString()}</span>
+                <span className="text-slate-500">
+                  {new Date(conversation.lastActive).toLocaleTimeString()}
+                </span>
               </button>
             </li>
           ))}

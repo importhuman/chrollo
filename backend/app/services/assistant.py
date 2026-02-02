@@ -63,5 +63,19 @@ def run_assistant_turn(
         state.tool_logs.append(tool_log)
         new_tool_logs.append(tool_log)
 
+    # Generate assistant summary message
+    if aggregated_books:
+        count = len(aggregated_books)
+        msg_content = (
+            f"I've detected {count} book{'s' if count != 1 else ''} in your image. "
+            "Would you like to review and save them to your library?"
+        )
+    else:
+        msg_content = (
+            "I couldn't detect any books in that image. Could you try a clearer shot?"
+        )
+
+    state.messages.append({"role": "assistant", "content": msg_content})
+
     persist_conversation(conversations_dir, state)
     return state, aggregated_books, new_tool_logs
