@@ -44,6 +44,7 @@ backend-format:
 backend-test:
 	uv run pytest $(BACKEND_DIR)/tests -v
 
+# Integration run for the optional OpenLibrary checks
 backend-test-integration:
 	@OPENLIBRARY_NETWORK=1 uv run pytest backend/tests/test_enrichment_integration.py -v
 
