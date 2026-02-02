@@ -7,5 +7,4 @@ __pycache__/
 .ruff_cache/
 test-images/
 .worktrees/
-data/library.db
-data/uploads/
+data/
