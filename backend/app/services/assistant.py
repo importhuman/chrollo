@@ -16,7 +16,6 @@ from backend.app.services.conversations import (
 )
 from backend.app.services.detection import detect_books
 
-
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
 
 
@@ -36,7 +35,7 @@ def run_assistant_turn(
     image_paths: Iterable[Path],
     conversation_id: str | None = None,
 ) -> tuple[ConversationState, Sequence[Book], list[dict[str, object]]]:
-    payload = _sanitize_message(message)
+    payload = sanitize_message(message)
     if conversation_id:
         state = load_conversation(conversations_dir, conversation_id, ttl_seconds)
     else:

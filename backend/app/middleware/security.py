@@ -17,7 +17,7 @@ class DisallowedToolError(Exception):
 class SecurityMiddleware(BaseHTTPMiddleware):
     def __init__(self, app, *, allowed_tools: Iterable[str]) -> None:
         super().__init__(app)
-        self.allowed_tools = {tool for tool in allowed_tools}
+        self.allowed_tools = set(allowed_tools)
 
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
@@ -48,6 +48,6 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         return Response(
             content=body,
             status_code=response.status_code,
-            headers={key: value for key, value in response.headers.items()},
+            headers=dict(response.headers),
             media_type=response.media_type,
         )

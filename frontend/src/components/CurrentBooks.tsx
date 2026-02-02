@@ -1,6 +1,5 @@
 import type { BookRow } from '../api'
 import type { LoadStatus } from '../types'
-import type { BookRow } from '../api'
 
 // `CurrentBooks` is the right-hand list that shows the persisted bookshelf. It is fed the
 // latest `books`, their `status`, and an optional `error` so it can switch between empty,

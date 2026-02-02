@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 
 from backend.app import config
 from backend.app.main import create_app
-from backend.app.schemas import Book
 from backend.app.services.conversations import ConversationState
 
 

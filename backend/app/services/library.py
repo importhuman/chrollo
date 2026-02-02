@@ -7,7 +7,8 @@ import sqlite3
 from typing import Iterable
 
 from backend.app import config
-from backend.app.database import connect, list_books as db_list_books
+from backend.app.database import connect
+from backend.app.database import list_books as db_list_books
 from backend.app.schemas import Book
 
 
