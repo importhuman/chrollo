@@ -50,11 +50,12 @@ def run_assistant_turn(
     for image_path in image_paths:
         detection_result, raw_json = detect_books(str(image_path), payload)
         book_objs = [Book(**book.model_dump()) for book in detection_result.books]
+        book_dicts = [book.model_dump() for book in book_objs]
         aggregated_books.extend(book_objs)
         tool_log = {
             "tool": "detect_books",
             "image": image_path.name,
-            "books": book_objs,
+            "books": book_dicts,
             "raw_response": raw_json,
         }
         if tool_log["tool"] not in allowed_tools:
