@@ -63,11 +63,10 @@ export default function UnifiedChat({
               className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[80%] rounded-2xl p-4 ${
-                  msg.role === 'user'
+                className={`max-w-[80%] rounded-2xl p-4 ${msg.role === 'user'
                     ? 'bg-slate-800 text-slate-100'
                     : 'bg-transparent text-slate-300'
-                }`}
+                  }`}
               >
                 <div className="prose prose-invert text-sm leading-relaxed">{msg.content}</div>
                 {msg.role === 'assistant' && pendingDraft && idx === messages.length - 1 && (
@@ -115,7 +114,7 @@ export default function UnifiedChat({
       </div>
 
       <div className="p-6 border-t border-slate-900">
-        <form onSubmit={handleSubmit} className="relative max-w-4xl mx-auto">
+        <form onSubmit={handleSubmit} className="relative w-full">
           <textarea
             ref={inputRef}
             placeholder="Describe the image or just upload..."

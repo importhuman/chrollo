@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar'
 import UnifiedChat from './components/UnifiedChat'
 import LibraryList from './components/LibraryList'
 import EditDraftModal from './components/EditDraftModal'
+import { Agentation } from 'agentation'
 import './App.css'
 import type {
   AssistantMessage,
@@ -29,7 +30,7 @@ function App() {
   const [, setAssistantToolLogs] = useState<AssistantToolLog[]>([])
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const handleScan = async (userMessage: string, files: File[]) => {
@@ -125,16 +126,17 @@ function App() {
 
   return (
     <div className="flex h-screen bg-slate-950 text-slate-50 overflow-hidden font-sans">
-      <Sidebar
-        conversations={conversations}
-        activeId={selectedConversationId}
-        onSelect={setSelectedConversationId}
-        onNewConversation={handleNewConversation}
-        isCollapsed={isSidebarCollapsed}
-        onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-      />
+      {/* Left Area: Sidebar + Chat (60%) */}
+      <div className="flex w-full lg:w-[60%] flex-col lg:flex-row border-r border-slate-900 overflow-hidden">
+        <Sidebar
+          conversations={conversations}
+          activeId={selectedConversationId}
+          onSelect={setSelectedConversationId}
+          onNewConversation={handleNewConversation}
+          isCollapsed={isSidebarCollapsed}
+          onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        />
 
-      <main className="flex-1 flex overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0">
           <UnifiedChat
             messages={assistantMessages}
@@ -145,11 +147,12 @@ function App() {
             onOpenEdits={() => setIsModalOpen(true)}
           />
         </div>
+      </div>
 
-        <div className="hidden lg:block w-80 min-w-[320px]">
-          <LibraryList books={books} status={status} error={error} />
-        </div>
-      </main>
+      {/* Right Area: Library (40%) */}
+      <div className="hidden lg:flex w-[40%] flex-col overflow-hidden">
+        <LibraryList books={books} status={status} error={error ?? null} />
+      </div>
 
       <EditDraftModal
         isOpen={isModalOpen}
@@ -174,6 +177,7 @@ function App() {
         onSave={handleSaveDraft}
         onClose={() => setIsModalOpen(false)}
       />
+      {import.meta.env.DEV && <Agentation />}
     </div>
   )
 }

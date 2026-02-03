@@ -22,9 +22,9 @@ export default function Sidebar({
 }: Props) {
   return (
     <aside
-      className={`sidebar-transition relative flex h-full flex-col border-r border-slate-800 bg-slate-950/50 backdrop-blur-xl ${
-        isCollapsed ? 'w-16' : 'w-72'
-      }`}
+      onClick={() => isCollapsed && onToggle()}
+      className={`sidebar-transition relative flex h-full flex-col border-r border-slate-800 bg-slate-950/50 backdrop-blur-xl transition-[width] duration-300 ${isCollapsed ? 'w-16 cursor-pointer' : 'w-72'
+        }`}
     >
       <div className="flex h-16 items-center justify-between px-4">
         {!isCollapsed && (
@@ -43,9 +43,8 @@ export default function Sidebar({
       <div className="mt-4 px-2">
         <button
           onClick={onNewConversation}
-          className={`flex w-full items-center gap-3 rounded-xl bg-slate-800 p-3 text-sm font-medium transition hover:bg-slate-700 ${
-            isCollapsed ? 'justify-center' : ''
-          }`}
+          className={`flex w-full items-center gap-3 rounded-xl bg-slate-800 p-3 text-sm font-medium transition hover:bg-slate-700 ${isCollapsed ? 'justify-center' : ''
+            }`}
         >
           <span>＋</span>
           {!isCollapsed && <span>New Scan</span>}
@@ -59,11 +58,10 @@ export default function Sidebar({
             <button
               key={conv.id}
               onClick={() => onSelect(conv.id)}
-              className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm transition ${
-                activeId === conv.id
+              className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm transition ${activeId === conv.id
                   ? 'bg-sky-500/10 text-sky-400'
                   : 'hover:bg-slate-900 text-slate-300'
-              } ${isCollapsed ? 'justify-center' : ''}`}
+                } ${isCollapsed ? 'justify-center' : ''}`}
             >
               <span>💬</span>
               {!isCollapsed && (
