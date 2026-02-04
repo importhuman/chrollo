@@ -79,15 +79,14 @@ def insert_books(
     def _metadata_json(book: Book) -> str:
         payload = {
             "status": book.status,
-            "notes": book.notes,
             "tags": book.tags or [],
         }
         return json.dumps(payload)
 
     conn.executemany(
         (
-            "INSERT INTO books (detection_id, title, author, isbn, "
-            "tags) VALUES (?, ?, ?, ?, ?)"
+            "INSERT INTO books (detection_id, title, author, isbn, notes, "
+            "tags) VALUES (?, ?, ?, ?, ?, ?)"
         ),
         [
             (
@@ -95,6 +94,7 @@ def insert_books(
                 book.title,
                 book.author,
                 book.isbn,
+                book.notes,
                 _metadata_json(book),
             )
             for book in books
@@ -107,7 +107,7 @@ def list_books(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     try:
         conn.row_factory = sqlite3.Row
         cursor = conn.execute(
-            "SELECT id, title, author, isbn, tags FROM books ORDER BY id DESC"
+            "SELECT id, title, author, isbn, notes, tags FROM books ORDER BY id DESC"
         )
         return cursor.fetchall()
     finally:

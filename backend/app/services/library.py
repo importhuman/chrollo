@@ -14,16 +14,15 @@ from backend.app.schemas import Book
 
 def _parse_metadata(value: str | None) -> dict[str, object | None]:
     if not value:
-        return {"status": None, "notes": None, "tags": []}
+        return {"status": None, "tags": []}
     try:
         decoded = json.loads(value)
     except json.JSONDecodeError:
-        return {"status": None, "notes": None, "tags": []}
+        return {"status": None, "tags": []}
 
     tags = decoded.get("tags")
     return {
         "status": decoded.get("status"),
-        "notes": decoded.get("notes"),
         "tags": list(tags) if isinstance(tags, Iterable) else [],
     }
 
@@ -32,17 +31,14 @@ def _row_to_book(row: sqlite3.Row) -> Book:
     payload = dict(row)
     metadata = _parse_metadata(payload.get("tags"))
     payload["status"] = metadata["status"]
-    payload["notes"] = metadata["notes"]
+    payload["notes"] = payload.get("notes")
     payload["tags"] = metadata["tags"]
     return Book(**payload)
 
 
-def _metadata_json(
-    status: str | None, notes: str | None, tags: list[str] | None
-) -> str:
+def _metadata_json(status: str | None, tags: list[str] | None) -> str:
     payload = {
         "status": status,
-        "notes": notes,
         "tags": tags or [],
     }
     return json.dumps(payload)
@@ -81,15 +77,16 @@ def update_book_metadata(
         metadata = _parse_metadata(row[0])
         if status is not None:
             metadata["status"] = status
-        if notes is not None:
-            metadata["notes"] = notes
         if tags is not None:
             metadata["tags"] = tags
 
         updates = ["tags = ?"]
         params: list[object | None] = [
-            _metadata_json(metadata["status"], metadata["notes"], metadata["tags"])
+            _metadata_json(metadata["status"], metadata["tags"])
         ]
+        if notes is not None:
+            updates.append("notes = ?")
+            params.append(notes)
         if isbn is not None:
             updates.append("isbn = ?")
             params.append(isbn)

@@ -67,15 +67,17 @@ def test_get_books_returns_rows(api_client):
     assert data[0]["status"] is None
     assert data[0]["notes"] is None
     assert data[0]["tags"] == []
-    row = sqlite3.connect(db_path).execute("SELECT tags FROM books").fetchone()[0]
-    assert json.loads(row) == {"status": None, "notes": None, "tags": []}
+    conn = sqlite3.connect(db_path)
+    notes_value, tags_value = conn.execute("SELECT notes, tags FROM books").fetchone()
+    assert notes_value is None
+    assert json.loads(tags_value) == {"status": None, "tags": []}
 
 
 @patch("backend.app.main.detect_books")
 def test_post_chat_creates_draft(mock_detect, api_client):
     client, db_path, drafts_dir, _ = api_client
     detection_result = DetectionResult.model_validate(
-        {"books": [{"title": "Found", "author": "Lens"}]}  # noqa: WPS221
+        {"books": [{"title": "Found", "author": "Lens"}]}
     )
     mock_detect.return_value = (detection_result, '{"books": []}')
 

@@ -46,8 +46,9 @@ def test_persistence_success(tmp_path, monkeypatch):
     assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
-    row = conn.execute("SELECT tags FROM books").fetchone()[0]
-    assert json.loads(row) == {"status": None, "notes": None, "tags": []}
+    notes_value, tags_value = conn.execute("SELECT notes, tags FROM books").fetchone()
+    assert notes_value is None
+    assert json.loads(tags_value) == {"status": None, "tags": []}
 
     assert isinstance(detection_id, int)
     assert (
