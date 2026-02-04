@@ -54,9 +54,9 @@ export default function Sidebar({
       <nav className="mt-8 flex-1 overflow-y-auto px-2 no-scrollbar">
         {!isCollapsed && <h3 className="mb-4 px-2 text-xs font-semibold text-slate-500">Recent</h3>}
         <div className="space-y-1">
-          {conversations.map((conv) => (
+          {conversations.map((conv, index) => (
             <button
-              key={conv.id}
+              key={conv.id ?? `${conv.lastActive}-${index}`}
               onClick={() => onSelect(conv.id)}
               className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm transition ${activeId === conv.id
                   ? 'bg-sky-500/10 text-sky-400'
