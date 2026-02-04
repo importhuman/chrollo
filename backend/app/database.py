@@ -86,7 +86,7 @@ def insert_books(
     conn.executemany(
         (
             "INSERT INTO books (detection_id, title, author, isbn, notes, "
-            "tags) VALUES (?, ?, ?, ?, ?, ?)"
+            "metadata) VALUES (?, ?, ?, ?, ?, ?)"
         ),
         [
             (
@@ -107,7 +107,8 @@ def list_books(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     try:
         conn.row_factory = sqlite3.Row
         cursor = conn.execute(
-            "SELECT id, title, author, isbn, notes, tags FROM books ORDER BY id DESC"
+            "SELECT id, title, author, isbn, notes, metadata "
+            "FROM books ORDER BY id DESC"
         )
         return cursor.fetchall()
     finally:

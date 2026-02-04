@@ -62,7 +62,7 @@ def test_update_book_metadata_updates_columns(tmp_path, monkeypatch):
     assert updated == 1
 
     conn = sqlite3.connect(db_path)
-    row = conn.execute("SELECT isbn, notes, tags FROM books").fetchone()
+    row = conn.execute("SELECT isbn, notes, metadata FROM books").fetchone()
     metadata = json.loads(row[2])
     assert row[0] == "9780345391803"
     assert row[1] == "Updated notes"

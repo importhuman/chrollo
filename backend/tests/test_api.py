@@ -67,9 +67,11 @@ def test_get_books_returns_rows(api_client):
     assert data[0]["notes"] is None
     assert data[0]["metadata"] == {"status": None, "tags": []}
     conn = sqlite3.connect(db_path)
-    notes_value, tags_value = conn.execute("SELECT notes, tags FROM books").fetchone()
+    notes_value, metadata_value = conn.execute(
+        "SELECT notes, metadata FROM books"
+    ).fetchone()
     assert notes_value is None
-    assert json.loads(tags_value) == {"status": None, "tags": []}
+    assert json.loads(metadata_value) == {"status": None, "tags": []}
 
 
 @patch("backend.app.main.detect_books")

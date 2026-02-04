@@ -1,4 +1,4 @@
-"""Library CRUD helper handling metadata stored as JSON inside the tags column."""
+"""Library CRUD helper handling metadata stored as JSON inside the metadata column."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _parse_metadata(value: str | None) -> dict[str, object | None]:
 
 def _row_to_book(row: sqlite3.Row) -> Book:
     payload = dict(row)
-    metadata = _parse_metadata(payload.get("tags"))
+    metadata = _parse_metadata(payload.get("metadata"))
     payload["notes"] = payload.get("notes")
     payload["metadata"] = metadata
     return Book(**payload)
@@ -71,7 +71,7 @@ def update_book_metadata(
 ) -> int:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        cursor = conn.execute("SELECT tags FROM books WHERE id = ?", (book_id,))
+        cursor = conn.execute("SELECT metadata FROM books WHERE id = ?", (book_id,))
         row = cursor.fetchone()
         if not row:
             return 0
@@ -82,7 +82,7 @@ def update_book_metadata(
         if tags is not None:
             metadata["tags"] = tags
 
-        updates = ["tags = ?"]
+        updates = ["metadata = ?"]
         params: list[object | None] = [
             _metadata_json(metadata["status"], metadata["tags"])
         ]
