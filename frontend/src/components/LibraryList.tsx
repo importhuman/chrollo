@@ -1,14 +1,8 @@
+import type { BookRow } from '../api'
 import type { LoadStatus } from '../types'
 
-type Book = {
-  id?: number
-  title: string
-  author: string
-  status?: string
-}
-
 type Props = {
-  books: Book[]
+  books: BookRow[]
   status: LoadStatus
   error: string | null
 }
@@ -48,20 +42,38 @@ export default function LibraryList({ books, status, error }: Props) {
         )}
 
         <div className="grid gap-3">
-          {books.map((book, idx) => (
-            <div
-              key={book.id || idx}
-              className="group bg-slate-900/40 border border-slate-800/50 rounded-2xl p-4 hover:border-slate-700 transition"
-            >
-              <h3 className="text-sm font-medium text-slate-200 line-clamp-1">{book.title}</h3>
-              <p className="text-xs text-slate-500 mt-1">{book.author}</p>
-              {book.status && (
-                <span className="inline-block mt-2 text-[10px] uppercase tracking-tighter font-bold text-sky-500/80">
-                  {book.status}
-                </span>
-              )}
-            </div>
-          ))}
+          {books.map((book, idx) => {
+            const metadata = book.metadata ?? {}
+            const statusLabel = typeof metadata.status === 'string' ? metadata.status : undefined
+            const tags = Array.isArray(metadata.tags) ? metadata.tags : []
+
+            return (
+              <div
+                key={book.id || idx}
+                className="group bg-slate-900/40 border border-slate-800/50 rounded-2xl p-4 hover:border-slate-700 transition"
+              >
+                <h3 className="text-sm font-medium text-slate-200 line-clamp-1">{book.title}</h3>
+                <p className="text-xs text-slate-500 mt-1">{book.author}</p>
+                {statusLabel && (
+                  <span className="inline-block mt-2 text-[10px] uppercase tracking-tighter font-bold text-sky-500/80">
+                    {statusLabel}
+                  </span>
+                )}
+                {tags.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    {tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="text-[10px] text-slate-400 uppercase bg-slate-900/60 border border-slate-800 rounded-full px-2 py-1"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       </div>
     </section>

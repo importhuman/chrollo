@@ -64,9 +64,8 @@ def test_get_books_returns_rows(api_client):
     assert data[0]["title"] == "T1"
     assert data[0]["author"] == "A1"
     assert data[0]["isbn"] is None
-    assert data[0]["status"] is None
     assert data[0]["notes"] is None
-    assert data[0]["tags"] == []
+    assert data[0]["metadata"] == {"status": None, "tags": []}
     conn = sqlite3.connect(db_path)
     notes_value, tags_value = conn.execute("SELECT notes, tags FROM books").fetchone()
     assert notes_value is None

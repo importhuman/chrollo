@@ -3,9 +3,8 @@ export interface BookRow {
   title: string
   author: string
   isbn?: string
-  status?: string
   notes?: string
-  tags?: string[]
+  metadata?: Record<string, unknown>
 }
 
 export interface BookFilters {

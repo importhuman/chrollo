@@ -77,11 +77,11 @@ def insert_books(
     books: Iterable[Book],
 ) -> None:
     def _metadata_json(book: Book) -> str:
-        payload = {
-            "status": book.status,
-            "tags": book.tags or [],
-        }
-        return json.dumps(payload)
+        metadata = book.metadata or {}
+        status = metadata.get("status")
+        raw_tags = metadata.get("tags")
+        tags = list(raw_tags) if isinstance(raw_tags, Iterable) else []
+        return json.dumps({"status": status, "tags": tags})
 
     conn.executemany(
         (

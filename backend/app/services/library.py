@@ -30,9 +30,8 @@ def _parse_metadata(value: str | None) -> dict[str, object | None]:
 def _row_to_book(row: sqlite3.Row) -> Book:
     payload = dict(row)
     metadata = _parse_metadata(payload.get("tags"))
-    payload["status"] = metadata["status"]
     payload["notes"] = payload.get("notes")
-    payload["tags"] = metadata["tags"]
+    payload["metadata"] = metadata
     return Book(**payload)
 
 
@@ -51,9 +50,12 @@ def list_books(status: str | None = None, tag: str | None = None) -> list[Book]:
         books: list[Book] = []
         for row in rows:
             book = _row_to_book(row)
-            if status and book.status != status:
+            metadata = book.metadata
+            if status and metadata.get("status") != status:
                 continue
-            if tag and tag not in book.tags:
+            tags = metadata.get("tags")
+            normalized_tags = list(tags) if isinstance(tags, Iterable) else []
+            if tag and tag not in normalized_tags:
                 continue
             books.append(book)
         return books

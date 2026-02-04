@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -8,9 +9,8 @@ class Book(BaseModel):
     title: str
     author: str
     isbn: str | None = None
-    status: str | None = None
     notes: str | None = None
-    tags: list[str] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 class DetectionResult(BaseModel):
