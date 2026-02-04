@@ -5,6 +5,10 @@
 
 ---
 
+## 📅 Log: 2026-02-04
+- [x] **Phase 4 - Task 4 (follow-up):** Renamed the `books.metadata` column, kept `notes` column separate, fed the metadata dict through `Book`, and taught `insert_books`, `/api/books`, persistence, and tests to read/write the new schema so statuses/tags stay inside the JSON blob; verified with `make check`.
+- [x] **Phase 4 - Task 5 (follow-up):** Taught the React sidebar cards to use stable keys so Vitest no longer warns about duplicate children while keeping metadata-driven statuses/tags rendering intact; verification rides along with `make check`.
+
 ## 📅 Log: 2026-02-01
 - [x] **Phase 4 - Task 5:** Rebuilt the assistant surface with the tool-first chat, collapsible conversation sidebar, and ephemeral edits drawer while keeping the scan form and library list intact; verified with `uv run pytest backend/tests/test_api.py -v` and `npm --prefix frontend run test -- App`.
 - [x] **Phase 4 - Task 6:** Added a security middleware/tool allowlist, sanitized assistant inputs, and blockers for disallowed tool logs; verified through `uv run pytest backend/tests/test_security.py -v`, `uv run pytest backend/tests/test_api.py -v`, and `npm --prefix frontend run test -- App`.
