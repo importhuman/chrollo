@@ -53,7 +53,7 @@ export default function UnifiedChat({
           <div className="flex flex-col items-center justify-center h-full text-center">
             <h2 className="text-3xl font-semibold text-slate-100">How can I help you today?</h2>
             <p className="mt-4 text-slate-400 max-w-md">
-              Upload a photo of your bookshelf to automatically detect and index your library.
+              Ask a question or upload a shelf photo to detect and index your library.
             </p>
           </div>
         ) : (
@@ -117,7 +117,7 @@ export default function UnifiedChat({
         <form onSubmit={handleSubmit} className="relative w-full">
           <textarea
             ref={inputRef}
-            placeholder="Describe the image or just upload..."
+            placeholder="Ask a question or scan a shelf"
             className="w-full bg-slate-900 border border-slate-800 rounded-3xl p-4 pr-32 text-sm text-slate-100 focus:outline-none focus:border-sky-500/50 transition resize-none h-14 no-scrollbar"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -154,6 +154,9 @@ export default function UnifiedChat({
             </button>
           </div>
         </form>
+        <p className="mt-3 text-xs text-slate-400">
+          Text-only prompts are supported—send a question whenever you like.
+        </p>
       </div>
     </section>
   )

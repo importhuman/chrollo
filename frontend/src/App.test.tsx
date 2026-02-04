@@ -58,7 +58,7 @@ describe('App', () => {
     render(<App />)
 
     // Type message
-    const input = screen.getByPlaceholderText(/Describe the image/i)
+    const input = screen.getByPlaceholderText(/Ask a question or scan a shelf/i)
     await user.type(input, 'hello')
 
     // Attach image - manually populating files to bypass userEvent.upload flakiness with hidden inputs
@@ -80,6 +80,41 @@ describe('App', () => {
     // Check review button
     const reviewBtn = await screen.findByRole('button', { name: /Review & Save/i })
     expect(reviewBtn).toBeInTheDocument()
+  })
+
+  it('submits text-only prompts without uploads', async () => {
+    const user = userEvent.setup()
+    const assistantResponse = {
+      draft_id: '',
+      conversation_id: 'text-only',
+      messages: [
+        { role: 'user', content: 'Hello' },
+        { role: 'assistant', content: 'I heard you' },
+      ],
+      books: [],
+      tool_logs: [],
+    }
+
+    const fetchStub = vi.fn().mockImplementation((url) => {
+      if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+      if (url === '/api/assistant')
+        return Promise.resolve({ ok: true, json: async () => assistantResponse })
+      return Promise.resolve({ ok: true, json: async () => ({}) })
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    render(<App />)
+
+    await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'Hello world')
+    await user.click(screen.getByRole('button', { name: /✈️/i }))
+
+    expect(await screen.findByText('I heard you')).toBeInTheDocument()
+
+    const assistantCall = fetchStub.mock.calls.find((call) => call[0] === '/api/assistant')
+    expect(assistantCall).toBeDefined()
+    const formData = assistantCall![1].body as FormData
+    expect(formData.get('message')).toBe('Hello world')
+    expect(formData.has('images')).toBe(false)
   })
 
   it('can edit and save books', async () => {
@@ -110,7 +145,7 @@ describe('App', () => {
     render(<App />)
 
     // Trigger scan
-    await user.type(screen.getByPlaceholderText(/Describe the image/i), 'scan')
+    await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
     const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
     const fileInput = screen.getByLabelText(/Attach images/i)
     Object.defineProperty(fileInput, 'files', {

@@ -41,6 +41,7 @@ class ConversationState:
     expires_at: datetime
     messages: list[dict[str, Any]] = field(default_factory=list)
     tool_logs: list[dict[str, Any]] = field(default_factory=list)
+    latest_message: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
@@ -56,6 +57,7 @@ class ConversationState:
             expires_at=datetime.fromisoformat(payload["expires_at"]),
             messages=payload.get("messages", []),
             tool_logs=payload.get("tool_logs", []),
+            latest_message=payload.get("latest_message", ""),
         )
 
 
@@ -119,6 +121,7 @@ def load_conversation(
             expires_at=now + timedelta(seconds=ttl_seconds),
             messages=state.messages,
             tool_logs=state.tool_logs,
+            latest_message=state.latest_message,
         )
         _write_state(conversations_dir, state)
 

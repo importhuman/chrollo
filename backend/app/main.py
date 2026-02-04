@@ -71,9 +71,6 @@ def create_app() -> FastAPI:
         ttl_seconds = config.get_conversation_ttl_seconds()
 
         uploads = images or []
-        if not uploads:
-            raise HTTPException(status_code=400, detail="Attach at least one image.")
-
         safe_message = sanitize_message(message)
 
         temp_assets: list[dict[str, Any]] = []
@@ -100,7 +97,7 @@ def create_app() -> FastAPI:
                         }
                     )
 
-            if not temp_assets:
+            if uploads and not temp_assets:
                 raise HTTPException(status_code=400, detail="Image file is empty")
 
             try:
@@ -124,28 +121,25 @@ def create_app() -> FastAPI:
             response_books = books
             response_tool_logs = tool_logs
 
-            user_message = (
-                state.messages[-1]["content"]
-                if state.messages
-                else DEFAULT_USER_MESSAGE
-            )
-            first_asset = temp_assets[0]
-            json_payload = (
-                response_tool_logs[0].get("raw_response")
-                if response_tool_logs and response_tool_logs[0].get("raw_response")
-                else "{}"
-            )
-            draft_dir = _ensure_draft_directory()
-            draft = create_draft(
-                drafts_dir=str(draft_dir),
-                original_filename=first_asset.get("filename") or "upload.jpg",
-                image_bytes=first_asset["bytes"],
-                model="gemini/gemini-3-flash-preview",
-                raw_json=json_payload,
-                user_message=user_message,
-                books=list(response_books),
-            )
-            draft_id = draft.draft_id
+            user_message = state.messages[-1]["content"] if state.messages else ""
+            if temp_assets:
+                first_asset = temp_assets[0]
+                json_payload = (
+                    response_tool_logs[0].get("raw_response")
+                    if response_tool_logs and response_tool_logs[0].get("raw_response")
+                    else "{}"
+                )
+                draft_dir = _ensure_draft_directory()
+                draft = create_draft(
+                    drafts_dir=str(draft_dir),
+                    original_filename=first_asset.get("filename") or "upload.jpg",
+                    image_bytes=first_asset["bytes"],
+                    model="gemini/gemini-3-flash-preview",
+                    raw_json=json_payload,
+                    user_message=user_message,
+                    books=list(response_books),
+                )
+                draft_id = draft.draft_id
         finally:
             for asset in temp_assets:
                 asset["path"].unlink(missing_ok=True)

@@ -211,7 +211,22 @@ def test_post_assistant_rejects_expired_id(mock_run, api_client):
     assert response.status_code == 410
 
 
-def test_post_assistant_needs_image(api_client):
+@patch("backend.app.main.run_assistant_turn")
+def test_post_assistant_accepts_text_only(mock_run, api_client):
     client, _, _, _ = api_client
-    response = client.post("/api/assistant", data={"message": "hi"})
-    assert response.status_code == 400
+    state = ConversationState(
+        conversation_id="text-only",
+        created_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
+        expires_at=datetime(2025, 1, 1, tzinfo=timezone.utc) + timedelta(hours=1),
+    )
+    mock_run.return_value = (state, [], [])
+
+    response = client.post("/api/assistant", data={"message": "Status"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["conversation_id"] == "text-only"
+    assert body["books"] == []
+    assert body["tool_logs"] == []
+    assert body["draft_id"] == ""
+    assert mock_run.call_args[1]["image_paths"] == []

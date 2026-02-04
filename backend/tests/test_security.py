@@ -84,3 +84,29 @@ def test_message_is_sanitized(mock_run, api_client: TestClient):
         files=files,
     )
     assert response.status_code == 200
+
+
+@patch("backend.app.main.run_assistant_turn")
+def test_security_applies_to_text_only_prompt(mock_run, api_client: TestClient):
+    state = ConversationState(
+        conversation_id="text-only",
+        created_at=datetime.now(timezone.utc),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
+    )
+    mock_run.return_value = (
+        state,
+        [],
+        [
+            {
+                "tool": "malicious",
+                "image": None,
+                "books": [],
+                "raw_response": "{}",
+            }
+        ],
+    )
+    response = api_client.post(
+        "/api/assistant",
+        data={"message": "hello"},
+    )
+    assert response.status_code == 403

@@ -34,11 +34,6 @@ function App() {
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const handleScan = async (userMessage: string, files: File[]) => {
-    if (files.length === 0 && !selectedConversationId) {
-      setScanError('Attach an image to start a new scan.')
-      return
-    }
-
     setIsScanning(true)
     setScanError(null)
 
@@ -69,11 +64,15 @@ function App() {
       const payload = (await response.json()) as AssistantResponse
       const normalizedBooks = (payload.books ?? []).map((book) => ({ ...book }))
 
-      setPendingDraft({
-        draftId: payload.draft_id,
-        books: normalizedBooks,
-        originalBooks: normalizedBooks.map((book) => ({ ...book })),
-      })
+      if (normalizedBooks.length > 0) {
+        setPendingDraft({
+          draftId: payload.draft_id,
+          books: normalizedBooks,
+          originalBooks: normalizedBooks.map((book) => ({ ...book })),
+        })
+      } else {
+        setPendingDraft(null)
+      }
 
       // Update with the full history from backend (which includes the assistant's reply)
       setAssistantMessages(payload.messages ?? [])

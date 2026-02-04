@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-04
+- [x] **Phase 4 - Chatbot messaging update:** Reworked the assistant turn so the text is no longer defaulted, detection only runs when requested, and a detailed system prompt drives an LLM response that decides how to reply; updated the chat UX/tests accordingly and verified with `make check`.
 - [x] **Phase 4 - Task 4 (follow-up):** Renamed the `books.metadata` column, kept `notes` column separate, fed the metadata dict through `Book`, and taught `insert_books`, `/api/books`, persistence, and tests to read/write the new schema so statuses/tags stay inside the JSON blob; verified with `make check`.
 - [x] **Phase 4 - Task 5 (follow-up):** Taught the React sidebar cards to use stable keys so Vitest no longer warns about duplicate children while keeping metadata-driven statuses/tags rendering intact; verification rides along with `make check`.
 
