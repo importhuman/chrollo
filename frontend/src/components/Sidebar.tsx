@@ -23,8 +23,12 @@ export default function Sidebar({
   return (
     <aside
       onClick={() => isCollapsed && onToggle()}
-      className={`sidebar-transition relative flex h-full flex-col border-r border-slate-800 bg-slate-950/50 backdrop-blur-xl transition-[width] duration-300 ${isCollapsed ? 'w-16 cursor-pointer' : 'w-72'
+      className={`sidebar-transition relative flex h-full flex-col border-r border-white/10 backdrop-blur-xl transition-[width] duration-300 ${isCollapsed ? 'w-16 cursor-pointer' : 'w-72'
         }`}
+      style={{
+        backgroundColor: 'var(--card-background)',
+        borderColor: 'var(--border-strong)',
+      }}
     >
       <div className="flex h-16 items-center justify-between px-4">
         {!isCollapsed && (

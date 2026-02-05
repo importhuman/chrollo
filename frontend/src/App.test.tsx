@@ -2,6 +2,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { ThemeProvider } from './theme'
 import type { DetectedBook } from './types'
 
 const mockBooks = [
@@ -19,6 +20,19 @@ describe('App', () => {
     vi.clearAllMocks()
   })
 
+  const renderApp = () =>
+    render(
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>,
+    )
+
+  it('renders the editorial hero copy', () => {
+    renderApp()
+    expect(screen.getByRole('heading', { name: /current bookshelf/i })).toBeInTheDocument()
+    expect(screen.getByText(/agentic chat/i)).toBeInTheDocument()
+  })
+
   it('fetches and renders books', async () => {
     vi.stubGlobal(
       'fetch',
@@ -30,7 +44,7 @@ describe('App', () => {
       ),
     )
 
-    render(<App />)
+    renderApp()
     expect(await screen.findByText('The Fellowship of the Ring')).toBeInTheDocument()
   })
 
@@ -55,7 +69,7 @@ describe('App', () => {
     })
     vi.stubGlobal('fetch', fetchStub)
 
-    render(<App />)
+    renderApp()
 
     // Type message
     const input = screen.getByPlaceholderText(/Ask a question or scan a shelf/i)
@@ -103,7 +117,7 @@ describe('App', () => {
     })
     vi.stubGlobal('fetch', fetchStub)
 
-    render(<App />)
+    renderApp()
 
     await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'Hello world')
     await user.click(screen.getByRole('button', { name: /✈️/i }))
@@ -142,7 +156,7 @@ describe('App', () => {
       }),
     )
 
-    render(<App />)
+    renderApp()
 
     // Trigger scan
     await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')

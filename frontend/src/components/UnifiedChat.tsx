@@ -47,7 +47,7 @@ export default function UnifiedChat({
   }
 
   return (
-    <section className="flex flex-col h-full bg-slate-950">
+    <section className="flex flex-col h-full" style={{ backgroundColor: 'var(--card-background)' }}>
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center">

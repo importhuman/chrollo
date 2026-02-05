@@ -9,7 +9,13 @@ type Props = {
 
 export default function LibraryList({ books, status, error }: Props) {
   return (
-    <section className="flex flex-col h-full bg-slate-950 border-l border-slate-900">
+    <section
+      className="flex flex-col h-full border-l border-white/10"
+      style={{
+        backgroundColor: 'var(--card-background)',
+        borderColor: 'var(--border-strong)',
+      }}
+    >
       <div className="p-6">
         <h2 className="text-xl font-semibold text-slate-100 flex items-center gap-2">
           <span>📚</span> Library
