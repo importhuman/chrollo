@@ -5,6 +5,11 @@
 
 ---
 
+## 📅 Log: 2026-02-05
+- [x] **Phase 4 – Task 7 (design polish):** Continued refining the editorial chat experience by collapsing the previous hero column into the chat lane, keeping the sidebar/library columns fixed, and making the chat column span the full flex space with Markdown-rendered bubbles that carry visible borders in both themes; also tuned the gear-based theme toggle and color variables so the light palette stays readable.
+- [x] **Phase 4 – Task 7 (theme polish):** Split the theme code into context/provider modules so Fast Refresh no longer complains, and wired the existing `ThemeProvider` import to the new module; ensured the sidebar gear toggles between palettes while the chat/lists share the new CSS variables.
+- [x] **Phase 4 – Task 7 (verification):** Ran `make check` (backend lint/tests + frontend lint/type-check/tests/vitest) and pushed the branch to origin while opening PR #2, leaving Task 7 open for any remaining polish.
+
 ## 📅 Log: 2026-02-04
 - [x] **Phase 4 - Chatbot messaging update:** Reworked the assistant turn so the text is no longer defaulted, detection only runs when requested, and a detailed system prompt drives an LLM response that decides how to reply; updated the chat UX/tests accordingly and verified with `make check`.
 - [x] **Phase 4 - Task 4 (follow-up):** Renamed the `books.metadata` column, kept `notes` column separate, fed the metadata dict through `Book`, and taught `insert_books`, `/api/books`, persistence, and tests to read/write the new schema so statuses/tags stay inside the JSON blob; verified with `make check`.
