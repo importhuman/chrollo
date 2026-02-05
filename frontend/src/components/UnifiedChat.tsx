@@ -112,10 +112,10 @@ export default function UnifiedChat({
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const messageContainerClass = `flex-1 overflow-y-auto p-6 no-scrollbar ${messages.length > 0 ? 'space-y-8' : ''}`
+  const messageContainerClass = `flex-1 w-full overflow-y-auto p-6 no-scrollbar ${messages.length > 0 ? 'space-y-8' : ''}`
 
   return (
-    <section className="flex flex-col h-full" style={{ backgroundColor: 'var(--chat-background)' }}>
+    <section className="flex flex-col h-full w-full" style={{ backgroundColor: 'var(--chat-background)' }}>
       <div ref={scrollRef} className={messageContainerClass}>
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center gap-4" style={{ minHeight: '220px' }}>
