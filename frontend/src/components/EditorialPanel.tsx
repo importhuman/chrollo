@@ -9,46 +9,36 @@ export default function EditorialPanel({ pendingDraft, onNewConversation }: Prop
   const bookCount = pendingDraft?.books.length ?? 0
 
   return (
-    <article className="relative flex h-full flex-col overflow-hidden px-6 pb-8 pt-10 text-slate-100">
+    <article className="editorial-panel relative flex h-full flex-col overflow-hidden px-6 pb-8 pt-10">
       <div className="absolute inset-0" style={{ backgroundImage: 'var(--panel-gradient)' }} />
       <div className="relative z-10 flex flex-1 flex-col gap-6">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.5em] text-slate-200/70">Chrollo / Library Guard</p>
-          <h1 className="mt-4 text-4xl font-semibold leading-tight text-white">Current Bookshelf</h1>
-          <p className="mt-3 text-sm text-slate-200/80 leading-relaxed">
+          <p className="hero-subtitle">Chrollo / Library Guard</p>
+          <h1 className="hero-heading">Current Bookshelf</h1>
+          <p className="hero-description">
             Upload shelves or attach images, ask the agent to inspect them, and review the draft before publishing the
             latest detections.
           </p>
         </div>
 
         <div className="grid gap-3 text-[12px] uppercase tracking-[0.3em]">
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
-            <p className="text-sm font-semibold text-white">Agentic Chat</p>
-            <p className="mt-1 text-[10px] leading-relaxed text-slate-200/70">
-              Draft mode only — detections stay local until you review them.
-            </p>
+          <div className="hero-highlight-card">
+            <p className="hero-highlight-title">Agentic Chat</p>
+            <p className="hero-highlight-copy">Draft mode only — detections stay local until you review them.</p>
           </div>
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
-            <p className="text-sm font-semibold text-white">Detected Books</p>
-            <p className="mt-1 text-[10px] leading-relaxed text-slate-200/70">
+          <div className="hero-highlight-card">
+            <p className="hero-highlight-title">Detected Books</p>
+            <p className="hero-highlight-copy">
               {bookCount > 0 ? `${bookCount} ready for review.` : 'No pending drafts yet — scan a shelf.'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={onNewConversation}
-            className="rounded-full border border-white/40 bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.4em] text-slate-900 transition hover:border-white"
-          >
+          <button type="button" onClick={onNewConversation} className="hero-cta-primary">
             Scan a shelf
           </button>
-          <button
-            type="button"
-            onClick={onNewConversation}
-            className="rounded-full border border-white/30 px-4 py-2 text-xs font-semibold uppercase tracking-[0.4em] text-white transition hover:border-white"
-          >
+          <button type="button" onClick={onNewConversation} className="hero-cta-ghost">
             Attach image
           </button>
         </div>

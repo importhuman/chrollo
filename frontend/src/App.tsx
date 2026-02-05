@@ -4,7 +4,6 @@ import UnifiedChat from './components/UnifiedChat'
 import LibraryList from './components/LibraryList'
 import EditDraftModal from './components/EditDraftModal'
 import EditorialPanel from './components/EditorialPanel'
-import ThemePanel from './components/ThemePanel'
 import { Agentation } from 'agentation'
 import './App.css'
 import type {
@@ -154,9 +153,7 @@ function App() {
           </div>
         </div>
 
-        <div className="border-t border-white/10 bg-[color:var(--card-background)] p-6">
-          <ThemePanel />
-        </div>
+        {/* bottom area intentionally left empty for future spacing */}
       </main>
 
       <aside className="hidden lg:flex w-[34%] flex-col border-l border-white/10 bg-[color:var(--card-background)]">

@@ -3,6 +3,8 @@ type ConversationSummary = {
   lastActive: string
 }
 
+import { useTheme } from '../theme'
+
 type Props = {
   conversations: ConversationSummary[]
   activeId: string | null
@@ -20,6 +22,8 @@ export default function Sidebar({
   isCollapsed,
   onToggle,
 }: Props) {
+  const { toggleTheme } = useTheme()
+
   return (
     <aside
       onClick={() => isCollapsed && onToggle()}
@@ -80,6 +84,20 @@ export default function Sidebar({
           ))}
         </div>
       </nav>
+
+      <div className="mt-4 flex justify-start px-3 pb-4">
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            toggleTheme()
+          }}
+          className="gear-toggle flex items-center gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.3em]"
+        >
+          <span aria-hidden>⚙️</span>
+          {!isCollapsed && <span>Theme</span>}
+        </button>
+      </div>
     </aside>
   )
 }
