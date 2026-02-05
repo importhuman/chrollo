@@ -4,6 +4,7 @@ A local-first library organization application.
 
 ## General
 - For python, use uv to manage the project.
+- Use `agent-browser` CLI and skill for browser automation and checking the UI.
 - Ensure the following Makefile targets always pass: `lint, format, test`.
 - Always use skills when applicable, especially superpowers.
 - Use Indian Standard Time (IST) for PROGRESS.md.
@@ -23,6 +24,7 @@ A local-first library organization application.
 - **Frontend:** React, Vite, TypeScript, Tailwind CSS.
 
 ## Frontend Code Guidelines
+- Use and follow skills for guidelines.
 - Break large pages into focused components (forms, lists, reviews) so each file has one responsibility.
 - Prefer shared types/util ties (`frontend/src/types.ts`) for domain models (DetectedBook, PendingDraft, LoadStatus).
 - Keep markup semantic (sections/articles) and extract repeated class sets or helpers when reuse grows.
