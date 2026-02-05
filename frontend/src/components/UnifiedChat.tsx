@@ -51,8 +51,10 @@ export default function UnifiedChat({
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center">
-            <h2 className="text-3xl font-semibold text-slate-100">How can I help you today?</h2>
-            <p className="mt-4 text-slate-400 max-w-md">
+            <h2 className="text-3xl font-semibold" style={{ color: 'var(--chat-heading-color)' }}>
+              How can I help you today?
+            </h2>
+            <p className="mt-4 max-w-md" style={{ color: 'var(--text-muted)' }}>
               Ask a question or upload a shelf photo to detect and index your library.
             </p>
           </div>

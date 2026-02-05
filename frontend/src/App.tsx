@@ -3,7 +3,6 @@ import Sidebar from './components/Sidebar'
 import UnifiedChat from './components/UnifiedChat'
 import LibraryList from './components/LibraryList'
 import EditDraftModal from './components/EditDraftModal'
-import EditorialPanel from './components/EditorialPanel'
 import { Agentation } from 'agentation'
 import './App.css'
 import type {
@@ -126,35 +125,25 @@ function App() {
 
   return (
     <div className="flex h-screen min-h-screen w-full overflow-hidden font-sans">
-      <aside className="hidden lg:flex w-[30%] flex-col border-r border-white/10 bg-[color:var(--card-background)]">
-        <EditorialPanel pendingDraft={pendingDraft} onNewConversation={handleNewConversation} />
-      </aside>
+      <Sidebar
+        conversations={conversations}
+        activeId={selectedConversationId}
+        onSelect={setSelectedConversationId}
+        onNewConversation={handleNewConversation}
+        isCollapsed={isSidebarCollapsed}
+        onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+      />
 
-      <main className="flex flex-1 flex-col overflow-hidden">
-        <div className="flex flex-1 min-h-0 overflow-hidden border-b border-white/10">
-          <Sidebar
-            conversations={conversations}
-            activeId={selectedConversationId}
-            onSelect={setSelectedConversationId}
-            onNewConversation={handleNewConversation}
-            isCollapsed={isSidebarCollapsed}
-            onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          />
-
-          <div className="flex-1 min-w-0">
-            <UnifiedChat
-              messages={assistantMessages}
-              onScan={handleScan}
-              isScanning={isScanning}
-              scanError={scanError}
-              pendingDraft={pendingDraft}
-              onOpenEdits={() => setIsModalOpen(true)}
-            />
-          </div>
-        </div>
-
-        {/* bottom area intentionally left empty for future spacing */}
-      </main>
+      <div className="flex flex-1 min-h-0" style={{ backgroundColor: 'var(--chat-background)' }}>
+        <UnifiedChat
+          messages={assistantMessages}
+          onScan={handleScan}
+          isScanning={isScanning}
+          scanError={scanError}
+          pendingDraft={pendingDraft}
+          onOpenEdits={() => setIsModalOpen(true)}
+        />
+      </div>
 
       <aside className="hidden lg:flex w-[34%] flex-col border-l border-white/10 bg-[color:var(--card-background)]">
         <LibraryList books={books} status={status} error={error ?? null} />

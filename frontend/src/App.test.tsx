@@ -27,10 +27,9 @@ describe('App', () => {
       </ThemeProvider>,
     )
 
-  it('renders the editorial hero copy', () => {
+  it('renders the chat hero copy', () => {
     renderApp()
-    expect(screen.getByRole('heading', { name: /current bookshelf/i })).toBeInTheDocument()
-    expect(screen.getByText(/agentic chat/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /how can i help you today\?/i })).toBeInTheDocument()
   })
 
   it('fetches and renders books', async () => {

@@ -24,7 +24,8 @@
   --hero-ghost-border: rgba(255, 255, 255, 0.25);
   --gear-bg: rgba(255, 255, 255, 0.05);
   --gear-hover: rgba(255, 255, 255, 0.15);
-  --hero-highlight-bg: rgba(255, 255, 255, 0.03);
+  --chat-background: rgba(2, 6, 23, 0.95);
+  --chat-heading-color: #f8fafc;
 }
 
 ::selection {
@@ -74,7 +75,6 @@
   --hero-ghost-border: rgba(15, 23, 42, 0.25);
   --gear-bg: rgba(15, 23, 42, 0.12);
   --gear-hover: rgba(15, 23, 42, 0.24);
-  --hero-highlight-bg: rgba(255, 255, 255, 0.65);
 }
 
 [data-theme='dark'] {
@@ -98,83 +98,6 @@
   --hero-ghost-border: rgba(255, 255, 255, 0.25);
   --gear-bg: rgba(255, 255, 255, 0.08);
   --gear-hover: rgba(255, 255, 255, 0.2);
-  --hero-highlight-bg: rgba(255, 255, 255, 0.03);
-}
-
-.editorial-panel {
-  background-color: var(--panel-bg);
-  color: var(--hero-text-primary);
-}
-
-.editorial-panel .hero-heading {
-  color: var(--hero-text-primary);
-}
-
-.hero-subtitle {
-  color: var(--hero-text-muted);
-  letter-spacing: 0.5em;
-  font-size: 0.65rem;
-}
-
-.hero-heading {
-  font-size: clamp(2.5rem, 3vw, 3.5rem);
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.hero-description {
-  color: var(--hero-text-muted);
-  font-size: 0.9rem;
-  line-height: 1.65;
-}
-
-.hero-highlight-card {
-  border: 1px solid var(--hero-card-border);
-  border-radius: 1.5rem;
-  padding: 1rem;
-  background: var(--hero-highlight-bg);
-  backdrop-filter: blur(10px);
-}
-
-.hero-highlight-title {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--hero-text-primary);
-}
-
-.hero-highlight-copy {
-  color: var(--hero-text-muted);
-  margin-top: 0.35rem;
-  line-height: 1.4;
-  letter-spacing: 0.1em;
-}
-
-.hero-cta-primary,
-.hero-cta-ghost {
-  border-radius: 999px;
-  padding: 0.6rem 1.3rem;
-  font-size: 0.65rem;
-  letter-spacing: 0.4em;
-  font-weight: 600;
-  text-transform: uppercase;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.hero-cta-primary {
-  background-color: var(--hero-cta-bg);
-  color: var(--hero-cta-text);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 0 20px 35px rgba(2, 6, 23, 0.4);
-}
-
-.hero-cta-primary:hover {
-  transform: translateY(-1px);
-}
-
-.hero-cta-ghost {
-  border: 1px solid var(--hero-ghost-border);
-  background: transparent;
-  color: var(--hero-text-primary);
 }
 
 .gear-toggle {
