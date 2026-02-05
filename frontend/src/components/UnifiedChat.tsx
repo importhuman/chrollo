@@ -10,6 +10,72 @@ type Props = {
   onOpenEdits: () => void
 }
 
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
+const inlineMarkdown = (value: string) => {
+  const escaped = escapeHtml(value)
+  return escaped
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/__(.+?)__/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/_(.+?)_/g, '<em>$1</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/~~(.+?)~~/g, '<del>$1</del>')
+}
+
+const renderMarkdown = (value: string) => {
+  if (!value) return ''
+
+  const lines = value.split('\n')
+  let html = ''
+  let inList = false
+
+  const flushList = () => {
+    if (inList) {
+      html += '</ul>'
+      inList = false
+    }
+  }
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim()
+
+    if (line === '') {
+      flushList()
+      continue
+    }
+
+    const headingMatch = line.match(/^(#{1,6})\s+(.*)$/)
+    if (headingMatch) {
+      flushList()
+      const level = Math.min(6, headingMatch[1].length)
+      html += `<h${level}>${inlineMarkdown(headingMatch[2])}</h${level}>`
+      continue
+    }
+
+    if (line.startsWith('- ')) {
+      if (!inList) {
+        html += '<ul class="chat-list">'
+        inList = true
+      }
+      html += `<li>${inlineMarkdown(line.slice(2))}</li>`
+      continue
+    }
+
+    flushList()
+    html += `<p>${inlineMarkdown(line)}</p>`
+  }
+
+  flushList()
+  return html
+}
+
 export default function UnifiedChat({
   messages,
   onScan,
@@ -46,11 +112,13 @@ export default function UnifiedChat({
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
+  const messageContainerClass = `flex-1 overflow-y-auto p-6 no-scrollbar ${messages.length > 0 ? 'space-y-8' : ''}`
+
   return (
-    <section className="flex flex-col h-full" style={{ backgroundColor: 'var(--card-background)' }}>
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
+    <section className="flex flex-col h-full" style={{ backgroundColor: 'var(--chat-background)' }}>
+      <div ref={scrollRef} className={messageContainerClass}>
         {messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-center">
+          <div className="flex flex-col items-center justify-center text-center gap-4" style={{ minHeight: '220px' }}>
             <h2 className="text-3xl font-semibold" style={{ color: 'var(--chat-heading-color)' }}>
               How can I help you today?
             </h2>
@@ -60,34 +128,31 @@ export default function UnifiedChat({
           </div>
         ) : (
           messages.map((msg, idx) => (
-            <div
-              key={idx}
-              className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
-              <div
-                className={`max-w-[80%] rounded-2xl p-4 ${msg.role === 'user'
-                    ? 'bg-slate-800 text-slate-100'
-                    : 'bg-transparent text-slate-300'
-                  }`}
-              >
-                <div className="prose prose-invert text-sm leading-relaxed">{msg.content}</div>
-                {msg.role === 'assistant' && pendingDraft && idx === messages.length - 1 && (
-                  <div className="mt-6 border-t border-slate-800 pt-4">
-                    <p className="text-xs uppercase tracking-widest text-slate-500 mb-2">
-                      Detected Books
-                    </p>
-                    <div className="bg-slate-900/50 rounded-xl p-3 border border-slate-800">
-                      <p className="text-sm font-medium">Found {pendingDraft.books.length} books</p>
-                      <button
-                        onClick={onOpenEdits}
-                        className="mt-3 w-full bg-sky-500 hover:bg-sky-400 text-slate-100 text-xs font-bold py-2 rounded-lg uppercase tracking-wider transition"
-                      >
-                        Review & Save
-                      </button>
-                    </div>
-                  </div>
-                )}
+            <div key={idx}>
+              <div className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  className={`max-w-[80%] message-bubble ${msg.role === 'user' ? 'message-user' : 'message-assistant'}`}
+                  dangerouslySetInnerHTML={{
+                    __html: msg.content.trim().length > 0 ? renderMarkdown(msg.content) : '<p></p>',
+                  }}
+                />
               </div>
+              {msg.role === 'assistant' && pendingDraft && idx === messages.length - 1 && (
+                <div className="mt-6 border-t border-slate-800 pt-4">
+                  <p className="text-xs uppercase tracking-widest text-slate-500 mb-2">
+                    Detected Books
+                  </p>
+                  <div className="bg-slate-900/50 rounded-xl p-3 border border-slate-800">
+                    <p className="text-sm font-medium">Found {pendingDraft.books.length} books</p>
+                    <button
+                      onClick={onOpenEdits}
+                      className="mt-3 w-full bg-sky-500 hover:bg-sky-400 text-slate-100 text-xs font-bold py-2 rounded-lg uppercase tracking-wider transition"
+                    >
+                      Review & Save
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))
         )}
