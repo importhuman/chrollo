@@ -80,7 +80,7 @@ def insert_books(
         metadata = book.metadata or {}
         status = metadata.get("status")
         raw_tags = metadata.get("tags")
-        tags = list(raw_tags) if isinstance(raw_tags, Iterable) else []
+        tags = list(raw_tags) if isinstance(raw_tags, (list, tuple)) else []
         return json.dumps({"status": status, "tags": tags})
 
     conn.executemany(

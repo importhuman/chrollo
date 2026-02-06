@@ -19,6 +19,8 @@ class EnrichmentResult:
 
 
 def _pick_isbn(isbns: Iterable[str]) -> str | None:
+    # Prefer ISBN-13 when available because it is the modern canonical format.
+    # Fall back to ISBN-10 for older records where 13-digit values are absent.
     for raw in isbns:
         normalized = raw.replace("-", "").strip()
         if len(normalized) == 13:
@@ -101,7 +103,6 @@ def enrich_book(
     confidence = 0.5
     confidence += _match_score(preferred_title, candidate_title)
     confidence += _match_score(preferred_author, candidate_author)
-    confidence = min(confidence, 1.0)
 
     return EnrichmentResult(
         title=candidate_title or preferred_title,

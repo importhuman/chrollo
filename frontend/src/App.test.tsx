@@ -10,7 +10,10 @@ const mockBooks = [
     id: 1,
     title: 'The Fellowship of the Ring',
     author: 'J.R.R. Tolkien',
-    status: 'reading',
+    metadata: {
+      status: 'reading',
+      tags: [],
+    },
   },
 ]
 
@@ -70,18 +73,20 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /start new conversation/i })).toBeInTheDocument()
   })
 
-  it('uses focus-visible styling on interactive form controls', () => {
+  it('uses focus-visible styling on interactive form controls', async () => {
+    const fetchStub = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => [],
+      } as Response),
+    )
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: async () => [],
-        } as Response),
-      ),
+      fetchStub,
     )
 
     renderApp()
+    await waitFor(() => expect(fetchStub).toHaveBeenCalled())
 
     const promptInput = screen.getByLabelText(/prompt input/i)
     expect(promptInput.className).toContain('focus-visible:outline-none')
@@ -92,18 +97,20 @@ describe('App', () => {
     expect(openReviewButton.className).toContain('focus-visible:ring-2')
   })
 
-  it('uses app-controlled tooltip metadata instead of native title for attachments', () => {
+  it('uses app-controlled tooltip metadata instead of native title for attachments', async () => {
+    const fetchStub = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => [],
+      } as Response),
+    )
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: async () => [],
-        } as Response),
-      ),
+      fetchStub,
     )
 
     renderApp()
+    await waitFor(() => expect(fetchStub).toHaveBeenCalled())
 
     const attachIcon = screen.getByText('📎')
     const attachControl = attachIcon.closest('label')

@@ -170,3 +170,37 @@ def cleanup_expired_conversations(
             path.unlink(missing_ok=True)
 
     return removed
+
+
+def list_conversations(
+    conversations_dir: Path,
+    *,
+    now: datetime | None = None,
+) -> list[dict[str, str]]:
+    now = now or _now()
+    summaries: list[dict[str, str]] = []
+    if not conversations_dir.exists():
+        return summaries
+
+    for path in conversations_dir.glob("*.json"):
+        try:
+            state = _read_state(path)
+        except (json.JSONDecodeError, KeyError, ValueError):
+            path.unlink(missing_ok=True)
+            continue
+
+        if state.expires_at <= now:
+            path.unlink(missing_ok=True)
+            continue
+
+        summaries.append(
+            {
+                "id": state.conversation_id,
+                "last_active": datetime.fromtimestamp(
+                    path.stat().st_mtime, tz=timezone.utc
+                ).isoformat(),
+            }
+        )
+
+    summaries.sort(key=lambda item: item["last_active"], reverse=True)
+    return summaries

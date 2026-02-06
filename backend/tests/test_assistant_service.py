@@ -12,7 +12,9 @@ from backend.app.services.assistant import run_assistant_turn
 
 
 def _fake_detect_books(
-    image_path: str, user_message: str, model: str = "gemini/gemini-3-flash-preview"
+    image_path: str | list[str],
+    user_message: str,
+    model: str = "gemini/gemini-3-flash-preview",
 ) -> tuple[DetectionResult, str]:
     detection = DetectionResult(books=[Book(title="Linchpin", author="Seth Godin")])
     return detection, '{"books": []}'
@@ -90,3 +92,60 @@ def test_run_assistant_turn_handles_text_only_prompt(
     payload = json.loads(conversation_file.read_text(encoding="utf-8"))
     assert payload["latest_message"] == "Hello there"
     assert payload["messages"][0]["content"] == "Hello there"
+
+
+def test_run_assistant_turn_batches_images_into_single_detection_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+
+    captured_paths: list[str] = []
+
+    def fake_detect_books(
+        image_paths: str | list[str],
+        user_message: str,
+        model: str = "gemini/gemini-3-flash-preview",
+    ) -> tuple[DetectionResult, str]:
+        nonlocal captured_paths
+        captured_paths = [image_paths] if isinstance(image_paths, str) else image_paths
+        detection = DetectionResult(
+            books=[
+                Book(title="Book A", author="Author A"),
+                Book(title="Book B", author="Author B"),
+            ]
+        )
+        return detection, '{"books": []}'
+
+    captured_messages: list[list[dict[str, str]]] = []
+
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"detect_books"})
+    monkeypatch.setattr(
+        "backend.app.services.assistant.detect_books", fake_detect_books
+    )
+
+    def fake_completion(**kwargs):
+        captured_messages.append(kwargs["messages"])
+        return _FakeCompletionResponse("Detection summary")
+
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
+
+    image_path_one = tmp_path / "one.jpg"
+    image_path_two = tmp_path / "two.jpg"
+    image_path_one.write_bytes(b"img-1")
+    image_path_two.write_bytes(b"img-2")
+
+    _, _, new_logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="",
+        image_paths=[image_path_one, image_path_two],
+    )
+
+    assert captured_paths == [str(image_path_one), str(image_path_two)]
+    assert len(new_logs) == 1
+    assert new_logs[0]["image"] is None
+    assert (
+        "Detected books:\n- Book A by Author A\n- Book B by Author B"
+        in captured_messages[0][-1]["content"]
+    )

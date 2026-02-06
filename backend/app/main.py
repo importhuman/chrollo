@@ -23,6 +23,7 @@ from backend.app.services.conversations import (
     ConversationNotFoundError,
     ConversationState,
     cleanup_expired_conversations,
+    list_conversations,
 )
 from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
@@ -60,6 +61,11 @@ def create_app() -> FastAPI:
     @app.get("/api/books")
     def get_books(status: str | None = None, tag: str | None = None) -> list[Book]:
         return list_library_books(status=status, tag=tag)
+
+    @app.get("/api/conversations")
+    def get_conversations() -> list[dict[str, str]]:
+        conversations_dir = _ensure_conversations_directory()
+        return list_conversations(conversations_dir)
 
     @app.post("/api/assistant", response_model=AssistantResponse)
     async def assistant(

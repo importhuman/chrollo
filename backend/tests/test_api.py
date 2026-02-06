@@ -13,6 +13,7 @@ from backend.app.schemas import Book, DetectionResult
 from backend.app.services.conversations import (
     ConversationExpiredError,
     ConversationState,
+    create_conversation,
 )
 
 
@@ -230,3 +231,20 @@ def test_post_assistant_accepts_text_only(mock_run, api_client):
     assert body["tool_logs"] == []
     assert body["draft_id"] == ""
     assert mock_run.call_args[1]["image_paths"] == []
+
+
+def test_get_conversations_lists_persisted_items(api_client):
+    client, _, _, conversations_dir = api_client
+
+    state = create_conversation(conversations_dir, ttl_seconds=86400)
+    state.messages = [{"role": "user", "content": "hello"}]
+    (conversations_dir / f"{state.conversation_id}.json").write_text(
+        json.dumps(state.to_dict()), encoding="utf-8"
+    )
+
+    response = client.get("/api/conversations")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == state.conversation_id

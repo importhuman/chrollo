@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type {
   AssistantMessage,
   AssistantResponse,
@@ -41,6 +41,32 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+
+  useEffect(() => {
+    let isMounted = true
+
+    const loadConversations = async () => {
+      try {
+        const response = await fetch('/api/conversations')
+        if (!response.ok) return
+        const payload = (await response.json()) as Array<{ id: string; last_active: string }>
+        if (!isMounted) return
+        setConversations(
+          payload.map((item) => ({
+            id: item.id,
+            lastActive: item.last_active,
+          })),
+        )
+      } catch {
+        // Keep existing in-memory behavior if conversation hydration fails.
+      }
+    }
+
+    void loadConversations()
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   const handleScan = useCallback(
     async (userMessage: string, files: File[]) => {

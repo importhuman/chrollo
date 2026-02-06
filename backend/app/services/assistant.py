@@ -26,33 +26,11 @@ image is provided, offer tips or ask a follow-up question. Never invent facts, a
 always respect the allowed tool list.
 """
 
-DETECTION_TRIGGER_KEYWORDS = {
-    "scan",
-    "detect",
-    "identify",
-    "books",
-    "book",
-    "shelf",
-    "cover",
-}
-
 
 def sanitize_message(value: str | None) -> str:
     raw = value.strip() if value else ""
     sanitized = raw.replace("<script", "").replace("</script>", "")
     return sanitized
-
-
-def _should_run_detection(
-    message: str, image_paths: Iterable[Path]
-) -> tuple[bool, list[Path]]:
-    paths = list(image_paths)
-    if not paths:
-        return False, paths
-    if not message:
-        return True, paths
-    normalized = message.lower()
-    return any(keyword in normalized for keyword in DETECTION_TRIGGER_KEYWORDS), paths
 
 
 def _detection_context(
@@ -67,7 +45,7 @@ def _detection_context(
             title = book.title or "Untitled"
             author = book.author or "Unknown"
             summaries.append(f"{title} by {author}")
-        context.append(f"Detected books: {', '.join(summaries)}")
+        context.append("Detected books:\n- " + "\n- ".join(summaries))
     elif image_paths:
         context.append("No books were detected in the provided images.")
     return context
@@ -100,27 +78,26 @@ def run_assistant_turn(
     new_tool_logs: list[dict[str, object]] = []
     allowed_tools = config.get_allowed_tools()
 
-    detection_needed, image_list = _should_run_detection(payload, image_paths)
-    if detection_needed:
-        for image_path in image_list:
-            detection_result, raw_json = detect_books(str(image_path), payload)
-            book_objs = [Book(**book.model_dump()) for book in detection_result.books]
-            book_dicts = [book.model_dump() for book in book_objs]
-            aggregated_books.extend(book_objs)
-            tool_log = {
-                "tool": "detect_books",
-                "image": image_path.name,
-                "books": book_dicts,
-                "raw_response": raw_json,
-            }
-            if tool_log["tool"] not in allowed_tools:
-                raise DisallowedToolError(f"Tool {tool_log['tool']} is not approved")
-            state.tool_logs.append(tool_log)
-            new_tool_logs.append(tool_log)
+    image_list = list(image_paths)
+    if image_list:
+        detection_result, raw_json = detect_books(
+            [str(image_path) for image_path in image_list], payload
+        )
+        book_objs = [Book(**book.model_dump()) for book in detection_result.books]
+        book_dicts = [book.model_dump() for book in book_objs]
+        aggregated_books.extend(book_objs)
+        tool_log = {
+            "tool": "detect_books",
+            "image": None,
+            "books": book_dicts,
+            "raw_response": raw_json,
+        }
+        if tool_log["tool"] not in allowed_tools:
+            raise DisallowedToolError(f"Tool {tool_log['tool']} is not approved")
+        state.tool_logs.append(tool_log)
+        new_tool_logs.append(tool_log)
 
-    context = _detection_context(
-        aggregated_books, image_list if detection_needed else []
-    )
+    context = _detection_context(aggregated_books, image_list)
     user_prompt = payload or ""
     if context:
         prefix = "\n\n" if user_prompt else ""
