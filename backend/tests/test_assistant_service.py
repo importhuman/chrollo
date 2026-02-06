@@ -149,3 +149,68 @@ def test_run_assistant_turn_batches_images_into_single_detection_call(
         "Detected books:\n- Book A by Author A\n- Book B by Author B"
         in captured_messages[0][-1]["content"]
     )
+
+
+def test_run_assistant_turn_coerces_none_assistant_content(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"detect_books"})
+    monkeypatch.setattr(
+        "backend.app.services.assistant.completion",
+        lambda **kwargs: _FakeCompletionResponse(None),
+    )
+
+    state, books, logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="Add 1984 by George Orwell",
+        image_paths=[],
+    )
+
+    assert books == []
+    assert logs == []
+    assert state.messages[-1]["role"] == "assistant"
+    assert state.messages[-1]["content"] == ""
+
+
+def test_run_assistant_turn_normalizes_loaded_message_content(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"detect_books"})
+    monkeypatch.setattr(
+        "backend.app.services.assistant.completion",
+        lambda **kwargs: _FakeCompletionResponse("first"),
+    )
+
+    initial_state, _, _ = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="hello",
+        image_paths=[],
+    )
+
+    conversation_file = conversations_dir / f"{initial_state.conversation_id}.json"
+    payload = json.loads(conversation_file.read_text(encoding="utf-8"))
+    payload["messages"][0]["content"] = None
+    conversation_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    monkeypatch.setattr(
+        "backend.app.services.assistant.completion",
+        lambda **kwargs: _FakeCompletionResponse("second"),
+    )
+
+    state, _, _ = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="follow-up",
+        image_paths=[],
+        conversation_id=initial_state.conversation_id,
+    )
+
+    assert all(isinstance(message["content"], str) for message in state.messages)

@@ -2,6 +2,7 @@ import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -248,3 +249,48 @@ def test_get_conversations_lists_persisted_items(api_client):
     body = response.json()
     assert len(body) == 1
     assert body[0]["id"] == state.conversation_id
+
+
+def test_get_conversation_returns_messages_for_existing_id(api_client):
+    client, _, _, conversations_dir = api_client
+
+    state = create_conversation(conversations_dir, ttl_seconds=86400)
+    state.messages = [
+        {"role": "user", "content": "hello"},
+        {"role": "assistant", "content": "world"},
+    ]
+    state.tool_logs = [
+        {"tool": "detect_books", "image": None, "books": [], "raw_response": "{}"}
+    ]
+    (conversations_dir / f"{state.conversation_id}.json").write_text(
+        json.dumps(state.to_dict()), encoding="utf-8"
+    )
+
+    response = client.get(f"/api/conversations/{state.conversation_id}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["conversation_id"] == state.conversation_id
+    assert body["messages"][1]["content"] == "world"
+    assert body["tool_logs"][0]["tool"] == "detect_books"
+
+
+def test_post_assistant_handles_none_assistant_content(api_client, monkeypatch):
+    client, _, _, _ = api_client
+
+    monkeypatch.setattr(
+        "backend.app.services.assistant.completion",
+        lambda **kwargs: SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=None))]
+        ),
+    )
+
+    response = client.post(
+        "/api/assistant",
+        data={"message": "Add 1984 by George Orwell"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["messages"][-1]["role"] == "assistant"
+    assert body["messages"][-1]["content"] == ""

@@ -27,10 +27,26 @@ always respect the allowed tool list.
 """
 
 
+# TODO: see how else to sanitise
 def sanitize_message(value: str | None) -> str:
     raw = value.strip() if value else ""
     sanitized = raw.replace("<script", "").replace("</script>", "")
     return sanitized
+
+
+def _coerce_message_content(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _normalize_messages(messages: Sequence[dict[str, object]]) -> list[dict[str, str]]:
+    normalized: list[dict[str, str]] = []
+    for message in messages:
+        role = (
+            message.get("role") if isinstance(message.get("role"), str) else "assistant"
+        )
+        content = _coerce_message_content(message.get("content"))
+        normalized.append({"role": role, "content": content})
+    return normalized
 
 
 def _detection_context(
@@ -56,7 +72,7 @@ def _call_assistant_llm(messages: list[dict[str, str]]) -> str:
         model=config.get_assistant_model(),
         messages=messages,
     )
-    return response.choices[0].message.content
+    return _coerce_message_content(response.choices[0].message.content)
 
 
 def run_assistant_turn(
@@ -73,7 +89,7 @@ def run_assistant_turn(
     else:
         state = create_conversation(conversations_dir, ttl_seconds)
 
-    previous_messages = list(state.messages)
+    previous_messages = _normalize_messages(state.messages)
     aggregated_books: list[Book] = []
     new_tool_logs: list[dict[str, object]] = []
     allowed_tools = config.get_allowed_tools()
@@ -114,6 +130,7 @@ def run_assistant_turn(
     assistant_reply = _call_assistant_llm(llm_messages)
 
     state.latest_message = payload
+    state.messages = previous_messages
     state.messages.append({"role": "user", "content": payload})
     state.messages.append({"role": "assistant", "content": assistant_reply})
 
