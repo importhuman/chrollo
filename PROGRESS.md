@@ -5,6 +5,33 @@
 
 ---
 
+## 📅 Log: 2026-02-06
+- [x] Added backend conversation detail loading + frontend hydration/selection flow, fixed the conversation rendering path so historical `null` assistant content no longer crashes the UI, and added debug logging for non-text provider replies for easier diagnosis.
+- [x] Addressed PR review feedback
+- [x] **Phase 4 – Task 8:** Updated onboarding/docs for the assistant-first flow (README + AGENTS), added accessibility coverage for the new-conversation action in `App.test.tsx`, and reran `make format`, `make lint`, `make test`, and `npm --prefix frontend run build` with all checks passing.
+- [x] **Phase 4 – Task 7 (completion):** Finished the remaining frontend polish pass by adding accessibility labels/focus-visible states, replacing remaining hardcoded component colors with theme tokens, and introducing app-controlled tooltips with a 300ms delay while preserving existing UI behavior.
+- [x] **Phase 4 – Task 7 (deeper refactor):** Extracted assistant/session orchestration from `App` into `useAssistantSession`, added stable local IDs for assistant messages/draft books, and removed index-based React keys from chat/draft list rendering.
+- [x] **Phase 4 – Task 7 (verification):** Re-ran `npm --prefix frontend run lint`, `npm --prefix frontend run test`, and `npm --prefix frontend run build` with all checks passing after the refactor and tooltip updates.
+
+## 📅 Log: 2026-02-05
+- [x] **Phase 4 – Task 7 (design polish):** Continued refining the editorial chat experience by collapsing the previous hero column into the chat lane, keeping the sidebar/library columns fixed, and making the chat column span the full flex space with Markdown-rendered bubbles that carry visible borders in both themes; also tuned the gear-based theme toggle and color variables so the light palette stays readable.
+- [x] **Phase 4 – Task 7 (theme polish):** Split the theme code into context/provider modules so Fast Refresh no longer complains, and wired the existing `ThemeProvider` import to the new module; ensured the sidebar gear toggles between palettes while the chat/lists share the new CSS variables.
+- [x] **Phase 4 – Task 7 (verification):** Ran `make check` (backend lint/tests + frontend lint/type-check/tests/vitest) and pushed the branch to origin while opening PR #2, leaving Task 7 open for any remaining polish.
+
+## 📅 Log: 2026-02-04
+- [x] **Phase 4 - Chatbot messaging update:** Reworked the assistant turn so the text is no longer defaulted, detection only runs when requested, and a detailed system prompt drives an LLM response that decides how to reply; updated the chat UX/tests accordingly and verified with `make check`.
+- [x] **Phase 4 - Task 4 (follow-up):** Renamed the `books.metadata` column, kept `notes` column separate, fed the metadata dict through `Book`, and taught `insert_books`, `/api/books`, persistence, and tests to read/write the new schema so statuses/tags stay inside the JSON blob; verified with `make check`.
+- [x] **Phase 4 - Task 5 (follow-up):** Taught the React sidebar cards to use stable keys so Vitest no longer warns about duplicate children while keeping metadata-driven statuses/tags rendering intact; verification rides along with `make check`.
+
+## 📅 Log: 2026-02-01
+- [x] **Phase 4 - Task 5:** Rebuilt the assistant surface with the tool-first chat, collapsible conversation sidebar, and ephemeral edits drawer while keeping the scan form and library list intact; verified with `uv run pytest backend/tests/test_api.py -v` and `npm --prefix frontend run test -- App`.
+- [x] **Phase 4 - Task 6:** Added a security middleware/tool allowlist, sanitized assistant inputs, and blockers for disallowed tool logs; verified through `uv run pytest backend/tests/test_security.py -v`, `uv run pytest backend/tests/test_api.py -v`, and `npm --prefix frontend run test -- App`.
+- [x] **Phase 4 - Task 4:** Added ISBN/status/notes/tags storage via schema updates, introduced the library service with filters/update/delete helpers, and surfaced the richer data in the `/api/books` response plus the React book list; verified with `uv run pytest backend/tests/test_library_service.py -v`, `uv run pytest backend/tests/test_api.py -v`, and `npm --prefix frontend run test -- App`.
+- [x] **Phase 4 - Task 3:** Built the tool-first `/api/assistant` flow that ingests multiple uploads, refreshes conversation TTLs, stores assistant drafts, and surfaces books/tool logs; verified with `uv run pytest backend/tests/test_api.py -k assistant -v` and `npm --prefix frontend run test -- App`.
+- [x] **Phase 4 - Task 2:** Added server-owned conversation state with 24h TTL, helper APIs + tests for `/api/assistant`, conversation persistence, cleanup, and tool logging; verified with `uv run pytest backend/tests/test_conversations.py -v` and `uv run pytest backend/tests/test_api.py -k assistant -v`.
+- [x] **Phase 4 - Task 1:** Added the enrichment PoC, verified only titled books are enriched, and added integration tests that assert specific ISBNs for the combined and title-only flows (marker keeps them optional); re-ran `make format && make lint && make test && npm --prefix frontend run build`.
+- [x] **Phase 4 - Task 0:** Created the Phase 4 worktree, ran `make install && make format && make lint && make test && npm --prefix frontend run build`, and confirmed a clean baseline.
+
 ## 📅 Log: 2026-01-31
 - [x] **Phase 3 - Full rerun:** Re-ran `make format`, `make lint`, `make test`, `npm --prefix frontend run build`, and `make db-init` after the latest frontend contract/structure changes.
 
@@ -102,8 +129,16 @@
 - [x] Task 12: Unified Makefile & README for frontend
 - [x] Task 13: Full verification pass
 
-### [ ] Phase 4: Verification & Polished UI
-- [ ] External API enrichment & status indicators
+- [x] Phase 4: Verification & Polished UI
+- [x] Task 0: Worktree + baseline verification
+- [x] Task 1: PoC for enrichment + ISBN detection
+- [x] Task 2: Conversation state + TTL enforcement
+- [x] Task 3: Tool-first assistant + multi-image ingestion
+- [x] Task 4: Library CRUD + statuses/tags/notes
+- [x] Task 5: Frontend UX overhaul + ephemeral edit surface
+- [x] Task 6: Security guardrails + tool allowlist
+- [x] Task 7: Design review + polish
+- [x] Task 8: Testing, docs, and onboarding notes
 
 ### [ ] Phase 5: Multi-User & Security
 - [ ] Auth & User-isolated data

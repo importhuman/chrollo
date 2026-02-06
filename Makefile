@@ -1,23 +1,30 @@
-.PHONY: help install lint format test \
-	backend-install backend-lint backend-format backend-test \
-	frontend-install frontend-lint frontend-format frontend-test \
+.PHONY: help install lint format test check type-check \
+	backend-install backend-lint backend-format backend-test backend-dev \
+	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-prod frontend-typecheck \
 	db-init clean
 
 # Default target
+# TODO: replace npm
 help:
 	@echo "Available targets:"
 	@echo "  install          Install backend + frontend dependencies"
 	@echo "  lint             Lint backend + frontend sources"
 	@echo "  format           Format backend + frontend sources"
 	@echo "  test             Run backend + frontend tests"
+	@echo "  check            Run all checks (lint + type-check + test)"
+	@echo "  type-check       Run static type checks"
 	@echo "  backend-install  Install backend dependencies (uv sync)"
 	@echo "  backend-lint     Lint backend with uvx ruff"
 	@echo "  backend-format   Format backend with uvx ruff"
 	@echo "  backend-test     Run backend pytest suite"
+	@echo "  backend-dev      Run backend FastAPI server with reload"
 	@echo "  frontend-install Install frontend dependencies (npm install)"
 	@echo "  frontend-lint    Lint frontend with npm run lint (skips if missing)"
-	@echo "  frontend-format  Placeholder until frontend format scripts exist"
+	@echo "  frontend-format  Format frontend with Prettier"
 	@echo "  frontend-test    Run frontend tests with npm run test"
+	@echo "  frontend-typecheck Run TypeScript compiler checks"
+	@echo "  frontend-dev     Start Vite dev server"
+	@echo "  frontend-prod    Build and serve production bundle locally"
 	@echo "  db-init          Initialize the SQLite database"
 	@echo "  clean            Remove temporary build artifacts"
 
@@ -28,6 +35,10 @@ lint: backend-lint frontend-lint
 format: backend-format frontend-format
 
 test: backend-test frontend-test
+
+type-check: frontend-typecheck
+
+check: lint type-check test
 
 BACKEND_DIR := backend
 FRONTEND_DIR := frontend
@@ -43,6 +54,10 @@ backend-format:
 
 backend-test:
 	uv run pytest $(BACKEND_DIR)/tests -v
+
+# Integration run for the optional OpenLibrary checks
+backend-test-integration:
+	@OPENLIBRARY_NETWORK=1 uv run pytest backend/tests/test_enrichment_integration.py -v
 
 frontend-install:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
@@ -60,16 +75,40 @@ frontend-lint:
 
 frontend-format:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		echo "Frontend format is not configured yet; add Prettier and update this target."; \
+		npm --prefix "$(FRONTEND_DIR)" run format; \
 	else \
 		echo "Skipping frontend-format: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-test:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run test; \
+		npm --prefix "$(FRONTEND_DIR)" run test -- --run; \
 	else \
 		echo "Skipping frontend-test: $(FRONTEND_DIR) directory does not exist."; \
+	fi
+
+frontend-typecheck:
+	@if [ -d "$(FRONTEND_DIR)" ]; then \
+		npm --prefix "$(FRONTEND_DIR)" run type-check; \
+	else \
+		echo "Skipping frontend-typecheck: $(FRONTEND_DIR) directory does not exist."; \
+	fi
+
+backend-dev:
+	uv run uvicorn backend.app.main:app --reload --port 8000
+
+frontend-dev:
+	@if [ -d "$(FRONTEND_DIR)" ]; then \
+		npm --prefix "$(FRONTEND_DIR)" run dev; \
+	else \
+		echo "Skipping frontend-dev: $(FRONTEND_DIR) directory does not exist."; \
+	fi
+
+frontend-prod:
+	@if [ -d "$(FRONTEND_DIR)" ]; then \
+		npm --prefix "$(FRONTEND_DIR)" run build && npm --prefix "$(FRONTEND_DIR)" run preview; \
+	else \
+		echo "Skipping frontend-prod: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 db-init:

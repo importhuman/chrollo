@@ -1,251 +1,350 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { StrictMode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { ThemeProvider } from './theme'
+import type { DetectedBook } from './types'
+import { resetConversationSummariesCacheForTests } from './hooks/useAssistantSession'
 
 const mockBooks = [
   {
     id: 1,
-    detection_id: 42,
     title: 'The Fellowship of the Ring',
     author: 'J.R.R. Tolkien',
-  },
-  {
-    id: 2,
-    detection_id: 43,
-    title: 'The Two Towers',
-    author: 'J.R.R. Tolkien',
+    metadata: {
+      status: 'reading',
+      tags: [],
+    },
   },
 ]
 
 describe('App', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.clearAllMocks()
+    resetConversationSummariesCacheForTests()
   })
 
-  it('fetches the current books list and renders entries', async () => {
-    const fetchResponse = {
-      ok: true,
-      json: async () => mockBooks,
-    } as Response
-
-    const fetchStub = vi.fn(() => Promise.resolve(fetchResponse))
-    vi.stubGlobal('fetch', fetchStub)
-
-    render(<App />)
-
-    expect(await screen.findByText(/current bookshelf/i)).toBeInTheDocument()
-    expect(await screen.findByText('The Fellowship of the Ring')).toBeInTheDocument()
-    expect(await screen.findAllByText('J.R.R. Tolkien')).toHaveLength(2)
-
-    expect(fetchStub).toHaveBeenCalledWith('/api/books')
-  })
-
-  it('shows an error card when fetching books fails', async () => {
-    const fetchStub = vi.fn(() =>
-      Promise.resolve({ ok: false, statusText: 'boom' } as Response),
+  const renderApp = () =>
+    render(
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>,
     )
-    vi.stubGlobal('fetch', fetchStub)
 
-    render(<App />)
+  const renderStrictApp = () =>
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </StrictMode>,
+    )
 
-    expect(await screen.findByText(/current bookshelf/i)).toBeInTheDocument()
-    expect(await screen.findByText(/failed to load current books/i)).toBeInTheDocument()
+  it('renders the chat hero copy', () => {
+    renderApp()
+    expect(screen.getByRole('heading', { name: /how can i help you today\?/i })).toBeInTheDocument()
   })
 
-  it('uploads an image scan and shows the pending draft books', async () => {
-    const reviewBooks = [
-      { title: 'The Midnight Library', author: 'Matt Haig' },
-      { title: 'The Catcher in the Rye', author: 'J.D. Salinger' },
-    ]
-
-    const fetchStub = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((input) => {
-      if (input === '/api/books') {
-        const response = {
-          ok: true,
-          json: async () => [
-            {
-              id: 1,
-              detection_id: 1,
-              title: 'Static Book',
-              author: 'Static Author',
-            },
-          ],
-        } as Response
-        return Promise.resolve(response)
-      }
-
-      if (input === '/api/chat') {
-        const response = {
-          ok: true,
-          json: async () => ({ draft_id: 'draft-1', books: reviewBooks }),
-        } as Response
-        return Promise.resolve(response)
-      }
-
-      return Promise.reject(new Error(`Unexpected fetch call: ${input}`))
-    })
-
-    vi.stubGlobal('fetch', fetchStub)
-
+  it('exposes accessible names for icon-only actions', async () => {
     const user = userEvent.setup()
-    render(<App />)
-
-    expect(await screen.findByText(/current bookshelf/i)).toBeInTheDocument()
-
-    const messageInput = screen.getByLabelText(/message/i)
-    await user.type(messageInput, 'Identify these books, please')
-
-    const imageInput = screen.getByLabelText(/attach image/i)
-    const file = new File(['image-data'], 'shelf.jpg', { type: 'image/jpeg' })
-    await user.upload(imageInput, file)
-
-    await user.click(screen.getByRole('button', { name: /scan shelf/i }))
-
-    const reviewHeading = await screen.findByRole('heading', { name: /review draft/i })
-    expect(reviewHeading).toBeInTheDocument()
-    const titleInput = await screen.findByLabelText('Title for book 1')
-    expect(titleInput).toHaveValue('The Midnight Library')
-    const authorInput = screen.getByLabelText('Author for book 1')
-    expect(authorInput).toHaveValue('Matt Haig')
-
-    const chatCall = fetchStub.mock.calls.find(([url]) => url === '/api/chat')
-    expect(chatCall).toBeDefined()
-    const requestInit = chatCall![1] as RequestInit | undefined
-    expect(requestInit).toHaveProperty('method', 'POST')
-    const formData = requestInit?.body as FormData
-    expect(formData.get('message')).toBe('Identify these books, please')
-    expect(formData.get('image')).toBe(file)
-  })
-
-  it('sends edited books to persist and refreshes the list', async () => {
-    const initialBooks = [
-      {
-        id: 1,
-        detection_id: 1,
-        title: 'Initial Book',
-        author: 'Initial Author',
-      },
-    ]
-
-    const refreshedBooks = [
-      {
-        id: 2,
-        detection_id: 99,
-        title: 'Persisted Volume',
-        author: 'Persisted Author',
-      },
-    ]
-
-    const draftBooks = [{ title: 'Draft Book', author: 'Draft Author' }]
-    let bookFetchCount = 0
-    let persistRequestInit: RequestInit | undefined
-
-    const fetchStub = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((input, init) => {
-      if (input === '/api/books') {
-        bookFetchCount += 1
-        const response = {
-          ok: true,
-          json: async () => (bookFetchCount === 1 ? initialBooks : refreshedBooks),
-        } as Response
-        return Promise.resolve(response)
-      }
-
-      if (input === '/api/chat') {
-        const response = {
-          ok: true,
-          json: async () => ({ draft_id: 'draft-1', books: draftBooks }),
-        } as Response
-        return Promise.resolve(response)
-      }
-
-      if (input === '/api/drafts/draft-1/persist') {
-        persistRequestInit = init
-        const response = { ok: true, json: async () => ({ detection_id: 101 }) } as Response
-        return Promise.resolve(response)
-      }
-
-      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
-    })
-
-    vi.stubGlobal('fetch', fetchStub)
-
-    const user = userEvent.setup()
-    render(<App />)
-
-    expect(await screen.findByText('Initial Book')).toBeInTheDocument()
-
-    const imageInput = screen.getByLabelText(/attach image/i)
-    const file = new File(['image'], 'shelf.jpg', { type: 'image/jpeg' })
-    await user.upload(imageInput, file)
-    await user.click(screen.getByRole('button', { name: /scan shelf/i }))
-
-    const titleInput = await screen.findByLabelText('Title for book 1')
-    const authorInput = screen.getByLabelText('Author for book 1')
-    await user.clear(titleInput)
-    await user.type(titleInput, 'Edited Title')
-    await user.clear(authorInput)
-    await user.type(authorInput, 'Edited Author')
-
-    await user.click(screen.getByRole('button', { name: /^Persist$/i }))
-
-    expect(await screen.findByText('Persisted Volume')).toBeInTheDocument()
-    expect(await screen.findByText(/Persisted Author/i)).toBeInTheDocument()
-
-    const persistCalls = fetchStub.mock.calls.filter(([url]) => url === '/api/drafts/draft-1/persist')
-    expect(persistCalls).toHaveLength(1)
-    expect(persistRequestInit).toBeDefined()
-    expect(persistRequestInit).toHaveProperty('method', 'POST')
-    const persistedPayload = JSON.parse(persistRequestInit?.body as string)
-    expect(persistedPayload).toEqual({ books: [{ title: 'Edited Title', author: 'Edited Author' }] })
-
-    const bookCalls = fetchStub.mock.calls.filter(([url]) => url === '/api/books')
-    expect(bookCalls).toHaveLength(2)
-  })
-
-  it('renders persist error when backend rejects the draft persist request', async () => {
-    const draftBooks = [{ title: 'Draft Book', author: 'Draft Author' }]
-    let persistRequestInit: RequestInit | undefined
-
-    const fetchStub = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((input, init) => {
-      if (input === '/api/books') {
-        const response = {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
           ok: true,
           json: async () => [],
-        } as Response
-        return Promise.resolve(response)
-      }
+        } as Response),
+      ),
+    )
 
-      if (input === '/api/chat') {
-        const response = {
+    renderApp()
+
+    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
+
+    expect(screen.getByRole('button', { name: /toggle theme/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument()
+  })
+
+  it('exposes an explicit accessible name for creating a conversation', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
           ok: true,
-          json: async () => ({ draft_id: 'draft-1', books: draftBooks }),
-        } as Response
-        return Promise.resolve(response)
-      }
+          json: async () => [],
+        } as Response),
+      ),
+    )
 
-      if (input === '/api/drafts/draft-1/persist') {
-        persistRequestInit = init
-        const response = { ok: false, statusText: 'oops' } as Response
-        return Promise.resolve(response)
-      }
+    renderApp()
+    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
 
-      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    expect(screen.getByRole('button', { name: /start new conversation/i })).toBeInTheDocument()
+  })
+
+  it('uses focus-visible styling on interactive form controls', async () => {
+    const fetchStub = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => [],
+      } as Response),
+    )
+    vi.stubGlobal(
+      'fetch',
+      fetchStub,
+    )
+
+    renderApp()
+    await waitFor(() => expect(fetchStub).toHaveBeenCalled())
+
+    const promptInput = screen.getByLabelText(/prompt input/i)
+    expect(promptInput.className).toContain('focus-visible:outline-none')
+
+    const sidebarToggle = screen.getByRole('button', { name: /expand sidebar/i })
+    fireEvent.click(sidebarToggle)
+    const openReviewButton = screen.getByRole('button', { name: /start new conversation/i })
+    expect(openReviewButton.className).toContain('focus-visible:ring-2')
+  })
+
+  it('uses app-controlled tooltip metadata instead of native title for attachments', async () => {
+    const fetchStub = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => [],
+      } as Response),
+    )
+    vi.stubGlobal(
+      'fetch',
+      fetchStub,
+    )
+
+    renderApp()
+    await waitFor(() => expect(fetchStub).toHaveBeenCalled())
+
+    const attachIcon = screen.getByText('📎')
+    const attachControl = attachIcon.closest('label')
+
+    expect(attachControl).not.toBeNull()
+    expect(attachControl).toHaveAttribute('data-tooltip', 'Attach images')
+    expect(attachControl).not.toHaveAttribute('title')
+  })
+
+  it('fetches and renders books', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => mockBooks,
+        } as Response),
+      ),
+    )
+
+    renderApp()
+    expect(await screen.findByText('The Fellowship of the Ring')).toBeInTheDocument()
+  })
+
+  it('hydrates the latest conversation messages from the backend list/detail APIs', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url) => {
+        if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+        if (url === '/api/conversations') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => [
+              { id: 'conv-1', last_active: '2026-02-06T14:00:00Z' },
+            ],
+          })
+        }
+        if (url === '/api/conversations/conv-1') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              conversation_id: 'conv-1',
+              messages: [
+                { role: 'user', content: 'Hello' },
+                { role: 'assistant', content: 'Hydrated reply' },
+              ],
+              tool_logs: [],
+              expires_at: '2026-02-07T14:00:00Z',
+            }),
+          })
+        }
+        return Promise.resolve({ ok: true, json: async () => ({}) })
+      }),
+    )
+
+    renderApp()
+
+    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
+    await user.click(screen.getByRole('button', { name: /open conversation conv-1/i }))
+
+    expect(await screen.findByText('Hydrated reply')).toBeInTheDocument()
+  })
+
+  it('loads the conversation list only once in strict mode', async () => {
+    const fetchStub = vi.fn().mockImplementation((url) => {
+      if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+      if (url === '/api/conversations') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => [],
+        })
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) })
     })
-
     vi.stubGlobal('fetch', fetchStub)
 
+    renderStrictApp()
+
+    await waitFor(() => {
+      const conversationListCalls = fetchStub.mock.calls.filter((call) => call[0] === '/api/conversations')
+      expect(conversationListCalls).toHaveLength(1)
+    })
+  })
+
+  it('performs a scan and shows review button', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    const fetchStub = vi.fn().mockImplementation((url) => {
+      if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+      if (url === '/api/assistant')
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            draft_id: 'd1',
+            conversation_id: 'c1',
+            messages: [
+              { role: 'user', content: 'hello' },
+              { role: 'assistant', content: 'books found' },
+            ],
+            books: [{ title: 'New Book', author: 'New Author' }],
+          }),
+        })
+      return Promise.resolve({ ok: true, json: async () => ({}) })
+    })
+    vi.stubGlobal('fetch', fetchStub)
 
-    const imageInput = await screen.findByLabelText(/attach image/i)
-    const file = new File(['image'], 'shelf.jpg', { type: 'image/jpeg' })
-    await user.upload(imageInput, file)
-    await user.click(screen.getByRole('button', { name: /scan shelf/i }))
+    renderApp()
 
-    await user.click(screen.getByRole('button', { name: /^Persist$/i }))
+    // Type message
+    const input = screen.getByPlaceholderText(/Ask a question or scan a shelf/i)
+    await user.type(input, 'hello')
 
-    expect(await screen.findByText(/unable to persist the draft/i)).toBeInTheDocument()
-    expect(persistRequestInit).toBeDefined()
+    // Attach image - manually populating files to bypass userEvent.upload flakiness with hidden inputs
+    const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    Object.defineProperty(fileInput, 'files', {
+      value: [file],
+      configurable: true,
+    })
+    fireEvent.change(fileInput)
+
+    // Send
+    const sendBtn = screen.getByRole('button', { name: /send message/i })
+    await user.click(sendBtn)
+
+    // Check assistant response
+    expect(await screen.findByText('books found')).toBeInTheDocument()
+
+    // Check review button
+    const reviewBtn = await screen.findByRole('button', { name: /Review & Save/i })
+    expect(reviewBtn).toBeInTheDocument()
+  })
+
+  it('submits text-only prompts without uploads', async () => {
+    const user = userEvent.setup()
+    const assistantResponse = {
+      draft_id: '',
+      conversation_id: 'text-only',
+      messages: [
+        { role: 'user', content: 'Hello' },
+        { role: 'assistant', content: 'I heard you' },
+      ],
+      books: [],
+      tool_logs: [],
+    }
+
+    const fetchStub = vi.fn().mockImplementation((url) => {
+      if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+      if (url === '/api/assistant')
+        return Promise.resolve({ ok: true, json: async () => assistantResponse })
+      return Promise.resolve({ ok: true, json: async () => ({}) })
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'Hello world')
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('I heard you')).toBeInTheDocument()
+
+    const assistantCall = fetchStub.mock.calls.find((call) => call[0] === '/api/assistant')
+    expect(assistantCall).toBeDefined()
+    const formData = assistantCall![1].body as FormData
+    expect(formData.get('message')).toBe('Hello world')
+    expect(formData.has('images')).toBe(false)
+  })
+
+  it('can edit and save books', async () => {
+    const user = userEvent.setup()
+    let persistedBooks: DetectedBook[] = []
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url, init) => {
+        if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+        if (url === '/api/assistant')
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              draft_id: 'd1',
+              messages: [{ role: 'assistant', content: 'review me' }],
+              books: [{ title: 'Old Title', author: 'Old Author' }],
+            }),
+          })
+        if (url.includes('/persist')) {
+          persistedBooks = JSON.parse(init.body).books
+          return Promise.resolve({ ok: true, json: async () => ({}) })
+        }
+        return Promise.resolve({ ok: true, json: async () => ({}) })
+      }),
+    )
+
+    renderApp()
+
+    // Trigger scan
+    await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
+    const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    Object.defineProperty(fileInput, 'files', {
+      value: [file],
+      configurable: true,
+    })
+    fireEvent.change(fileInput)
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    // Open modal
+    await user.click(await screen.findByRole('button', { name: /Review & Save/i }))
+
+    // Edit Title
+    const titleInput = await screen.findAllByLabelText(/Title/i)
+    await user.clear(titleInput[0])
+    await user.type(titleInput[0], 'Fresh Title')
+
+    // Save
+    await user.click(screen.getByRole('button', { name: /Save to Library/i }))
+
+    // Verify modal closed
+    await waitFor(() => {
+      expect(screen.queryByText('Review & Save')).not.toBeInTheDocument()
+    })
+
+    expect(persistedBooks[0].title).toBe('Fresh Title')
   })
 })

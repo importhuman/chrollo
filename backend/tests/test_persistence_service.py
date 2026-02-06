@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from pathlib import Path
 
@@ -45,6 +46,11 @@ def test_persistence_success(tmp_path, monkeypatch):
     assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
+    notes_value, metadata_value = conn.execute(
+        "SELECT notes, metadata FROM books"
+    ).fetchone()
+    assert notes_value is None
+    assert json.loads(metadata_value) == {"status": None, "tags": []}
 
     assert isinstance(detection_id, int)
     assert (

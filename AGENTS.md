@@ -4,6 +4,7 @@ A local-first library organization application.
 
 ## General
 - For python, use uv to manage the project.
+- Use `agent-browser` CLI and skill for browser automation and checking the UI.
 - Ensure the following Makefile targets always pass: `lint, format, test`.
 - Always use skills when applicable, especially superpowers.
 - Use Indian Standard Time (IST) for PROGRESS.md.
@@ -23,8 +24,21 @@ A local-first library organization application.
 - **Frontend:** React, Vite, TypeScript, Tailwind CSS.
 
 ## Frontend Code Guidelines
-- Break large pages into focused components (forms, lists, reviews) so each file has one responsibility.
+- Use and follow skills for guidelines.
+- Break large pages into focused components (chat, sidebar, library, draft modal) so each file has one responsibility.
 - Prefer shared types/util ties (`frontend/src/types.ts`) for domain models (DetectedBook, PendingDraft, LoadStatus).
 - Keep markup semantic (sections/articles) and extract repeated class sets or helpers when reuse grows.
+- When porting design/theme updates, apply token-based styles end-to-end (including nested controls, empty/loading states, and modal/footer actions) and avoid leaving hardcoded Tailwind color classes mixed with CSS variables.
 - Tests should drive the same user flows as the UI (Vitest + user-event) and assert both API calls and rendered states.
 - Run the frontend lint/build targets (`npm --prefix frontend run lint/test/build` or `make frontend-*`) before marking work complete.
+
+## Phase 4 Assistant Contracts
+- `/api/assistant` is the canonical assistant entrypoint (multipart form: `message`, optional repeated `images`, optional `conversation_id`).
+- Backend owns conversation transcripts and tool logs; frontend should treat backend responses as source of truth.
+- Respect TTL semantics: expired conversations are invalid (410) and should trigger a new conversation path.
+- Persist only through APIs; never read/write directly from/to DB from the frontend.
+- Keep tool usage constrained to backend allowlisted tools; do not add arbitrary execution paths.
+
+## Testing and Onboarding Expectations
+- Before closing a task, run full verification: `make check`.
+- Keep onboarding docs in `README.md` aligned with current assistant flow, TTL behavior, and verification commands.

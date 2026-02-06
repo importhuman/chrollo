@@ -3,7 +3,233 @@
   min-height: 100vh;
 }
 
+:root {
+  --page-background: #0a0f1e;
+  --text-primary: #ffffff;
+  --text-muted: #b4bcd0;
+  --card-background: rgba(24, 33, 54, 0.95);
+  --accent: #60a5fa;
+  --button-bg: rgba(24, 33, 54, 0.9);
+  --button-border: rgba(255, 255, 255, 0.25);
+  --button-hover: rgba(96, 165, 250, 0.2);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --panel-gradient:
+    radial-gradient(circle at 25% 20%, rgba(59, 130, 246, 0.15), transparent 50%),
+    radial-gradient(circle at 80% 0%, rgba(139, 92, 246, 0.12), transparent 45%);
+  --panel-bg: rgba(10, 15, 30, 0.95);
+  --hero-text-primary: #ffffff;
+  --hero-text-muted: rgba(255, 255, 255, 0.85);
+  --hero-card-border: rgba(255, 255, 255, 0.2);
+  --hero-cta-bg: rgba(96, 165, 250, 0.95);
+  --hero-cta-text: #0a0f1e;
+  --hero-ghost-border: rgba(255, 255, 255, 0.3);
+  --gear-bg: rgba(255, 255, 255, 0.08);
+  --gear-hover: rgba(255, 255, 255, 0.18);
+  --chat-background: rgba(10, 15, 30, 0.98);
+  --chat-heading-color: #ffffff;
+  --message-background: rgba(24, 33, 54, 0.95);
+  --message-border: rgba(255, 255, 255, 0.15);
+  --message-text: #ffffff;
+  --user-message-background: rgba(59, 130, 246, 0.18);
+  --user-message-text: #ffffff;
+  --danger-background: rgba(244, 63, 94, 0.12);
+  --danger-border: rgba(244, 63, 94, 0.32);
+  --danger-text: #fda4af;
+}
+
 ::selection {
-  background: #38bdf8;
-  color: #0f172a;
+  background: var(--accent);
+  color: #020617;
+}
+
+.theme-shell {
+  min-height: 100vh;
+  background-color: var(--page-background);
+  color: var(--text-primary);
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+.theme-shell .theme-switcher-button {
+  border: 1px solid var(--button-border);
+  background-color: var(--button-bg);
+  color: var(--text-primary);
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.6);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.theme-shell .theme-switcher-button:hover {
+  border-color: var(--accent);
+  background-color: var(--button-hover);
+  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.7);
+}
+
+[data-theme='light'] {
+  --page-background: #fafaf9;
+  --text-primary: #1c1917;
+  --text-muted: #57534e;
+  --card-background: rgba(255, 255, 255, 0.98);
+  --accent: #ea580c;
+  --button-bg: rgba(255, 255, 255, 0.95);
+  --button-border: rgba(28, 25, 23, 0.15);
+  --button-hover: rgba(234, 88, 12, 0.08);
+  --border-strong: rgba(28, 25, 23, 0.12);
+  --panel-gradient:
+    radial-gradient(circle at 20% 25%, rgba(251, 146, 60, 0.12), transparent 45%),
+    radial-gradient(circle at 75% 5%, rgba(234, 179, 8, 0.15), transparent 40%);
+  --panel-bg: rgba(255, 255, 255, 0.98);
+  --hero-text-primary: #1c1917;
+  --hero-text-muted: #57534e;
+  --hero-card-border: rgba(28, 25, 23, 0.15);
+  --hero-cta-bg: rgba(234, 88, 12, 0.95);
+  --hero-cta-text: #ffffff;
+  --hero-ghost-border: rgba(28, 25, 23, 0.2);
+  --gear-bg: rgba(28, 25, 23, 0.06);
+  --gear-hover: rgba(28, 25, 23, 0.12);
+  --chat-background: #fafaf9;
+  --chat-heading-color: #1c1917;
+  --message-background: #ffffff;
+  --message-border: rgba(28, 25, 23, 0.1);
+  --message-text: #1c1917;
+  --user-message-background: rgba(234, 88, 12, 0.08);
+  --user-message-text: #1c1917;
+  --danger-background: rgba(225, 29, 72, 0.1);
+  --danger-border: rgba(190, 18, 60, 0.3);
+  --danger-text: #be123c;
+}
+
+[data-theme='dark'] {
+  --page-background: #0a0f1e;
+  --text-primary: #ffffff;
+  --text-muted: #b4bcd0;
+  --card-background: rgba(24, 33, 54, 0.95);
+  --accent: #60a5fa;
+  --button-bg: rgba(24, 33, 54, 0.9);
+  --button-border: rgba(255, 255, 255, 0.25);
+  --button-hover: rgba(96, 165, 250, 0.2);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --panel-gradient:
+    radial-gradient(circle at 20% 10%, rgba(59, 130, 246, 0.18), transparent 50%),
+    radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.15), transparent 45%);
+  --panel-bg: rgba(10, 15, 30, 0.95);
+  --hero-text-primary: #ffffff;
+  --hero-text-muted: rgba(255, 255, 255, 0.85);
+  --hero-card-border: rgba(255, 255, 255, 0.2);
+  --hero-cta-bg: rgba(96, 165, 250, 0.95);
+  --hero-cta-text: #0a0f1e;
+  --hero-ghost-border: rgba(255, 255, 255, 0.3);
+  --gear-bg: rgba(255, 255, 255, 0.08);
+  --gear-hover: rgba(255, 255, 255, 0.18);
+  --chat-background: rgba(10, 15, 30, 0.98);
+  --chat-heading-color: #ffffff;
+  --message-background: rgba(24, 33, 54, 0.95);
+  --message-border: rgba(255, 255, 255, 0.15);
+  --message-text: #ffffff;
+  --user-message-background: rgba(59, 130, 246, 0.18);
+  --user-message-text: #ffffff;
+  --danger-background: rgba(244, 63, 94, 0.12);
+  --danger-border: rgba(244, 63, 94, 0.32);
+  --danger-text: #fda4af;
+}
+
+.gear-toggle {
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  padding: 0.5rem 1rem;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2rem;
+  background: var(--gear-bg);
+  color: var(--text-primary);
+  transition:
+    border-color 0.25s ease,
+    background 0.25s ease;
+}
+
+.gear-toggle:hover {
+  border-color: var(--accent);
+  background: var(--gear-hover);
+}
+
+.message-bubble {
+  border: 1px solid var(--message-border);
+  background-color: var(--message-background);
+  color: var(--message-text);
+  border-radius: 1.5rem;
+  padding: 1rem;
+  line-height: 1.6;
+  box-shadow: 0 18px 35px rgba(2, 6, 23, 0.35);
+  word-break: break-word;
+  font-size: 0.95rem;
+}
+
+.message-user {
+  background-color: var(--user-message-background);
+  color: var(--user-message-text);
+}
+
+.message-bubble p {
+  margin: 0;
+}
+
+.chat-list {
+  list-style: disc;
+  margin: 0.5rem 0 0.5rem 1.25rem;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.line-clamp-1 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.tooltip-trigger {
+  position: relative;
+}
+
+.tooltip-trigger::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.45rem);
+  transform: translate(-50%, 4px);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-primary);
+  background-color: var(--card-background);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.24);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+  transition-delay: 0ms;
+  z-index: 40;
+}
+
+.tooltip-trigger:hover::after,
+.tooltip-trigger:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 300ms;
 }
