@@ -27,8 +27,9 @@ export default function Sidebar({
   return (
     <aside
       onClick={() => isCollapsed && onToggle()}
-      className={`sidebar-transition relative flex h-full flex-col border-r border-white/10 backdrop-blur-xl transition-[width] duration-300 ${isCollapsed ? 'w-16 cursor-pointer' : 'w-72'
-        }`}
+      className={`sidebar-transition relative flex h-full flex-col border-r backdrop-blur-xl transition-[width] duration-300 ${
+        isCollapsed ? 'w-16 cursor-pointer' : 'w-72'
+      }`}
       style={{
         backgroundColor: 'var(--card-background)',
         borderColor: 'var(--border-strong)',
@@ -36,13 +37,14 @@ export default function Sidebar({
     >
       <div className="flex h-16 items-center justify-between px-4">
         {!isCollapsed && (
-          <span className="text-xs font-bold uppercase tracking-[0.3em] text-slate-500">
+          <span className="text-xs font-bold uppercase tracking-[0.3em]" style={{ color: 'var(--text-muted)' }}>
             Chrollo
           </span>
         )}
         <button
           onClick={onToggle}
-          className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-slate-800"
+          className="flex h-8 w-8 items-center justify-center rounded-lg transition"
+          style={{ color: 'var(--text-primary)' }}
         >
           {isCollapsed ? '→' : '←'}
         </button>
@@ -51,8 +53,13 @@ export default function Sidebar({
       <div className="mt-4 px-2">
         <button
           onClick={onNewConversation}
-          className={`flex w-full items-center gap-3 rounded-xl bg-slate-800 p-3 text-sm font-medium transition hover:bg-slate-700 ${isCollapsed ? 'justify-center' : ''
-            }`}
+          className={`flex w-full items-center gap-3 rounded-xl p-3 text-sm font-medium transition ${
+            isCollapsed ? 'justify-center' : ''
+          }`}
+          style={{
+            backgroundColor: 'var(--message-background)',
+            color: 'var(--text-primary)',
+          }}
         >
           <span>＋</span>
           {!isCollapsed && <span>New Scan</span>}
@@ -60,16 +67,23 @@ export default function Sidebar({
       </div>
 
       <nav className="mt-8 flex-1 overflow-y-auto px-2 no-scrollbar">
-        {!isCollapsed && <h3 className="mb-4 px-2 text-xs font-semibold text-slate-500">Recent</h3>}
+        {!isCollapsed && (
+          <h3 className="mb-4 px-2 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+            Recent
+          </h3>
+        )}
         <div className="space-y-1">
           {conversations.map((conv, index) => (
             <button
               key={conv.id ?? `${conv.lastActive}-${index}`}
               onClick={() => onSelect(conv.id)}
-              className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm transition ${activeId === conv.id
-                  ? 'bg-sky-500/10 text-sky-400'
-                  : 'hover:bg-slate-900 text-slate-300'
-                } ${isCollapsed ? 'justify-center' : ''}`}
+              className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm transition ${
+                isCollapsed ? 'justify-center' : ''
+              }`}
+              style={{
+                backgroundColor: activeId === conv.id ? 'var(--user-message-background)' : 'transparent',
+                color: activeId === conv.id ? 'var(--accent)' : 'var(--text-muted)',
+              }}
             >
               <span>💬</span>
               {!isCollapsed && (

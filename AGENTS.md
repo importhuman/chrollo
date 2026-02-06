@@ -28,5 +28,6 @@ A local-first library organization application.
 - Break large pages into focused components (forms, lists, reviews) so each file has one responsibility.
 - Prefer shared types/util ties (`frontend/src/types.ts`) for domain models (DetectedBook, PendingDraft, LoadStatus).
 - Keep markup semantic (sections/articles) and extract repeated class sets or helpers when reuse grows.
+- When porting design/theme updates, apply token-based styles end-to-end (including nested controls, empty/loading states, and modal/footer actions) and avoid leaving hardcoded Tailwind color classes mixed with CSS variables.
 - Tests should drive the same user flows as the UI (Vitest + user-event) and assert both API calls and rendered states.
 - Run the frontend lint/build targets (`npm --prefix frontend run lint/test/build` or `make frontend-*`) before marking work complete.

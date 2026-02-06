@@ -185,7 +185,12 @@ export default function UnifiedChat({
           <textarea
             ref={inputRef}
             placeholder="Ask a question or scan a shelf"
-            className="w-full bg-slate-900 border border-slate-800 rounded-3xl p-4 pr-32 text-sm text-slate-100 focus:outline-none focus:border-sky-500/50 transition resize-none h-14 no-scrollbar"
+            className="h-14 w-full resize-none rounded-3xl border p-4 pr-32 text-sm transition focus:outline-none no-scrollbar"
+            style={{
+              backgroundColor: 'var(--message-background)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-primary)',
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
@@ -205,7 +210,8 @@ export default function UnifiedChat({
             />
             <label
               htmlFor="file-upload"
-              className="p-2 text-slate-400 hover:text-slate-100 cursor-pointer transition rounded-full hover:bg-slate-800"
+              className="cursor-pointer rounded-full p-2 transition"
+              style={{ color: 'var(--text-muted)' }}
               title="Attach images"
             >
               📎
@@ -213,7 +219,11 @@ export default function UnifiedChat({
             <button
               type="submit"
               disabled={isScanning}
-              className="bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-white p-2 rounded-full transition shadow-lg shadow-sky-500/20"
+              className="rounded-full p-2 shadow-lg transition disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--accent)',
+                color: 'var(--hero-cta-text)',
+              }}
             >
               <span className="block transform rotate-[-45deg] translate-y-[-1px] translate-x-[1px]">
                 ✈️
@@ -221,7 +231,7 @@ export default function UnifiedChat({
             </button>
           </div>
         </form>
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
           Text-only prompts are supported—send a question whenever you like.
         </p>
       </div>
