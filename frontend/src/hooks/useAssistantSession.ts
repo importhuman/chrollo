@@ -24,7 +24,8 @@ const createClientId = () => {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
-const normalizeBooks = (books: DetectedBook[] = []) => books.map((book) => ({ ...book, id: book.id ?? createClientId() }))
+const normalizeBooks = (books: DetectedBook[] = []) =>
+  books.map((book) => ({ ...book, id: book.id ?? createClientId() }))
 
 const normalizeMessages = (messages: AssistantMessage[] = []) =>
   messages.map((message) => ({ ...message, id: message.id ?? createClientId() }))
@@ -88,7 +89,9 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
 
         const timestamp = new Date().toISOString()
         setConversations((current) => {
-          const updated = current.filter((conversation) => conversation.id !== payload.conversation_id)
+          const updated = current.filter(
+            (conversation) => conversation.id !== payload.conversation_id,
+          )
           return [{ id: payload.conversation_id, lastActive: timestamp }, ...updated]
         })
         setSelectedConversationId(payload.conversation_id)
@@ -130,14 +133,17 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     [pendingDraft, reloadBooks],
   )
 
-  const onDraftFieldChange = useCallback((index: number, field: 'title' | 'author', value: string) => {
-    setPendingDraft((current) => {
-      if (!current) return null
-      const updatedBooks = [...current.books]
-      updatedBooks[index] = { ...updatedBooks[index], [field]: value }
-      return { ...current, books: updatedBooks }
-    })
-  }, [])
+  const onDraftFieldChange = useCallback(
+    (index: number, field: 'title' | 'author', value: string) => {
+      setPendingDraft((current) => {
+        if (!current) return null
+        const updatedBooks = [...current.books]
+        updatedBooks[index] = { ...updatedBooks[index], [field]: value }
+        return { ...current, books: updatedBooks }
+      })
+    },
+    [],
+  )
 
   const onDraftRemove = useCallback((index: number) => {
     setPendingDraft((current) => {

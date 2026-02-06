@@ -25,7 +25,11 @@ export default function EditDraftModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 backdrop-blur-md" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }} onClick={onClose} />
+      <div
+        className="absolute inset-0 backdrop-blur-md"
+        style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}
+        onClick={onClose}
+      />
 
       <div
         className="relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-3xl border shadow-2xl"
@@ -34,7 +38,10 @@ export default function EditDraftModal({
           borderColor: 'var(--border-strong)',
         }}
       >
-        <header className="flex items-center justify-between border-b p-6" style={{ borderColor: 'var(--border-strong)' }}>
+        <header
+          className="flex items-center justify-between border-b p-6"
+          style={{ borderColor: 'var(--border-strong)' }}
+        >
           <div>
             <h2 className="text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
               Review & Save
@@ -71,7 +78,11 @@ export default function EditDraftModal({
               >
                 <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-1">
-                    <label htmlFor={`title-${index}`} className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+                    <label
+                      htmlFor={`title-${index}`}
+                      className="text-[10px] font-bold uppercase tracking-widest"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
                       Title
                     </label>
                     <input
@@ -88,7 +99,11 @@ export default function EditDraftModal({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor={`author-${index}`} className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+                    <label
+                      htmlFor={`author-${index}`}
+                      className="text-[10px] font-bold uppercase tracking-widest"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
                       Author
                     </label>
                     <input
@@ -120,7 +135,10 @@ export default function EditDraftModal({
           )}
         </div>
 
-        <footer className="flex flex-col gap-3 border-t p-6" style={{ borderColor: 'var(--border-strong)' }}>
+        <footer
+          className="flex flex-col gap-3 border-t p-6"
+          style={{ borderColor: 'var(--border-strong)' }}
+        >
           {persistError && <p className="mb-2 text-center text-xs text-rose-400">{persistError}</p>}
           <div className="flex items-center gap-3">
             <button

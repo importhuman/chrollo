@@ -13,7 +13,8 @@
   --button-border: rgba(255, 255, 255, 0.25);
   --button-hover: rgba(96, 165, 250, 0.2);
   --border-strong: rgba(255, 255, 255, 0.15);
-  --panel-gradient: radial-gradient(circle at 25% 20%, rgba(59, 130, 246, 0.15), transparent 50%),
+  --panel-gradient:
+    radial-gradient(circle at 25% 20%, rgba(59, 130, 246, 0.15), transparent 50%),
     radial-gradient(circle at 80% 0%, rgba(139, 92, 246, 0.12), transparent 45%);
   --panel-bg: rgba(10, 15, 30, 0.95);
   --hero-text-primary: #ffffff;
@@ -45,7 +46,9 @@
   min-height: 100vh;
   background-color: var(--page-background);
   color: var(--text-primary);
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
 }
 
 .theme-shell .theme-switcher-button {
@@ -53,7 +56,10 @@
   background-color: var(--button-bg);
   color: var(--text-primary);
   box-shadow: 0 12px 35px rgba(15, 23, 42, 0.6);
-  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .theme-shell .theme-switcher-button:hover {
@@ -72,7 +78,8 @@
   --button-border: rgba(28, 25, 23, 0.15);
   --button-hover: rgba(234, 88, 12, 0.08);
   --border-strong: rgba(28, 25, 23, 0.12);
-  --panel-gradient: radial-gradient(circle at 20% 25%, rgba(251, 146, 60, 0.12), transparent 45%),
+  --panel-gradient:
+    radial-gradient(circle at 20% 25%, rgba(251, 146, 60, 0.12), transparent 45%),
     radial-gradient(circle at 75% 5%, rgba(234, 179, 8, 0.15), transparent 40%);
   --panel-bg: rgba(255, 255, 255, 0.98);
   --hero-text-primary: #1c1917;
@@ -105,7 +112,8 @@
   --button-border: rgba(255, 255, 255, 0.25);
   --button-hover: rgba(96, 165, 250, 0.2);
   --border-strong: rgba(255, 255, 255, 0.15);
-  --panel-gradient: radial-gradient(circle at 20% 10%, rgba(59, 130, 246, 0.18), transparent 50%),
+  --panel-gradient:
+    radial-gradient(circle at 20% 10%, rgba(59, 130, 246, 0.18), transparent 50%),
     radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.15), transparent 45%);
   --panel-bg: rgba(10, 15, 30, 0.95);
   --hero-text-primary: #ffffff;
@@ -138,7 +146,9 @@
   letter-spacing: 0.2rem;
   background: var(--gear-bg);
   color: var(--text-primary);
-  transition: border-color 0.25s ease, background 0.25s ease;
+  transition:
+    border-color 0.25s ease,
+    background 0.25s ease;
 }
 
 .gear-toggle:hover {
@@ -210,7 +220,9 @@
   box-shadow: 0 12px 30px rgba(2, 6, 23, 0.24);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
   transition-delay: 0ms;
   z-index: 40;
 }

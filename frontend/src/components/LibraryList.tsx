@@ -17,10 +17,16 @@ export default function LibraryList({ books, status, error }: Props) {
       }}
     >
       <div className="p-6">
-        <h2 className="flex items-center gap-2 text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
+        <h2
+          className="flex items-center gap-2 text-xl font-semibold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           <span>📚</span> Library
         </h2>
-        <p className="mt-1 text-xs uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+        <p
+          className="mt-1 text-xs uppercase tracking-widest"
+          style={{ color: 'var(--text-muted)' }}
+        >
           {books.length} items total
         </p>
       </div>
@@ -73,14 +79,20 @@ export default function LibraryList({ books, status, error }: Props) {
                   borderColor: 'var(--border-strong)',
                 }}
               >
-                <h3 className="line-clamp-1 text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                <h3
+                  className="line-clamp-1 text-sm font-medium"
+                  style={{ color: 'var(--text-primary)' }}
+                >
                   {book.title}
                 </h3>
                 <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                   {book.author}
                 </p>
                 {statusLabel && (
-                  <span className="mt-2 inline-block text-[10px] font-bold uppercase tracking-tighter" style={{ color: 'var(--accent)' }}>
+                  <span
+                    className="mt-2 inline-block text-[10px] font-bold uppercase tracking-tighter"
+                    style={{ color: 'var(--accent)' }}
+                  >
                     {statusLabel}
                   </span>
                 )}

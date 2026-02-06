@@ -115,10 +115,16 @@ export default function UnifiedChat({
   const messageContainerClass = `flex-1 w-full overflow-y-auto p-6 no-scrollbar ${messages.length > 0 ? 'space-y-8' : ''}`
 
   return (
-    <section className="flex flex-col h-full w-full" style={{ backgroundColor: 'var(--chat-background)' }}>
+    <section
+      className="flex flex-col h-full w-full"
+      style={{ backgroundColor: 'var(--chat-background)' }}
+    >
       <div ref={scrollRef} className={messageContainerClass}>
         {messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center text-center gap-4" style={{ minHeight: '220px' }}>
+          <div
+            className="flex flex-col items-center justify-center text-center gap-4"
+            style={{ minHeight: '220px' }}
+          >
             <h2 className="text-3xl font-semibold" style={{ color: 'var(--chat-heading-color)' }}>
               How can I help you today?
             </h2>
@@ -139,7 +145,10 @@ export default function UnifiedChat({
               </div>
               {msg.role === 'assistant' && pendingDraft && idx === messages.length - 1 && (
                 <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--border-strong)' }}>
-                  <p className="mb-2 text-xs uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+                  <p
+                    className="mb-2 text-xs uppercase tracking-widest"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
                     Detected Books
                   </p>
                   <div
@@ -185,9 +194,15 @@ export default function UnifiedChat({
                   className="h-1.5 w-1.5 rounded-full animate-bounce [animation-delay:-0.15s]"
                   style={{ backgroundColor: 'var(--accent)' }}
                 ></div>
-                <div className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ backgroundColor: 'var(--accent)' }}></div>
+                <div
+                  className="h-1.5 w-1.5 rounded-full animate-bounce"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                ></div>
               </div>
-              <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+              <span
+                className="text-xs font-semibold uppercase tracking-widest"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 Assistant is thinking
               </span>
             </div>

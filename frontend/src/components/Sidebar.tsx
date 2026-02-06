@@ -37,7 +37,10 @@ export default function Sidebar({
     >
       <div className="flex h-16 items-center justify-between px-4">
         {!isCollapsed && (
-          <span className="text-xs font-bold uppercase tracking-[0.3em]" style={{ color: 'var(--text-muted)' }}>
+          <span
+            className="text-xs font-bold uppercase tracking-[0.3em]"
+            style={{ color: 'var(--text-muted)' }}
+          >
             Chrollo
           </span>
         )}
@@ -56,6 +59,7 @@ export default function Sidebar({
         <button
           type="button"
           onClick={onNewConversation}
+          aria-label="Start new conversation"
           className={`flex w-full items-center gap-3 rounded-xl p-3 text-sm font-medium transition ${
             isCollapsed ? 'justify-center' : ''
           } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`}
@@ -85,7 +89,8 @@ export default function Sidebar({
                 isCollapsed ? 'justify-center' : ''
               } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`}
               style={{
-                backgroundColor: activeId === conv.id ? 'var(--user-message-background)' : 'transparent',
+                backgroundColor:
+                  activeId === conv.id ? 'var(--user-message-background)' : 'transparent',
                 color: activeId === conv.id ? 'var(--accent)' : 'var(--text-muted)',
               }}
             >

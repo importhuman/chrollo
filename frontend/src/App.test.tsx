@@ -52,6 +52,24 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument()
   })
 
+  it('exposes an explicit accessible name for creating a conversation', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => [],
+        } as Response),
+      ),
+    )
+
+    renderApp()
+    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
+
+    expect(screen.getByRole('button', { name: /start new conversation/i })).toBeInTheDocument()
+  })
+
   it('uses focus-visible styling on interactive form controls', () => {
     vi.stubGlobal(
       'fetch',
@@ -70,7 +88,7 @@ describe('App', () => {
 
     const sidebarToggle = screen.getByRole('button', { name: /expand sidebar/i })
     fireEvent.click(sidebarToggle)
-    const openReviewButton = screen.getByRole('button', { name: /new scan/i })
+    const openReviewButton = screen.getByRole('button', { name: /start new conversation/i })
     expect(openReviewButton.className).toContain('focus-visible:ring-2')
   })
 

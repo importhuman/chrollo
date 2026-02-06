@@ -4,18 +4,14 @@ import { ThemeProvider, useTheme } from './theme'
 
 function TestButton() {
   const { currentTheme, toggleTheme } = useTheme()
-  return (
-    <button onClick={toggleTheme}>
-      Active: {currentTheme}
-    </button>
-  )
+  return <button onClick={toggleTheme}>Active: {currentTheme}</button>
 }
 
 test('theme toggler flips between editorial palettes', async () => {
   render(
     <ThemeProvider>
       <TestButton />
-    </ThemeProvider>
+    </ThemeProvider>,
   )
 
   expect(screen.getByRole('button')).toHaveTextContent('Active: light')
