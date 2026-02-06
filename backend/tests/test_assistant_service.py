@@ -214,3 +214,42 @@ def test_run_assistant_turn_normalizes_loaded_message_content(
     )
 
     assert all(isinstance(message["content"], str) for message in state.messages)
+
+
+def test_run_assistant_turn_logs_debug_for_non_text_provider_reply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"detect_books"})
+
+    def fake_completion(**kwargs):
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=None,
+                        tool_calls=[
+                            {"type": "function", "function": {"name": "save_book"}}
+                        ],
+                    )
+                )
+            ]
+        )
+
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
+
+    with caplog.at_level("DEBUG"):
+        run_assistant_turn(
+            conversations_dir,
+            60,
+            message="Add 1984 by George Orwell",
+            image_paths=[],
+        )
+
+    assert any(
+        "Non-text assistant reply" in record.message for record in caplog.records
+    )
+    assert any("assistant_message=" in record.message for record in caplog.records)
+    assert any("save_book" in record.message for record in caplog.records)

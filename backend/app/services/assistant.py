@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -17,6 +18,8 @@ from backend.app.services.conversations import (
     persist_conversation,
 )
 from backend.app.services.detection import detect_books
+
+logger = logging.getLogger(__name__)
 
 ASSISTANT_SYSTEM_PROMPT = """
 You are Chrollo's AI library assistant. Stay friendly, concise, and helpful.
@@ -72,7 +75,15 @@ def _call_assistant_llm(messages: list[dict[str, str]]) -> str:
         model=config.get_assistant_model(),
         messages=messages,
     )
-    return _coerce_message_content(response.choices[0].message.content)
+    assistant_message = response.choices[0].message
+    content = assistant_message.content
+    if not isinstance(content, str):
+        logger.debug(
+            "Non-text assistant reply received; coercing to empty string. content_type=%s assistant_message=%r",
+            type(content).__name__,
+            assistant_message,
+        )
+    return _coerce_message_content(content)
 
 
 def run_assistant_turn(

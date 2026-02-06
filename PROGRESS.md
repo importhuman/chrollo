@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-06
+- [x] Addressed PR review feedback by adding backend conversation detail loading + frontend hydration/selection flow, fixed the conversation rendering path so historical `null` assistant content no longer crashes the UI, and added debug logging for non-text provider replies for easier diagnosis.
 - [x] **Phase 4 – Task 8:** Updated onboarding/docs for the assistant-first flow (README + AGENTS), added accessibility coverage for the new-conversation action in `App.test.tsx`, and reran `make format`, `make lint`, `make test`, and `npm --prefix frontend run build` with all checks passing.
 - [x] **Phase 4 – Task 7 (completion):** Finished the remaining frontend polish pass by adding accessibility labels/focus-visible states, replacing remaining hardcoded component colors with theme tokens, and introducing app-controlled tooltips with a 300ms delay while preserving existing UI behavior.
 - [x] **Phase 4 – Task 7 (deeper refactor):** Extracted assistant/session orchestration from `App` into `useAssistantSession`, added stable local IDs for assistant messages/draft books, and removed index-based React keys from chat/draft list rendering.
