@@ -1,88 +1,92 @@
 # Chrollo
 
-## Project automation
+Local-first library organization with a tool-driven assistant.
 
-The Makefile now orchestrates both layers while keeping the existing workflow intact:
+## Quick start
 
-- `make install` runs `backend-install` followed by `frontend-install` so both environments stay in sync.
-- `make lint` and `make format` delegate to `backend-lint`/`backend-format` and `frontend-lint`/`frontend-format` respectively, so a single command exercises every surface.
-- `make test` depends on `backend-test` and `frontend-test` so the backend pytest suite and any frontend Vitest suite run together.
-- Per-layer targets (`make backend-install`, `backend-lint`, `backend-format`, `backend-test`, and `make frontend-install`, `frontend-lint`, `frontend-format`, `frontend-test`) exist for quicker iteration when you only need one side.
-
-### Backend-specific targets
-
-- `make backend-install` runs `uv sync` so the pinned interpreter and dependencies stay current.
-- `make backend-lint` runs `uvx ruff check --fix backend` to lint and fix backend files.
-- `make backend-format` runs `uvx ruff format backend`.
-- `make backend-test` runs `uv run pytest backend/tests -v`.
-- `make backend-test-integration` runs `OPENLIBRARY_NETWORK=1 uv run pytest backend/tests/test_enrichment_integration.py -v` so the optional live OpenLibrary verification stays tied to the Makefile.
-
-### Frontend-specific targets
-
-- `make frontend-install` runs `npm --prefix frontend install` when the directory exists, or skips with a message otherwise.
-- `make frontend-lint` runs `npm --prefix frontend run lint` so ESLint already participates in `make lint`.
-- `make frontend-format` is still a placeholder until a formatter (e.g., Prettier) is wired in, and it reminds you to update the target when that happens.
-- `make frontend-test` runs `npm --prefix frontend run test` if the directory exists.
-
-## Running the CLI
-
-1. Install dependencies and keep the virtual environment in sync:
-   ```bash
-   uv sync
-   ```
-2. Initialize the SQLite database (only required once per machine):
-   ```bash
-   make db-init
-   ```
-   This creates `data/library.db` and the uploads directory under `data/uploads/`. The schema is defined in `backend/sql/schema.sql` to match the expectations of the CLI.
-3. Run the CLI through `uv` so it uses the pinned interpreter and dependencies:
-   ```bash
-   uv run python -m backend.cli <path-to-image>
-   ```
-   The tool prints a progress message, lists the detected books, and exits with status `0` on success or `1` on failure. You can override the database and uploads paths with `CHROLLO_DB_PATH` and `CHROLLO_UPLOADS_DIR` if needed.
-4. To see the usage message without an image, run the CLI without arguments:
-   ```bash
-   uv run python -m backend.cli
-   ```
-   It will output the `Usage:` line and exit with a non-zero status.
-
-## Inspecting the SQLite database
-
-1. If you used the default setup, the database lives at `data/library.db`. Point the `sqlite3` CLI (or others, like `litecli`) at it (or override `CHROLLO_DB_PATH` to inspect another file):
-   ```bash
-   sqlite3 data/library.db
-   ```
-2. Inside the SQLite shell you can list the tables that the persistence layer expects:
-   ```sql
-   .tables
-   ```
-   or run explicit queries like
-   ```sql
-   SELECT name FROM sqlite_master WHERE type='table';
-   ```
-3. Query the persisted records to prove the inserts work:
-   ```sql
-   SELECT COUNT(*) FROM images;
-   SELECT COUNT(*) FROM detections;
-   SELECT COUNT(*) FROM books;
-   ```
-   Exit the shell with `.quit` when you are done.
-
-## Running the backend API during development
-
-Use `uv` to run the FastAPI app with reload enabled on port 8000 so the frontend can proxy `/api` during development:
+1. Install dependencies:
 
 ```bash
-uv run uvicorn backend.app.main:app --reload --port 8000
+make install
 ```
 
-## Running the frontend during development
+2. Initialize the local SQLite database:
 
-The React/Vite frontend lives under `frontend/`. Once the directory is populated, the Makefile targets and npm scripts work together:
+```bash
+make db-init
+```
 
-- Run `npm --prefix frontend install` or `make frontend-install` to install the frontend dependencies.
-- Start Vite with `npm --prefix frontend run dev` (it defaults to `http://localhost:5173` and should proxy `/api` to the backend).
-- Use `npm --prefix frontend run test` (or `make frontend-test`) to exercise the Vitest suite.
-- `npm --prefix frontend run lint` and `npm --prefix frontend run format` are available once ESLint/Prettier are configured; the Makefile placeholders remind you to wire them in.
+3. Run backend + frontend in separate terminals:
 
-Frontend commands mirror the Makefile targets, so `make install`/`make test` already cover the npm workflows when the directory exists.
+```bash
+make backend-dev
+```
+
+```bash
+make frontend-dev
+```
+
+Backend runs at `http://localhost:8000` and frontend at `http://localhost:5173`.
+
+## Phase 4 architecture overview
+
+- `Library` panel: reads current books from `/api/books` and shows metadata-backed fields (`isbn`, `notes`, status/tags in `metadata`).
+- `AI Assistant` panel: posts form data to `/api/assistant` with text + optional multi-image uploads.
+- Conversation state is server-owned. The backend returns `conversation_id` and `expires_at` on each assistant turn.
+- Conversation TTL is 24h by default (`CHROLLO_CONVERSATION_TTL_SECONDS` overrides this).
+- If a conversation is reused before expiry, TTL is refreshed; expired IDs return HTTP 410.
+- For scan turns, detected books are returned and staged as a draft. Persist happens only through `/api/drafts/{draft_id}/persist`.
+
+## Assistant flow (onboarding)
+
+1. Open the app and type a prompt in the assistant input.
+2. Optionally attach one or more shelf images.
+3. Submit to create or continue a server conversation.
+4. Review assistant response and detected books.
+5. Click `Review & Save` to edit titles/authors if needed.
+6. Save to persist books into SQLite.
+
+Notes:
+
+- Detection runs only when images are present and the prompt implies scanning (or prompt is empty).
+- Text-only assistant turns still participate in conversation state and return updated messages.
+- Conversation summaries shown in the sidebar are frontend-local recents, while canonical transcripts live in backend conversation files.
+
+## Enrichment PoC
+
+- Enrichment and ISBN attachment are best-effort and may be incomplete or ambiguous.
+- Missing ISBN or uncertain metadata should not block persistence.
+- Optional network integration tests are gated behind `OPENLIBRARY_NETWORK=1`.
+
+## Verification commands
+
+Required before finishing work:
+
+```bash
+make format
+make lint
+make test
+npm --prefix frontend run build
+```
+
+Helpful focused commands:
+
+```bash
+uv run pytest backend/tests/test_api.py -k assistant -v
+uv run pytest backend/tests/test_security.py -v
+npm --prefix frontend run test -- App
+```
+
+Optional live enrichment verification:
+
+```bash
+make backend-test-integration
+```
+
+## Makefile targets
+
+- `make install`: backend `uv sync` + frontend `npm install`
+- `make format`: backend Ruff format + frontend formatter script
+- `make lint`: backend Ruff check + frontend ESLint
+- `make test`: backend pytest + frontend Vitest
+- `make check`: lint + type-check + tests

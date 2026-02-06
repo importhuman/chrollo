@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-06
+- [x] **Phase 4 – Task 8:** Updated onboarding/docs for the assistant-first flow (README + AGENTS), added accessibility coverage for the new-conversation action in `App.test.tsx`, and reran `make format`, `make lint`, `make test`, and `npm --prefix frontend run build` with all checks passing.
 - [x] **Phase 4 – Task 7 (completion):** Finished the remaining frontend polish pass by adding accessibility labels/focus-visible states, replacing remaining hardcoded component colors with theme tokens, and introducing app-controlled tooltips with a 300ms delay while preserving existing UI behavior.
 - [x] **Phase 4 – Task 7 (deeper refactor):** Extracted assistant/session orchestration from `App` into `useAssistantSession`, added stable local IDs for assistant messages/draft books, and removed index-based React keys from chat/draft list rendering.
 - [x] **Phase 4 – Task 7 (verification):** Re-ran `npm --prefix frontend run lint`, `npm --prefix frontend run test`, and `npm --prefix frontend run build` with all checks passing after the refactor and tooltip updates.
@@ -126,7 +127,7 @@
 - [x] Task 12: Unified Makefile & README for frontend
 - [x] Task 13: Full verification pass
 
-- [ ] Phase 4: Verification & Polished UI
+- [x] Phase 4: Verification & Polished UI
 - [x] Task 0: Worktree + baseline verification
 - [x] Task 1: PoC for enrichment + ISBN detection
 - [x] Task 2: Conversation state + TTL enforcement
@@ -135,7 +136,7 @@
 - [x] Task 5: Frontend UX overhaul + ephemeral edit surface
 - [x] Task 6: Security guardrails + tool allowlist
 - [x] Task 7: Design review + polish
-- [ ] Task 8: Testing, docs, and onboarding notes
+- [x] Task 8: Testing, docs, and onboarding notes
 
 ### [ ] Phase 5: Multi-User & Security
 - [ ] Auth & User-isolated data
