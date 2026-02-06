@@ -62,7 +62,7 @@ export default function EditDraftModal({
           ) : (
             pendingDraft.books.map((book, index) => (
               <div
-                key={index}
+                key={book.id ?? `${book.title ?? 'untitled'}-${book.author ?? 'unknown'}`}
                 className="flex items-start gap-4 rounded-2xl border p-4"
                 style={{
                   backgroundColor: 'var(--message-background)',

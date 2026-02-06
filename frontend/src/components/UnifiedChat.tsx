@@ -128,7 +128,7 @@ export default function UnifiedChat({
           </div>
         ) : (
           messages.map((msg, idx) => (
-            <div key={idx}>
+            <div key={msg.id ?? `${msg.role}-${msg.content}`}>
               <div className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   className={`max-w-[80%] message-bubble ${msg.role === 'user' ? 'message-user' : 'message-assistant'}`}

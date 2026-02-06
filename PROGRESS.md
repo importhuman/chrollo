@@ -5,6 +5,11 @@
 
 ---
 
+## 📅 Log: 2026-02-06
+- [x] **Phase 4 – Task 7 (completion):** Finished the remaining frontend polish pass by adding accessibility labels/focus-visible states, replacing remaining hardcoded component colors with theme tokens, and introducing app-controlled tooltips with a 300ms delay while preserving existing UI behavior.
+- [x] **Phase 4 – Task 7 (deeper refactor):** Extracted assistant/session orchestration from `App` into `useAssistantSession`, added stable local IDs for assistant messages/draft books, and removed index-based React keys from chat/draft list rendering.
+- [x] **Phase 4 – Task 7 (verification):** Re-ran `npm --prefix frontend run lint`, `npm --prefix frontend run test`, and `npm --prefix frontend run build` with all checks passing after the refactor and tooltip updates.
+
 ## 📅 Log: 2026-02-05
 - [x] **Phase 4 – Task 7 (design polish):** Continued refining the editorial chat experience by collapsing the previous hero column into the chat lane, keeping the sidebar/library columns fixed, and making the chat column span the full flex space with Markdown-rendered bubbles that carry visible borders in both themes; also tuned the gear-based theme toggle and color variables so the light palette stays readable.
 - [x] **Phase 4 – Task 7 (theme polish):** Split the theme code into context/provider modules so Fast Refresh no longer complains, and wired the existing `ThemeProvider` import to the new module; ensured the sidebar gear toggles between palettes while the chat/lists share the new CSS variables.
@@ -129,7 +134,7 @@
 - [x] Task 4: Library CRUD + statuses/tags/notes
 - [x] Task 5: Frontend UX overhaul + ephemeral edit surface
 - [x] Task 6: Security guardrails + tool allowlist
-- [ ] Task 7: Design review + polish
+- [x] Task 7: Design review + polish
 - [ ] Task 8: Testing, docs, and onboarding notes
 
 ### [ ] Phase 5: Multi-User & Security

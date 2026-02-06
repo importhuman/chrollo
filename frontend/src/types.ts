@@ -1,4 +1,5 @@
 export type DetectedBook = {
+  id?: string
   title?: string
   author?: string
 }
@@ -12,6 +13,7 @@ export type PendingDraft = {
 export type LoadStatus = 'loading' | 'loaded' | 'error'
 
 export type AssistantMessage = {
+  id?: string
   role: 'user' | 'assistant'
   content: string
 }
