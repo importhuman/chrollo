@@ -4,6 +4,7 @@
 	db-init clean
 
 # Default target
+# TODO: replace npm
 help:
 	@echo "Available targets:"
 	@echo "  install          Install backend + frontend dependencies"

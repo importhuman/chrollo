@@ -24,6 +24,7 @@ from backend.app.services.conversations import (
     ConversationState,
     cleanup_expired_conversations,
     list_conversations,
+    load_conversation,
 )
 from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
@@ -66,6 +67,31 @@ def create_app() -> FastAPI:
     def get_conversations() -> list[dict[str, str]]:
         conversations_dir = _ensure_conversations_directory()
         return list_conversations(conversations_dir)
+
+    @app.get("/api/conversations/{conversation_id}")
+    def get_conversation(conversation_id: str) -> dict[str, Any]:
+        conversations_dir = _ensure_conversations_directory()
+        ttl_seconds = config.get_conversation_ttl_seconds()
+        try:
+            state = load_conversation(
+                conversations_dir,
+                conversation_id,
+                ttl_seconds,
+                refresh=False,
+            )
+        except ConversationNotFoundError as err:
+            raise HTTPException(
+                status_code=404, detail="Conversation not found"
+            ) from err
+        except ConversationExpiredError as err:
+            raise HTTPException(status_code=410, detail="Conversation expired") from err
+
+        return {
+            "conversation_id": state.conversation_id,
+            "expires_at": state.expires_at,
+            "messages": state.messages,
+            "tool_logs": state.tool_logs,
+        }
 
     @app.post("/api/assistant", response_model=AssistantResponse)
     async def assistant(

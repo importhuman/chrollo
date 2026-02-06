@@ -1,9 +1,11 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { StrictMode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ThemeProvider } from './theme'
 import type { DetectedBook } from './types'
+import { resetConversationSummariesCacheForTests } from './hooks/useAssistantSession'
 
 const mockBooks = [
   {
@@ -21,6 +23,7 @@ describe('App', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.clearAllMocks()
+    resetConversationSummariesCacheForTests()
   })
 
   const renderApp = () =>
@@ -28,6 +31,15 @@ describe('App', () => {
       <ThemeProvider>
         <App />
       </ThemeProvider>,
+    )
+
+  const renderStrictApp = () =>
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </StrictMode>,
     )
 
   it('renders the chat hero copy', () => {
@@ -133,6 +145,67 @@ describe('App', () => {
 
     renderApp()
     expect(await screen.findByText('The Fellowship of the Ring')).toBeInTheDocument()
+  })
+
+  it('hydrates the latest conversation messages from the backend list/detail APIs', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url) => {
+        if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+        if (url === '/api/conversations') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => [
+              { id: 'conv-1', last_active: '2026-02-06T14:00:00Z' },
+            ],
+          })
+        }
+        if (url === '/api/conversations/conv-1') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              conversation_id: 'conv-1',
+              messages: [
+                { role: 'user', content: 'Hello' },
+                { role: 'assistant', content: 'Hydrated reply' },
+              ],
+              tool_logs: [],
+              expires_at: '2026-02-07T14:00:00Z',
+            }),
+          })
+        }
+        return Promise.resolve({ ok: true, json: async () => ({}) })
+      }),
+    )
+
+    renderApp()
+
+    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
+    await user.click(screen.getByRole('button', { name: /open conversation conv-1/i }))
+
+    expect(await screen.findByText('Hydrated reply')).toBeInTheDocument()
+  })
+
+  it('loads the conversation list only once in strict mode', async () => {
+    const fetchStub = vi.fn().mockImplementation((url) => {
+      if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+      if (url === '/api/conversations') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => [],
+        })
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) })
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderStrictApp()
+
+    await waitFor(() => {
+      const conversationListCalls = fetchStub.mock.calls.filter((call) => call[0] === '/api/conversations')
+      expect(conversationListCalls).toHaveLength(1)
+    })
   })
 
   it('performs a scan and shows review button', async () => {

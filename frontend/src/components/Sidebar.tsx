@@ -85,6 +85,7 @@ export default function Sidebar({
               type="button"
               key={conv.id ?? `${conv.lastActive}-${index}`}
               onClick={() => onSelect(conv.id)}
+              aria-label={`Open conversation ${conv.id}`}
               className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm transition ${
                 isCollapsed ? 'justify-center' : ''
               } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`}
