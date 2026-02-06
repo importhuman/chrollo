@@ -32,6 +32,69 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: /how can i help you today\?/i })).toBeInTheDocument()
   })
 
+  it('exposes accessible names for icon-only actions', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => [],
+        } as Response),
+      ),
+    )
+
+    renderApp()
+
+    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
+
+    expect(screen.getByRole('button', { name: /toggle theme/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument()
+  })
+
+  it('uses focus-visible styling on interactive form controls', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => [],
+        } as Response),
+      ),
+    )
+
+    renderApp()
+
+    const promptInput = screen.getByLabelText(/prompt input/i)
+    expect(promptInput.className).toContain('focus-visible:outline-none')
+
+    const sidebarToggle = screen.getByRole('button', { name: /expand sidebar/i })
+    fireEvent.click(sidebarToggle)
+    const openReviewButton = screen.getByRole('button', { name: /new scan/i })
+    expect(openReviewButton.className).toContain('focus-visible:ring-2')
+  })
+
+  it('uses app-controlled tooltip metadata instead of native title for attachments', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => [],
+        } as Response),
+      ),
+    )
+
+    renderApp()
+
+    const attachIcon = screen.getByText('📎')
+    const attachControl = attachIcon.closest('label')
+
+    expect(attachControl).not.toBeNull()
+    expect(attachControl).toHaveAttribute('data-tooltip', 'Attach images')
+    expect(attachControl).not.toHaveAttribute('title')
+  })
+
   it('fetches and renders books', async () => {
     vi.stubGlobal(
       'fetch',
@@ -84,7 +147,7 @@ describe('App', () => {
     fireEvent.change(fileInput)
 
     // Send
-    const sendBtn = screen.getByRole('button', { name: /✈️/i })
+    const sendBtn = screen.getByRole('button', { name: /send message/i })
     await user.click(sendBtn)
 
     // Check assistant response
@@ -119,7 +182,7 @@ describe('App', () => {
     renderApp()
 
     await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'Hello world')
-    await user.click(screen.getByRole('button', { name: /✈️/i }))
+    await user.click(screen.getByRole('button', { name: /send message/i }))
 
     expect(await screen.findByText('I heard you')).toBeInTheDocument()
 
@@ -166,7 +229,7 @@ describe('App', () => {
       configurable: true,
     })
     fireEvent.change(fileInput)
-    await user.click(screen.getByRole('button', { name: /✈️/i }))
+    await user.click(screen.getByRole('button', { name: /send message/i }))
 
     // Open modal
     await user.click(await screen.findByRole('button', { name: /Review & Save/i }))

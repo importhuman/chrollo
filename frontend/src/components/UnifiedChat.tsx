@@ -138,15 +138,28 @@ export default function UnifiedChat({
                 />
               </div>
               {msg.role === 'assistant' && pendingDraft && idx === messages.length - 1 && (
-                <div className="mt-6 border-t border-slate-800 pt-4">
-                  <p className="text-xs uppercase tracking-widest text-slate-500 mb-2">
+                <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--border-strong)' }}>
+                  <p className="mb-2 text-xs uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
                     Detected Books
                   </p>
-                  <div className="bg-slate-900/50 rounded-xl p-3 border border-slate-800">
-                    <p className="text-sm font-medium">Found {pendingDraft.books.length} books</p>
+                  <div
+                    className="rounded-xl border p-3"
+                    style={{
+                      backgroundColor: 'var(--message-background)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                  >
+                    <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                      Found {pendingDraft.books.length} books
+                    </p>
                     <button
+                      type="button"
                       onClick={onOpenEdits}
-                      className="mt-3 w-full bg-sky-500 hover:bg-sky-400 text-slate-100 text-xs font-bold py-2 rounded-lg uppercase tracking-wider transition"
+                      className="mt-3 w-full rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      style={{
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--hero-cta-text)',
+                      }}
                     >
                       Review & Save
                     </button>
@@ -158,21 +171,39 @@ export default function UnifiedChat({
         )}
         {isScanning && (
           <div className="flex justify-start">
-            <div className="bg-slate-900/50 rounded-2xl p-4 flex items-center gap-3">
+            <div
+              className="flex items-center gap-3 rounded-2xl p-4"
+              aria-live="polite"
+              style={{ backgroundColor: 'var(--message-background)' }}
+            >
               <div className="flex gap-1">
-                <div className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                <div className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                <div className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-bounce"></div>
+                <div
+                  className="h-1.5 w-1.5 rounded-full animate-bounce [animation-delay:-0.3s]"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                ></div>
+                <div
+                  className="h-1.5 w-1.5 rounded-full animate-bounce [animation-delay:-0.15s]"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                ></div>
+                <div className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ backgroundColor: 'var(--accent)' }}></div>
               </div>
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest">
+              <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
                 Assistant is thinking
               </span>
             </div>
           </div>
         )}
         {scanError && (
-          <div className="flex justify-center py-4">
-            <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl px-6 py-3 text-rose-400 text-sm flex items-center gap-3 shadow-lg shadow-rose-950/20">
+          <div className="flex justify-center py-4" aria-live="polite">
+            <div
+              className="flex items-center gap-3 rounded-2xl border px-6 py-3 text-sm shadow-lg"
+              style={{
+                backgroundColor: 'var(--danger-background)',
+                borderColor: 'var(--danger-border)',
+                color: 'var(--danger-text)',
+                boxShadow: '0 16px 30px rgba(127, 29, 29, 0.2)',
+              }}
+            >
               <span className="text-lg">⚠️</span>
               <span>{scanError}</span>
             </div>
@@ -180,12 +211,16 @@ export default function UnifiedChat({
         )}
       </div>
 
-      <div className="p-6 border-t border-slate-900">
+      <div className="border-t p-6" style={{ borderColor: 'var(--border-strong)' }}>
         <form onSubmit={handleSubmit} className="relative w-full">
           <textarea
             ref={inputRef}
+            aria-label="Prompt input"
+            name="prompt"
+            autoComplete="off"
+            spellCheck={false}
             placeholder="Ask a question or scan a shelf"
-            className="h-14 w-full resize-none rounded-3xl border p-4 pr-32 text-sm transition focus:outline-none no-scrollbar"
+            className="no-scrollbar h-14 w-full resize-none rounded-3xl border p-4 pr-32 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             style={{
               backgroundColor: 'var(--message-background)',
               borderColor: 'var(--border-strong)',
@@ -210,16 +245,17 @@ export default function UnifiedChat({
             />
             <label
               htmlFor="file-upload"
-              className="cursor-pointer rounded-full p-2 transition"
+              className="tooltip-trigger cursor-pointer rounded-full p-2 transition"
               style={{ color: 'var(--text-muted)' }}
-              title="Attach images"
+              data-tooltip="Attach images"
             >
               📎
             </label>
             <button
               type="submit"
+              aria-label="Send message"
               disabled={isScanning}
-              className="rounded-full p-2 shadow-lg transition disabled:opacity-50"
+              className="rounded-full p-2 shadow-lg transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--hero-cta-text)',

@@ -43,7 +43,13 @@ export default function EditDraftModal({
               Verify or edit the books detected by the assistant.
             </p>
           </div>
-          <button onClick={onClose} className="p-2 transition" style={{ color: 'var(--text-muted)' }}>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close review modal"
+            className="p-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            style={{ color: 'var(--text-muted)' }}
+          >
             ✕
           </button>
         </header>
@@ -70,9 +76,11 @@ export default function EditDraftModal({
                     </label>
                     <input
                       id={`title-${index}`}
+                      name={`title-${index}`}
+                      autoComplete="off"
                       value={book.title || ''}
                       onChange={(e) => onFieldChange(index, 'title', e.target.value)}
-                      className="w-full border-b bg-transparent py-1 text-sm transition focus:outline-none"
+                      className="w-full border-b bg-transparent py-1 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                       style={{
                         borderColor: 'var(--border-strong)',
                         color: 'var(--text-primary)',
@@ -85,9 +93,11 @@ export default function EditDraftModal({
                     </label>
                     <input
                       id={`author-${index}`}
+                      name={`author-${index}`}
+                      autoComplete="off"
                       value={book.author || ''}
                       onChange={(e) => onFieldChange(index, 'author', e.target.value)}
-                      className="w-full border-b bg-transparent py-1 text-sm transition focus:outline-none"
+                      className="w-full border-b bg-transparent py-1 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                       style={{
                         borderColor: 'var(--border-strong)',
                         color: 'var(--text-primary)',
@@ -95,7 +105,14 @@ export default function EditDraftModal({
                     />
                   </div>
                 </div>
-                <button onClick={() => onRemove(index)} className="mt-4 p-2 transition" style={{ color: 'var(--text-muted)' }} title="Remove book">
+                <button
+                  type="button"
+                  onClick={() => onRemove(index)}
+                  aria-label={`Remove book ${index + 1}`}
+                  className="tooltip-trigger mt-4 p-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  style={{ color: 'var(--text-muted)' }}
+                  data-tooltip="Remove book"
+                >
                   🗑️
                 </button>
               </div>
@@ -107,9 +124,10 @@ export default function EditDraftModal({
           {persistError && <p className="mb-2 text-center text-xs text-rose-400">{persistError}</p>}
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={onClose}
               disabled={isPersisting}
-              className="flex-1 rounded-2xl py-3 text-xs font-bold uppercase tracking-widest transition"
+              className="flex-1 rounded-2xl py-3 text-xs font-bold uppercase tracking-widest transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
               style={{
                 backgroundColor: 'var(--message-background)',
                 color: 'var(--text-primary)',
@@ -118,16 +136,17 @@ export default function EditDraftModal({
               Cancel
             </button>
             <button
+              type="button"
               onClick={() => onSave(pendingDraft.books)}
               disabled={isPersisting || pendingDraft.books.length === 0}
-              className="flex-[2] rounded-2xl py-3 text-xs font-bold uppercase tracking-widest shadow-lg transition disabled:opacity-50"
+              className="flex-[2] rounded-2xl py-3 text-xs font-bold uppercase tracking-widest shadow-lg transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--hero-cta-text)',
                 boxShadow: '0 4px 14px rgba(96, 165, 250, 0.2)',
               }}
             >
-              {isPersisting ? 'Saving...' : 'Save to Library'}
+              {isPersisting ? 'Saving…' : 'Save to Library'}
             </button>
           </div>
         </footer>

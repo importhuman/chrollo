@@ -31,6 +31,9 @@
   --message-text: #ffffff;
   --user-message-background: rgba(59, 130, 246, 0.18);
   --user-message-text: #ffffff;
+  --danger-background: rgba(244, 63, 94, 0.12);
+  --danger-border: rgba(244, 63, 94, 0.32);
+  --danger-text: #fda4af;
 }
 
 ::selection {
@@ -87,6 +90,9 @@
   --message-text: #1c1917;
   --user-message-background: rgba(234, 88, 12, 0.08);
   --user-message-text: #1c1917;
+  --danger-background: rgba(225, 29, 72, 0.1);
+  --danger-border: rgba(190, 18, 60, 0.3);
+  --danger-text: #be123c;
 }
 
 [data-theme='dark'] {
@@ -117,6 +123,9 @@
   --message-text: #ffffff;
   --user-message-background: rgba(59, 130, 246, 0.18);
   --user-message-text: #ffffff;
+  --danger-background: rgba(244, 63, 94, 0.12);
+  --danger-border: rgba(244, 63, 94, 0.32);
+  --danger-text: #fda4af;
 }
 
 .gear-toggle {
@@ -177,4 +186,38 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
+}
+
+.tooltip-trigger {
+  position: relative;
+}
+
+.tooltip-trigger::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.45rem);
+  transform: translate(-50%, 4px);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-primary);
+  background-color: var(--card-background);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.24);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition-delay: 0ms;
+  z-index: 40;
+}
+
+.tooltip-trigger:hover::after,
+.tooltip-trigger:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 300ms;
 }

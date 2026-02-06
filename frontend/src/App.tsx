@@ -145,7 +145,13 @@ function App() {
         />
       </div>
 
-      <aside className="hidden lg:flex w-[34%] flex-col border-l border-white/10 bg-[color:var(--card-background)]">
+      <aside
+        className="hidden lg:flex w-[34%] flex-col border-l"
+        style={{
+          borderColor: 'var(--border-strong)',
+          backgroundColor: 'var(--card-background)',
+        }}
+      >
         <LibraryList books={books} status={status} error={error ?? null} />
       </aside>
 

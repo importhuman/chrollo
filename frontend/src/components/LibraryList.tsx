@@ -39,7 +39,14 @@ export default function LibraryList({ books, status, error }: Props) {
         )}
 
         {status === 'error' && (
-          <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-4 text-sm text-rose-400">
+          <div
+            className="rounded-2xl border p-4 text-sm"
+            style={{
+              borderColor: 'var(--danger-border)',
+              backgroundColor: 'var(--danger-background)',
+              color: 'var(--danger-text)',
+            }}
+          >
             {error || 'Failed to load library'}
           </div>
         )}

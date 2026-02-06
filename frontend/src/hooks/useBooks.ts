@@ -25,7 +25,10 @@ export default function useBooks() {
     const handle = setTimeout(() => {
       void reload()
     }, 0)
-    return () => clearTimeout(handle)
+
+    return () => {
+      clearTimeout(handle)
+    }
   }, [reload])
 
   return { books, status, error, reload }

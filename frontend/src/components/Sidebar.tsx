@@ -42,8 +42,10 @@ export default function Sidebar({
           </span>
         )}
         <button
+          type="button"
           onClick={onToggle}
-          className="flex h-8 w-8 items-center justify-center rounded-lg transition"
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="flex h-8 w-8 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           style={{ color: 'var(--text-primary)' }}
         >
           {isCollapsed ? '→' : '←'}
@@ -52,10 +54,11 @@ export default function Sidebar({
 
       <div className="mt-4 px-2">
         <button
+          type="button"
           onClick={onNewConversation}
           className={`flex w-full items-center gap-3 rounded-xl p-3 text-sm font-medium transition ${
             isCollapsed ? 'justify-center' : ''
-          }`}
+          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`}
           style={{
             backgroundColor: 'var(--message-background)',
             color: 'var(--text-primary)',
@@ -75,11 +78,12 @@ export default function Sidebar({
         <div className="space-y-1">
           {conversations.map((conv, index) => (
             <button
+              type="button"
               key={conv.id ?? `${conv.lastActive}-${index}`}
               onClick={() => onSelect(conv.id)}
               className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm transition ${
                 isCollapsed ? 'justify-center' : ''
-              }`}
+              } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`}
               style={{
                 backgroundColor: activeId === conv.id ? 'var(--user-message-background)' : 'transparent',
                 color: activeId === conv.id ? 'var(--accent)' : 'var(--text-muted)',
@@ -106,7 +110,8 @@ export default function Sidebar({
             event.stopPropagation()
             toggleTheme()
           }}
-          className="gear-toggle flex items-center gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.3em]"
+          aria-label="Toggle theme"
+          className="gear-toggle flex items-center gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.3em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
         >
           <span aria-hidden>⚙️</span>
           {!isCollapsed && <span>Theme</span>}

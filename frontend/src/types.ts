@@ -12,7 +12,7 @@ export type PendingDraft = {
 export type LoadStatus = 'loading' | 'loaded' | 'error'
 
 export type AssistantMessage = {
-  role: string
+  role: 'user' | 'assistant'
   content: string
 }
 
