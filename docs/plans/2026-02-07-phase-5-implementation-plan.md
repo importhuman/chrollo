@@ -545,9 +545,9 @@ In `enrichment.py`, add a `fetch_cover(isbn, covers_dir)` that checks for existi
 - In `persist_detection_success`, after inserting books, enqueue cover downloads for books with ISBNs.
 - Only run after save; skip when ISBN is missing.
 
-**Step 5: Expose cover access via static mount**
+**Step 5: Expose cover access via static mount (auth-gated)**
 
-- Mount `StaticFiles` at `/covers` pointing to the covers directory.
+- Mount `StaticFiles` at `/covers` pointing to the covers directory and wrap it with the login middleware so unauthenticated users cannot fetch covers.
 - Frontend should build URLs as `/covers/${isbn}.jpg` and fall back to a placeholder on 404.
 
 **Step 6: Run tests**
