@@ -1,0 +1,722 @@
+# Phase 5 Implementation Plan
+
+> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** Deliver multi-user authentication, strict metadata + enrichment flow updates, UI view switching, assistant tooling expansion, and follow-on rate limiting/observability.
+
+**Architecture:** Add user/session/token tables in SQLite with a clean schema reset, secure password hashing with Argon2 + per-user salt + pepper (pepper in `.env`), and auth-gated APIs. Persist user-scoped drafts/conversations in per-user directories, enrich books asynchronously after scans, and fetch covers post-save. Serve cover images via static mounts so the frontend can build direct URLs. Update the frontend to include an auth gate, view selector tabs, and icon/list library modes.
+
+**Tech Stack:** FastAPI, SQLite (raw SQL), Pydantic, React + Vite + TypeScript, Tailwind CSS, httpx, Argon2 (argon2-cffi).
+
+---
+
+## Process Requirements (apply to every task below)
+- After each task, update `PROGRESS.md` with a dated log entry (IST, newest first) and update the checklist in `docs/plans/2026-01-23-library-organizer-roadmap.md`.
+- Commit after every task (or subtask for larger tasks like multi-user), using explicit `git add <paths>` (never `git add -A`).
+
+---
+
+### Task 0: Create a dedicated worktree
+
+**Files:**
+- Modify (if needed): `.gitignore`
+
+**Step 1: Check for existing worktree directory**
+
+Run: `ls -d .worktrees 2>/dev/null`
+Expected: either a path or empty
+
+Run: `ls -d worktrees 2>/dev/null`
+Expected: either a path or empty
+
+**Step 2: Verify worktree directory is ignored (if project-local)**
+
+Run: `git check-ignore -q .worktrees` (or `worktrees`)
+Expected: exit code 0
+
+If not ignored:
+- Add `.worktrees/` to `.gitignore`.
+- Commit: `git add .gitignore && git commit -m "chore: ignore worktrees directory"`
+
+**Step 3: Create the worktree**
+
+Run: `git worktree add .worktrees/phase-5 -b phase-5`
+
+**Step 4: Install deps & verify clean baseline**
+
+Run: `make install`
+Run: `make check`
+Expected: all checks pass (if not, stop and ask before proceeding).
+
+**Step 5: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "docs: note phase 5 worktree setup"`
+
+---
+
+### Task 1: Add multi-user tables + user_id columns (schema + db layer)
+
+**Files:**
+- Modify: `backend/sql/schema.sql`
+- Modify: `backend/app/database.py`
+- Modify: `backend/tests/test_schema_sql.py`
+- Modify: `backend/tests/test_database.py`
+
+**Step 1: Write failing schema tests**
+
+Add/extend tests to assert new tables exist and user_id columns are present.
+
+Example test additions (use in existing tests):
+
+```python
+def test_schema_sql_creates_user_tables(tmp_path):
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    db_path = tmp_path / "db.sqlite"
+    conn = sqlite3.connect(db_path)
+    conn.executescript(schema)
+    cursor = conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    names = {row[0] for row in cursor.fetchall()}
+    assert {"users", "sessions", "email_verification_tokens", "password_reset_tokens"}.issubset(names)
+```
+
+**Step 2: Run the test to confirm failure**
+
+Run: `uv run pytest backend/tests/test_schema_sql.py -v`
+Expected: FAIL with missing tables
+
+**Step 3: Update schema.sql (users + tokens + user_id columns)**
+
+Add tables (example SQL):
+
+```sql
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  password_salt TEXT NOT NULL,
+  is_verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  session_token TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+```
+
+Recreate the existing tables with `user_id` columns included from the start (no ALTER statements). Include indexes for user_id lookups:
+
+```sql
+CREATE INDEX IF NOT EXISTS idx_images_user_id ON images(user_id);
+CREATE INDEX IF NOT EXISTS idx_detections_user_id ON detections(user_id);
+CREATE INDEX IF NOT EXISTS idx_books_user_id ON books(user_id);
+```
+
+**Step 4: Update REQUIRED_TABLES and DB inserts**
+
+In `backend/app/database.py`, extend:
+
+```python
+REQUIRED_TABLES = frozenset({
+    "users",
+    "sessions",
+    "email_verification_tokens",
+    "password_reset_tokens",
+    "images",
+    "detections",
+    "books",
+})
+```
+
+Update insert helpers to accept `user_id` and persist it:
+
+```python
+def insert_image(conn: sqlite3.Connection, stored_path: str, user_id: int) -> int:
+    cursor = conn.execute(
+        "INSERT INTO images (stored_path, user_id) VALUES (?, ?)",
+        (stored_path, user_id),
+    )
+    return cursor.lastrowid
+```
+
+(Repeat for `insert_detection` and `insert_books`, adding `user_id`.)
+
+**Step 5: Run schema + database tests**
+
+Run: `uv run pytest backend/tests/test_schema_sql.py backend/tests/test_database.py -v`
+Expected: PASS
+
+**Step 6: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/sql/schema.sql backend/app/database.py backend/tests/test_schema_sql.py backend/tests/test_database.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add user tables and user_id columns"`
+
+---
+
+### Task 2: Auth configuration + Argon2 hashing helpers
+
+**Files:**
+- Modify: `backend/app/config.py`
+- Create: `backend/app/services/auth.py`
+- Test: `backend/tests/test_auth_service.py`
+- Modify: `pyproject.toml`
+
+**Step 1: Add failing auth tests for hashing/verification**
+
+```python
+def test_hash_and_verify_password():
+    hashed = hash_password("correct-horse-battery-staple")
+    assert verify_password("correct-horse-battery-staple", hashed)
+    assert not verify_password("wrong-password", hashed)
+```
+
+**Step 2: Run the test to confirm failure**
+
+Run: `uv run pytest backend/tests/test_auth_service.py -v`
+Expected: FAIL (missing module)
+
+**Step 3: Add config values**
+
+In `backend/app/config.py`:
+
+```python
+DEFAULT_PASSWORD_PEPPER = ""
+DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
+DEFAULT_VERIFICATION_TTL_SECONDS = 60 * 60 * 24
+DEFAULT_RESET_TTL_SECONDS = 60 * 30
+
+def get_password_pepper() -> str:
+    return os.environ.get("CHROLLO_PASSWORD_PEPPER", DEFAULT_PASSWORD_PEPPER)
+
+def get_session_ttl_seconds() -> int:
+    ...
+```
+
+**Step 4: Implement Argon2 helpers**
+
+Create `backend/app/services/auth.py`:
+
+```python
+from __future__ import annotations
+
+import secrets
+from argon2 import PasswordHasher
+
+from backend.app import config
+
+_hasher = PasswordHasher()
+
+def _pepper() -> str:
+    return config.get_password_pepper()
+
+def hash_password(password: str, *, salt: str) -> str:
+    return _hasher.hash(f"{password}{salt}{_pepper()}")
+
+def verify_password(password: str, hashed: str, *, salt: str) -> bool:
+    try:
+        return _hasher.verify(hashed, f"{password}{salt}{_pepper()}")
+    except Exception:
+        return False
+
+def generate_token() -> str:
+    return secrets.token_urlsafe(32)
+
+def generate_salt() -> str:
+    return secrets.token_urlsafe(16)
+```
+
+**Step 5: Add dependency + re-run tests**
+
+Add `argon2-cffi` to `pyproject.toml` dependencies.
+
+Run: `uv sync`
+Run: `uv run pytest backend/tests/test_auth_service.py -v`
+Expected: PASS
+
+**Step 6: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/config.py backend/app/services/auth.py backend/tests/test_auth_service.py pyproject.toml PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add argon2 password helpers"`
+
+---
+
+### Task 3: Authentication data access layer (users, sessions, tokens)
+
+**Files:**
+- Modify: `backend/app/database.py`
+- Create: `backend/app/services/users.py`
+- Create: `backend/tests/test_users_service.py`
+
+**Step 1: Write failing tests for user creation + session lifecycle**
+
+```python
+def test_create_user_and_session(db_conn):
+    user_id = create_user(db_conn, email="a@example.com", password_hash="hash")
+    session = create_session(db_conn, user_id=user_id)
+    assert session.user_id == user_id
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `uv run pytest backend/tests/test_users_service.py -v`
+Expected: FAIL
+
+**Step 3: Implement data access helpers**
+
+Add helpers in `backend/app/services/users.py` (examples):
+
+```python
+@dataclass(frozen=True)
+class Session:
+    user_id: int
+    token: str
+    expires_at: str
+
+def create_user(conn, *, email: str, password_hash: str) -> int:
+    cursor = conn.execute(
+        "INSERT INTO users (email, password_hash) VALUES (?, ?)",
+        (email, password_hash),
+    )
+    return cursor.lastrowid
+
+def create_session(conn, *, user_id: int, token: str, expires_at: str) -> Session:
+    conn.execute(
+        "INSERT INTO sessions (user_id, session_token, expires_at) VALUES (?, ?, ?)",
+        (user_id, token, expires_at),
+    )
+    return Session(user_id=user_id, token=token, expires_at=expires_at)
+```
+
+Add lookup helpers for user by email, session by token, verify/reset tokens, and a delete_session function.
+
+**Step 4: Re-run tests**
+
+Run: `uv run pytest backend/tests/test_users_service.py -v`
+Expected: PASS
+
+**Step 5: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/database.py backend/app/services/users.py backend/tests/test_users_service.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add auth data access helpers"`
+
+---
+
+### Task 4: Auth API endpoints + schemas
+
+**Files:**
+- Modify: `backend/app/schemas.py`
+- Modify: `backend/app/main.py`
+- Test: `backend/tests/test_api.py`
+
+**Step 1: Add failing API tests (signup/login/verify/reset)**
+
+```python
+def test_signup_requires_verification(client):
+    response = client.post("/api/auth/signup", json={"email": "a@b.com", "password": "pw"})
+    assert response.status_code == 200
+    assert response.json()["status"] == "pending_verification"
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `uv run pytest backend/tests/test_api.py -v`
+Expected: FAIL
+
+**Step 3: Add request/response schemas**
+
+In `backend/app/schemas.py`:
+
+```python
+class SignupRequest(BaseModel):
+    email: str
+    password: str
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+class AuthStatusResponse(BaseModel):
+    status: str
+```
+
+**Step 4: Implement endpoints**
+
+In `backend/app/main.py`, add:
+
+- `POST /api/auth/signup`
+- `POST /api/auth/login`
+- `POST /api/auth/logout`
+- `POST /api/auth/verify`
+- `POST /api/auth/password-reset`
+- `POST /api/auth/password-reset/confirm`
+
+Each endpoint should:
+- hash passwords with Argon2 + pepper
+- create verification/reset tokens stored as token hashes
+- set an HttpOnly session cookie on login
+
+**Step 5: Run API tests**
+
+Run: `uv run pytest backend/tests/test_api.py -v`
+Expected: PASS
+
+**Step 6: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/schemas.py backend/app/main.py backend/tests/test_api.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add auth endpoints"`
+
+---
+
+### Task 5: Require auth and scope all data by user
+
+**Files:**
+- Create: `backend/app/middleware/auth.py`
+- Modify: `backend/app/main.py`
+- Modify: `backend/app/services/persistence.py`
+- Modify: `backend/app/services/library.py`
+- Modify: `backend/app/services/drafts.py`
+- Modify: `backend/app/services/conversations.py`
+- Test: `backend/tests/test_api.py`
+
+**Step 1: Add failing tests for auth-gated endpoints**
+
+```python
+def test_books_requires_auth(client):
+    response = client.get("/api/books")
+    assert response.status_code == 401
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `uv run pytest backend/tests/test_api.py -v`
+Expected: FAIL
+
+**Step 3: Implement auth dependency and enforce it**
+
+Create `backend/app/middleware/auth.py` with a dependency and in-memory cache:
+
+```python
+def require_user(request: Request) -> AuthenticatedUser:
+    token = request.cookies.get("chrollo_session")
+    # 1-hour in-memory cache (token -> user_id, expires_at)
+    ...
+```
+
+In `main.py`, apply `Depends(require_user)` to every user-owned endpoint (`/api/books`, `/api/assistant`, `/api/chat`, `/api/drafts/...`, `/api/conversations...`).
+
+**Step 4: Scope storage + queries by user_id**
+
+- Add `user_id` arguments to `persist_detection_success`, `list_books`, `create_draft`, `load_draft`, `create_conversation`, and `list_conversations`.
+- Store drafts/conversations under `data/users/<user_id>/drafts` and `data/users/<user_id>/conversations`.
+
+**Step 5: Run tests**
+
+Run: `uv run pytest backend/tests/test_api.py backend/tests/test_library_service.py -v`
+Expected: PASS
+
+**Step 6: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/middleware/auth.py backend/app/main.py backend/app/services/persistence.py backend/app/services/library.py backend/app/services/drafts.py backend/app/services/conversations.py backend/tests/test_api.py backend/tests/test_library_service.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: enforce auth and user scoping"`
+
+---
+
+### Task 6: Verification flow + enrichment status messaging
+
+**Files:**
+- Modify: `backend/app/services/enrichment.py`
+- Modify: `backend/app/services/drafts.py`
+- Modify: `backend/app/services/assistant.py`
+- Modify: `backend/app/main.py`
+- Modify: `frontend/src/hooks/useAssistantSession.ts`
+- Modify: `frontend/src/components/UnifiedChat.tsx`
+- Test: `backend/tests/test_enrichment.py`
+- Test: `frontend/src/App.test.tsx`
+
+**Step 1: Add failing tests for verification flow**
+
+Backend test example:
+
+```python
+def test_enrich_books_returns_changes():
+    result = enrich_books([Book(title="A", author="B")])
+    assert "changes" in result
+```
+
+Frontend test example:
+
+```tsx
+it('shows verification in-progress and completion messages', async () => {
+  // mock /api/drafts/{id}/verify + /api/drafts/{id}/verify/status
+})
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `uv run pytest backend/tests/test_enrichment.py -v`
+Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Expected: FAIL
+
+**Step 3: Add enrichment + verification endpoints**
+
+- `POST /api/drafts/{draft_id}/verify` to enqueue verification.
+- `GET /api/drafts/{draft_id}/verify` to read status + enriched book list + change summary.
+
+Use FastAPI background tasks or in-process queue to avoid blocking the scan response.
+
+**Step 4: Update assistant messaging**
+
+- On scan completion, the frontend appends an assistant message: “Verifying details and fetching ISBNs…”
+- When the verify endpoint returns “complete,” append a second assistant message with the diff summary and the “Review or Save?” prompt.
+
+**Step 5: Re-run tests**
+
+Run: `uv run pytest backend/tests/test_enrichment.py -v`
+Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Expected: PASS
+
+**Step 6: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/services/enrichment.py backend/app/services/drafts.py backend/app/services/assistant.py backend/app/main.py backend/tests/test_enrichment.py frontend/src/hooks/useAssistantSession.ts frontend/src/components/UnifiedChat.tsx frontend/src/App.test.tsx PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add verification flow messaging"`
+
+---
+
+### Task 7: Cover download pipeline (post-save only, static serving)
+
+**Files:**
+- Modify: `backend/app/services/enrichment.py`
+- Modify: `backend/app/services/persistence.py`
+- Modify: `backend/app/services/storage.py`
+- Modify: `backend/app/config.py`
+- Modify: `backend/app/main.py`
+- Test: `backend/tests/test_cover_service.py`
+
+**Step 1: Write failing tests for cover download and caching**
+
+```python
+def test_cover_fetch_skips_existing(tmp_path):
+    existing = tmp_path / "9781234567890.jpg"
+    existing.write_bytes(b"cached")
+    assert fetch_cover("9781234567890", tmp_path) == str(existing)
+```
+
+**Step 2: Run test to confirm failure**
+
+Run: `uv run pytest backend/tests/test_cover_service.py -v`
+Expected: FAIL
+
+**Step 3: Implement cover storage helpers**
+
+In `storage.py` add:
+
+```python
+def cover_path(covers_dir: str, isbn: str) -> Path:
+    return Path(covers_dir) / f"{isbn}.jpg"
+```
+
+In `enrichment.py`, add a `fetch_cover(isbn, covers_dir)` that checks for existing file, otherwise downloads it.
+
+**Step 4: Trigger cover fetch after save**
+
+- In `persist_detection_success`, after inserting books, enqueue cover downloads for books with ISBNs.
+- Only run after save; skip when ISBN is missing.
+
+**Step 5: Expose cover access via static mount**
+
+- Mount `StaticFiles` at `/covers` pointing to the covers directory.
+- Frontend should build URLs as `/covers/${isbn}.jpg` and fall back to a placeholder on 404.
+
+**Step 6: Run tests**
+
+Run: `uv run pytest backend/tests/test_cover_service.py -v`
+Expected: PASS
+
+**Step 7: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/services/enrichment.py backend/app/services/persistence.py backend/app/services/storage.py backend/app/config.py backend/app/main.py backend/tests/test_cover_service.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add cover download pipeline"`
+
+---
+
+### Task 8: UI view selector and library tiles
+
+**Files:**
+- Modify: `frontend/src/App.tsx`
+- Modify: `frontend/src/components/Sidebar.tsx`
+- Modify: `frontend/src/components/LibraryList.tsx`
+- Create: `frontend/src/components/LibraryGrid.tsx`
+- Modify: `frontend/src/App.test.tsx`
+
+**Step 1: Write failing UI tests for view tabs**
+
+```tsx
+it('switches between unified/assistant/library panes', async () => {
+  // click tabs and assert which panes are rendered
+})
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Expected: FAIL
+
+**Step 3: Add view selector state + sidebar tabs**
+
+- Introduce `viewMode` state in `App.tsx` (`'unified' | 'assistant' | 'library'`).
+- Add tab buttons in `Sidebar.tsx` for the three modes and plumb `onViewChange`.
+
+**Step 4: Add grid/list UI**
+
+- Create `LibraryGrid.tsx` that renders cover tiles with placeholder images and metadata badges, using `/covers/${isbn}.jpg` when ISBN exists.
+- Update `LibraryList.tsx` to handle list mode and filters/sorts stubs (wire to be fully implemented later).
+
+**Step 5: Re-run tests**
+
+Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Expected: PASS
+
+**Step 6: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add frontend/src/App.tsx frontend/src/components/Sidebar.tsx frontend/src/components/LibraryList.tsx frontend/src/components/LibraryGrid.tsx frontend/src/App.test.tsx PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add view selector and library grid"`
+
+---
+
+### Task 9: Assistant tool expansion (CRUD, duplicates, export)
+
+**Files:**
+- Modify: `backend/app/services/assistant.py`
+- Modify: `backend/app/middleware/security.py`
+- Modify: `backend/app/config.py`
+- Create: `backend/app/services/tools.py`
+- Test: `backend/tests/test_assistant_tools.py`
+
+**Step 1: Write failing tests for tool dispatch + security allowlist**
+
+```python
+def test_assistant_tool_add_book():
+    # ensure tool is allowed and executes
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `uv run pytest backend/tests/test_assistant_tools.py -v`
+Expected: FAIL
+
+**Step 3: Implement tool registry**
+
+- Add CRUD, duplicate detection, and export functions in `backend/app/services/tools.py`, reusing the existing library service functions (avoid duplicating logic used by the frontend).
+- Update `assistant.py` to call them based on tool name and capture logs.
+- Update `config.get_allowed_tools()` defaults to include new tool names.
+
+**Step 4: Re-run tests**
+
+Run: `uv run pytest backend/tests/test_assistant_tools.py -v`
+Expected: PASS
+
+**Step 5: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/services/assistant.py backend/app/middleware/security.py backend/app/config.py backend/app/services/tools.py backend/tests/test_assistant_tools.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: expand assistant tools"`
+
+---
+
+### Task 10: Rate limiting + observability (post-tooling) [NEEDS DETAILS]
+
+**Files:**
+- Create: `backend/app/middleware/rate_limit.py`
+- Modify: `backend/app/main.py`
+- Modify: `backend/app/services/assistant.py`
+- Test: `backend/tests/test_rate_limit.py`
+
+**Step 1: Add failing tests for rate limiting**
+
+```python
+def test_rate_limit_blocks_excess_requests(client):
+    # hammer /api/assistant and expect 429
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `uv run pytest backend/tests/test_rate_limit.py -v`
+Expected: FAIL
+
+**Step 3: Implement middleware + basic logging**
+
+- Add a simple in-memory per-user rate limiter (token bucket) in `rate_limit.py`.
+- Emit structured logs for assistant requests + tool usage.
+- Add span-like timings using `time.monotonic()` in `assistant.py`.
+
+**Step 4: Re-run tests**
+
+Run: `uv run pytest backend/tests/test_rate_limit.py -v`
+Expected: PASS
+
+**Step 5: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/middleware/rate_limit.py backend/app/main.py backend/app/services/assistant.py backend/tests/test_rate_limit.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add rate limiting and observability"`
+
+---
+
+### Task 11: Real email delivery setup [NEEDS DETAILS]
+
+**Files:**
+- Modify: `backend/app/config.py`
+- Modify: `backend/app/services/email.py`
+- Modify: `backend/app/main.py`
+- Test: `backend/tests/test_email_delivery.py`
+
+**Step 1: Decide provider + API**
+
+Pick a real email delivery provider (SMTP or API) with free tier.
+
+**Step 2: Update configuration**
+
+Add provider credentials and sender config to `.env` and `config.py`.
+
+**Step 3: Implement delivery client**
+
+Wire provider SDK/SMTP in `services/email.py` and integrate it into signup/password reset flows.
+
+**Step 4: Add tests + dry-run support**
+
+Add a provider-mockable interface so tests can assert outgoing email payloads without sending.
+
+**Step 5: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add backend/app/config.py backend/app/services/email.py backend/app/main.py backend/tests/test_email_delivery.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add real email delivery"`
+
+---
+
+Plan complete and saved to `docs/plans/2026-02-07-phase-5-implementation-plan.md`. Two execution options:
+
+1. Subagent-Driven (this session) - I dispatch fresh subagent per task, review between tasks, fast iteration
+2. Parallel Session (separate) - Open new session with executing-plans, batch execution with checkpoints
+
+Which approach?
