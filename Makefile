@@ -4,7 +4,6 @@
 	db-init clean
 
 # Default target
-# TODO: replace npm
 help:
 	@echo "Available targets:"
 	@echo "  install          Install backend + frontend dependencies"
@@ -61,35 +60,35 @@ backend-test-integration:
 
 frontend-install:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" install; \
+		bun --cwd "$(FRONTEND_DIR)" install; \
 	else \
 		echo "Skipping frontend-install: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-lint:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run lint; \
+		bun --cwd "$(FRONTEND_DIR)" run lint; \
 	else \
 		echo "Skipping frontend-lint: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-format:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run format; \
+		bun --cwd "$(FRONTEND_DIR)" run format; \
 	else \
 		echo "Skipping frontend-format: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-test:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run test -- --run; \
+		bun --cwd "$(FRONTEND_DIR)" run test -- --run; \
 	else \
 		echo "Skipping frontend-test: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-typecheck:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run type-check; \
+		bun --cwd "$(FRONTEND_DIR)" run type-check; \
 	else \
 		echo "Skipping frontend-typecheck: $(FRONTEND_DIR) directory does not exist."; \
 	fi
@@ -99,14 +98,14 @@ backend-dev:
 
 frontend-dev:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run dev; \
+		bun --cwd "$(FRONTEND_DIR)" run dev; \
 	else \
 		echo "Skipping frontend-dev: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-prod:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run build && npm --prefix "$(FRONTEND_DIR)" run preview; \
+		bun --cwd "$(FRONTEND_DIR)" run build && bun --cwd "$(FRONTEND_DIR)" run preview; \
 	else \
 		echo "Skipping frontend-prod: $(FRONTEND_DIR) directory does not exist."; \
 	fi

@@ -30,7 +30,7 @@ A local-first library organization application.
 - Keep markup semantic (sections/articles) and extract repeated class sets or helpers when reuse grows.
 - When porting design/theme updates, apply token-based styles end-to-end (including nested controls, empty/loading states, and modal/footer actions) and avoid leaving hardcoded Tailwind color classes mixed with CSS variables.
 - Tests should drive the same user flows as the UI (Vitest + user-event) and assert both API calls and rendered states.
-- Run the frontend lint/build targets (`npm --prefix frontend run lint/test/build` or `make frontend-*`) before marking work complete.
+- Run the frontend lint/build targets (`bun --cwd frontend run lint/test/build` or `make frontend-*`) before marking work complete.
 
 ## Phase 4 Assistant Contracts
 - `/api/assistant` is the canonical assistant entrypoint (multipart form: `message`, optional repeated `images`, optional `conversation_id`).

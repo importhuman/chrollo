@@ -66,7 +66,7 @@ Required before finishing work:
 make format
 make lint
 make test
-npm --prefix frontend run build
+bun --cwd frontend run build
 ```
 
 Helpful focused commands:
@@ -74,7 +74,7 @@ Helpful focused commands:
 ```bash
 uv run pytest backend/tests/test_api.py -k assistant -v
 uv run pytest backend/tests/test_security.py -v
-npm --prefix frontend run test -- App
+bun --cwd frontend run test -- App
 ```
 
 Optional live enrichment verification:
@@ -85,7 +85,7 @@ make backend-test-integration
 
 ## Makefile targets
 
-- `make install`: backend `uv sync` + frontend `npm install`
+- `make install`: backend `uv sync` + frontend `bun --cwd frontend install`
 - `make format`: backend Ruff format + frontend formatter script
 - `make lint`: backend Ruff check + frontend ESLint
 - `make test`: backend pytest + frontend Vitest

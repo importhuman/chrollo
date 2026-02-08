@@ -79,7 +79,11 @@ def _call_assistant_llm(messages: list[dict[str, str]]) -> str:
     content = assistant_message.content
     if not isinstance(content, str):
         logger.debug(
-            "Non-text assistant reply received; coercing to empty string. content_type=%s assistant_message=%r",
+            (
+                "Non-text assistant reply received; "
+                "coercing to empty string. "
+                "content_type=%s assistant_message=%r"
+            ),
             type(content).__name__,
             assistant_message,
         )

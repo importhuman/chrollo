@@ -27,3 +27,5 @@ This document outlines the phased development plan for the Chrollo library organ
 - **Goal**: Support multiple accounts.
 - **Database**: Add `users` table and link `books` via `user_id`. Expand connection pooling logic.
 - **Auth**: Implement secure login/session management and signup UI.
+- **Task 0**: Set up the `phase-5` worktree and move the frontend tooling to Bun (completed; see docs/plans/2026-02-07-phase-5-implementation-plan.md for the walkthrough).
+- **Next steps**: Progress through Tasks 1–11 in the Phase 5 implementation plan to add the auth/data/API surface described in Phase 5 and ensure each Task is logged in PROGRESS.md.

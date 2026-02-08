@@ -1,9 +1,12 @@
 # Chrollo Project Progress
 
-**Current Status:** Phase 3 (Agentic Interface & Rough UI)
-**Overall Completion:** ~60%
+**Current Status:** Phase 5 (Multi-User & Security)
+**Overall Completion:** ~63%
 
 ---
+
+## 📅 Log: 2026-02-08
+- [x] **Phase 5 – Task 0:** Created the `phase-5` worktree, ran `make install` + `make check` (after a small assistant logging lint tweak), installed Bun, reran the frontend commands via `bun run lint`, `bun run test`, and `bun run dev -- --help`, swapped the Makefile/README/AGENTS references to Bun, removed the leftover `package-lock.json`/`node_modules`, and added the new `frontend/bun.lock`.
 
 ## 📅 Log: 2026-02-06
 - [x] Added backend conversation detail loading + frontend hydration/selection flow, fixed the conversation rendering path so historical `null` assistant content no longer crashes the UI, and added debug logging for non-text provider replies for easier diagnosis.
