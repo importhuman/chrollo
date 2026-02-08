@@ -5,7 +5,14 @@
 
 ---
 
+## 📅 Log: 2026-02-09
+- [x] Built the metadata validation service (regex/coercion), added the metadata vocabulary API, and wired metadata sanitization into backend flows so status/tags/genres stay normalized before persistence.
+- [x] Rebuilt the frontend into an auth-gated experience with login/signup/verify/reset/change screens, metadata-aware review modal, `fetchWithCredentials` helpers, and new hooks (`useAuth`, `useMetadataVocabulary`) driven by the sanitized vocabulary responses.
+- [ ] Tasks 4/5 still need metadata plumbing (BookMetadata-safe helpers/tests), verified test stubs (`createResponse`, `RequestInit` handling), and proof that every user-scoped endpoint/persistence flow honors the new per-user directories before the roadmap updates.
+
 ## 📅 Log: 2026-02-08
+- [x] **Phase 5 – Task 5:** Enforced `require_user` across the assistant, chat, conversations, drafts, and books endpoints, scoped persistence/listing helpers to `user_id`, moved drafts/conversations into `data/users/<user_id>/*`, and verified with `uv run pytest backend/tests/test_api.py -v`, backend regression suites, and `make check`.
+- [x] **Phase 5 – Task 4:** Added the auth schemas/endpoints (signup/login/verify/reset/password change/logout), Argon2 hashing/pepper helpers, session/revoke-token management, and dedicated `backend/tests/test_api.py` coverage for the flows plus CLI/security updates.
 - [x] **Phase 5 – Task 3:** Added the auth data-access layer (`backend/app/services/users.py`) with normalized email lookups, session creation/listing, capped session enforcement, and verification/reset token helpers plus tests that drive the behavior (`backend/tests/test_users_service.py`, `uv run pytest backend/tests/test_users_service.py -v`).
 - [x] **Phase 5 – Task 2:** Added auth config knobs (password pepper, auth TTLs, frontend base URL), introduced `backend/app/services/auth.py` with Argon2 hash/verify + token/salt generators, added `argon2-cffi`, and covered behavior with new auth/config tests.
 - [x] **Phase 5 – Task 1:** Added multi-user schema primitives (`users`, `sessions`, `email_verification_tokens`, `password_reset_tokens`) and `user_id` ownership columns/indexes for images/detections/books, then updated database helper signatures (`insert_image`, `insert_detection`, `insert_books`) plus tests to enforce user-scoped writes.

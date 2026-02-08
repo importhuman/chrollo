@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
+import backend.app.main as main_module
 from backend.app import config, database
 from backend.app.main import create_app
 from backend.app.schemas import Book, DetectionResult
@@ -39,26 +41,74 @@ def api_client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "get_uploads_dir", lambda: str(uploads_dir))
     monkeypatch.setattr(config, "get_conversations_dir", lambda: str(conversations_dir))
     monkeypatch.setattr(config, "get_conversation_ttl_seconds", lambda: 86400)
-    monkeypatch.setattr("backend.app.main.DRAFTS_DIR", drafts_dir)
+    user_data_root = tmp_path / "users"
+    user_data_root.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr("backend.app.main.USER_DATA_ROOT", user_data_root)
+    with database.connect(str(db_path)) as conn:
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "direct@example.com", "hash", "salt"),
+        )
 
     client = TestClient(create_app())
     yield client, db_path, drafts_dir, conversations_dir
     client.close()
 
 
+def _random_email() -> str:
+    return f"user-{uuid.uuid4().hex}@example.com"
+
+
+def _signup_user(client, email: str | None = None, password: str = "password123"):
+    email = email or _random_email()
+    response = client.post(
+        "/api/auth/signup", json={"email": email, "password": password}
+    )
+    return response, email, password
+
+
+def _verify_user(client, token: str):
+    return client.post("/api/auth/verify", json={"token": token})
+
+
+def _create_and_verify_account(client):
+    signup_response, email, password = _signup_user(client)
+    token = signup_response.json()["verification_token"]
+    verify_response = _verify_user(client, token)
+    assert verify_response.status_code == 200
+    return email, password, token
+
+
 def test_get_books_returns_rows(api_client):
     client, db_path, _, _ = api_client
+    signup_response, email, _ = _signup_user(client)
+    user_id = (
+        sqlite3.connect(db_path)
+        .execute("SELECT id FROM users WHERE email = ?", (email,))
+        .fetchone()[0]
+    )
 
     with database.connect(str(db_path)) as conn:
-        image_id = database.insert_image(conn, "data/uploads/test.jpg")
+        image_id = database.insert_image(conn, "data/uploads/test.jpg", user_id=user_id)
         detection_id = database.insert_detection(
             conn,
             image_id,
             "gemini/gemini-3-flash-preview",
             "{'books': []}'",
+            user_id=user_id,
         )
-        database.insert_books(conn, detection_id, [Book(title="T1", author="A1")])
+        database.insert_books(
+            conn,
+            detection_id,
+            [Book(title="T1", author="A1")],
+            user_id=user_id,
+        )
 
+    _verify_user(client, signup_response.json()["verification_token"])
     response = client.get("/api/books")
     assert response.status_code == 200
     data = response.json()
@@ -67,18 +117,23 @@ def test_get_books_returns_rows(api_client):
     assert data[0]["author"] == "A1"
     assert data[0]["isbn"] is None
     assert data[0]["notes"] is None
-    assert data[0]["metadata"] == {"status": None, "tags": []}
+    assert data[0]["metadata"] == {"reading_status": None, "tags": [], "genres": []}
     conn = sqlite3.connect(db_path)
     notes_value, metadata_value = conn.execute(
         "SELECT notes, metadata FROM books"
     ).fetchone()
     assert notes_value is None
-    assert json.loads(metadata_value) == {"status": None, "tags": []}
+    assert json.loads(metadata_value) == {
+        "reading_status": None,
+        "tags": [],
+        "genres": [],
+    }
 
 
 @patch("backend.app.main.detect_books")
 def test_post_chat_creates_draft(mock_detect, api_client):
-    client, db_path, drafts_dir, _ = api_client
+    client, db_path, drafts_dir, conversations_dir = api_client
+    email, _, _ = _create_and_verify_account(client)
     detection_result = DetectionResult.model_validate(
         {"books": [{"title": "Found", "author": "Lens"}]}
     )
@@ -90,7 +145,15 @@ def test_post_chat_creates_draft(mock_detect, api_client):
     assert response.status_code == 200
     body = response.json()
     assert body["books"][0]["title"] == "Found"
-    metadata_path = drafts_dir / f"{body['draft_id']}.json"
+    user_id = (
+        sqlite3.connect(db_path)
+        .execute("SELECT id FROM users WHERE email = ?", (email,))
+        .fetchone()[0]
+    )
+    user_data_root = main_module.USER_DATA_ROOT
+    metadata_path = (
+        user_data_root / str(user_id) / "drafts" / f"{body['draft_id']}.json"
+    )
     assert metadata_path.exists()
 
     conn = sqlite3.connect(db_path)
@@ -100,6 +163,7 @@ def test_post_chat_creates_draft(mock_detect, api_client):
 @patch("backend.app.main.detect_books")
 def test_persist_draft_creates_books(mock_detect, api_client):
     client, db_path, drafts_dir, _ = api_client
+    _create_and_verify_account(client)
     detection_result = DetectionResult.model_validate(
         {"books": [{"title": "Detected", "author": "AI"}]}
     )
@@ -130,6 +194,7 @@ def test_persist_draft_creates_books(mock_detect, api_client):
 @patch("backend.app.main.run_assistant_turn")
 def test_post_assistant_creates_conversation(mock_run, api_client):
     client, _, _, _ = api_client
+    _create_and_verify_account(client)
     state = ConversationState(
         conversation_id="conv-1",
         created_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
@@ -168,6 +233,7 @@ def test_post_assistant_creates_conversation(mock_run, api_client):
 @patch("backend.app.main.run_assistant_turn")
 def test_post_assistant_refreshes_ttl(mock_run, api_client):
     client, _, _, _ = api_client
+    _create_and_verify_account(client)
     first_state = ConversationState(
         conversation_id="conv-refresh",
         created_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
@@ -201,6 +267,7 @@ def test_post_assistant_refreshes_ttl(mock_run, api_client):
 @patch("backend.app.main.run_assistant_turn")
 def test_post_assistant_rejects_expired_id(mock_run, api_client):
     client, _, _, _ = api_client
+    _create_and_verify_account(client)
     mock_run.side_effect = ConversationExpiredError("conv-expired")
 
     single = [("images", ("shelf.jpg", b"image", "image/jpeg"))]
@@ -216,6 +283,7 @@ def test_post_assistant_rejects_expired_id(mock_run, api_client):
 @patch("backend.app.main.run_assistant_turn")
 def test_post_assistant_accepts_text_only(mock_run, api_client):
     client, _, _, _ = api_client
+    _create_and_verify_account(client)
     state = ConversationState(
         conversation_id="text-only",
         created_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
@@ -235,11 +303,19 @@ def test_post_assistant_accepts_text_only(mock_run, api_client):
 
 
 def test_get_conversations_lists_persisted_items(api_client):
-    client, _, _, conversations_dir = api_client
+    client, db_path, _, conversations_dir = api_client
+    email, _, _ = _create_and_verify_account(client)
+    user_id = (
+        sqlite3.connect(db_path)
+        .execute("SELECT id FROM users WHERE email = ?", (email,))
+        .fetchone()[0]
+    )
+    user_conversations_dir = main_module.USER_DATA_ROOT / str(user_id) / "conversations"
+    user_conversations_dir.mkdir(parents=True, exist_ok=True)
 
-    state = create_conversation(conversations_dir, ttl_seconds=86400)
+    state = create_conversation(user_conversations_dir, ttl_seconds=86400)
     state.messages = [{"role": "user", "content": "hello"}]
-    (conversations_dir / f"{state.conversation_id}.json").write_text(
+    (user_conversations_dir / f"{state.conversation_id}.json").write_text(
         json.dumps(state.to_dict()), encoding="utf-8"
     )
 
@@ -252,9 +328,17 @@ def test_get_conversations_lists_persisted_items(api_client):
 
 
 def test_get_conversation_returns_messages_for_existing_id(api_client):
-    client, _, _, conversations_dir = api_client
+    client, db_path, _, conversations_dir = api_client
+    email, _, _ = _create_and_verify_account(client)
+    user_id = (
+        sqlite3.connect(db_path)
+        .execute("SELECT id FROM users WHERE email = ?", (email,))
+        .fetchone()[0]
+    )
+    user_conversations_dir = main_module.USER_DATA_ROOT / str(user_id) / "conversations"
+    user_conversations_dir.mkdir(parents=True, exist_ok=True)
 
-    state = create_conversation(conversations_dir, ttl_seconds=86400)
+    state = create_conversation(user_conversations_dir, ttl_seconds=86400)
     state.messages = [
         {"role": "user", "content": "hello"},
         {"role": "assistant", "content": "world"},
@@ -262,7 +346,7 @@ def test_get_conversation_returns_messages_for_existing_id(api_client):
     state.tool_logs = [
         {"tool": "detect_books", "image": None, "books": [], "raw_response": "{}"}
     ]
-    (conversations_dir / f"{state.conversation_id}.json").write_text(
+    (user_conversations_dir / f"{state.conversation_id}.json").write_text(
         json.dumps(state.to_dict()), encoding="utf-8"
     )
 
@@ -277,6 +361,7 @@ def test_get_conversation_returns_messages_for_existing_id(api_client):
 
 def test_post_assistant_handles_none_assistant_content(api_client, monkeypatch):
     client, _, _, _ = api_client
+    _create_and_verify_account(client)
 
     monkeypatch.setattr(
         "backend.app.services.assistant.completion",
@@ -294,3 +379,164 @@ def test_post_assistant_handles_none_assistant_content(api_client, monkeypatch):
     body = response.json()
     assert body["messages"][-1]["role"] == "assistant"
     assert body["messages"][-1]["content"] == ""
+
+
+def test_signup_requires_verification(api_client):
+    client, db_path, _, _ = api_client
+    response, email, _ = _signup_user(client)
+
+    body = response.json()
+    assert body["status"] == "pending_verification"
+    assert body["verification_token"]
+    assert "/auth/verify?token=" in body["verification_url"]
+
+    conn = sqlite3.connect(db_path)
+    row = conn.execute(
+        "SELECT id, is_verified FROM users WHERE email = ?", (email,)
+    ).fetchone()
+    assert row is not None
+    user_id, is_verified = row
+    assert is_verified == 0
+    token_count = conn.execute(
+        "SELECT COUNT(*) FROM email_verification_tokens WHERE user_id = ?", (user_id,)
+    ).fetchone()[0]
+    assert token_count == 1
+
+
+def test_verify_creates_session_and_marks_user(api_client):
+    client, db_path, _, _ = api_client
+    signup_response, email, _ = _signup_user(client)
+    token = signup_response.json()["verification_token"]
+    verify_response = _verify_user(client, token)
+
+    assert verify_response.json()["status"] == "authenticated"
+    assert verify_response.cookies.get("chrollo_session")
+
+    conn = sqlite3.connect(db_path)
+    verified = conn.execute(
+        "SELECT is_verified FROM users WHERE email = ?", (email,)
+    ).fetchone()[0]
+    assert verified == 1
+    session_count = conn.execute(
+        (
+            "SELECT COUNT(*) FROM sessions "
+            "WHERE user_id = (SELECT id FROM users WHERE email = ?)"
+        ),
+        (email,),
+    ).fetchone()[0]
+    assert session_count == 1
+
+
+def test_unverified_login_requires_email(api_client):
+    client, _, _, _ = api_client
+    signup_response, email, password = _signup_user(client)
+    login_response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}
+    )
+
+    assert login_response.json()["status"] == "check_email"
+    assert login_response.cookies.get("chrollo_session") is None
+
+
+def test_login_sets_cookie_after_verification(api_client):
+    client, _, _, _ = api_client
+    email, password, _ = _create_and_verify_account(client)
+    login_response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}
+    )
+
+    assert login_response.json()["status"] == "authenticated"
+    assert login_response.cookies.get("chrollo_session")
+
+
+def test_session_limit_returns_revoke_token(api_client):
+    client, _, _, _ = api_client
+    email, password, _ = _create_and_verify_account(client)
+
+    for _ in range(3):
+        client.post("/api/auth/login", json={"email": email, "password": password})
+
+    limit_response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}
+    )
+    data = limit_response.json()
+    assert data["status"] == "max_sessions"
+    assert data.get("revoke_token")
+
+    revoke_response = client.post(
+        "/api/auth/sessions/revoke-oldest", json={"revoke_token": data["revoke_token"]}
+    )
+    assert revoke_response.status_code == 200
+    assert revoke_response.json()["status"] == "verified"
+
+    retry = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert retry.json()["status"] == "authenticated"
+
+
+def test_books_requires_auth(api_client):
+    client, _, _, _ = api_client
+    response = client.get("/api/books")
+    assert response.status_code == 401
+
+
+def test_chat_requires_auth(api_client):
+    client, _, _, _ = api_client
+    files = {"image": ("shelf.jpg", b"fake", "image/jpeg")}
+    response = client.post("/api/chat", files=files)
+    assert response.status_code == 401
+
+
+def test_assistant_requires_auth(api_client):
+    client, _, _, _ = api_client
+    response = client.post("/api/assistant", data={"message": "hi"})
+    assert response.status_code == 401
+
+
+def test_persist_requires_auth(api_client):
+    client, _, _, _ = api_client
+    response = client.post("/api/drafts/unknown/persist", json={"books": []})
+    assert response.status_code == 401
+
+
+def test_metadata_vocabulary_returns_defaults_and_custom(api_client):
+    client, db_path, _, _ = api_client
+    email, _, _ = _create_and_verify_account(client)
+    user_id = (
+        sqlite3.connect(db_path)
+        .execute("SELECT id FROM users WHERE email = ?", (email,))
+        .fetchone()[0]
+    )
+
+    with database.connect(str(db_path)) as conn:
+        image_id = database.insert_image(conn, "data/uploads/test.jpg", user_id=user_id)
+        detection_id = database.insert_detection(
+            conn,
+            image_id,
+            "gemini/gemini-3-flash-preview",
+            '{"books": []}',
+            user_id=user_id,
+        )
+        database.insert_books(
+            conn,
+            detection_id,
+            [
+                Book(
+                    title="Custom",
+                    author="Author",
+                    metadata={
+                        "reading_status": "re-reading",
+                        "genres": ["cozy mystery"],
+                        "tags": ["tag"],
+                        "extra": "drop",
+                    },
+                )
+            ],
+            user_id=user_id,
+        )
+
+    response = client.get("/api/metadata/vocabulary")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["reading_statuses"]["defaults"]
+    assert "re-reading" in payload["reading_statuses"]["custom"]
+    assert "cozy mystery" in payload["genres"]["custom"]

@@ -1,22 +1,44 @@
 from __future__ import annotations
 
+import sqlite3
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app import config
+from backend.app.database import connect
+from backend.app.middleware.auth import (
+    SESSION_COOKIE_NAME,
+    AuthenticatedUser,
+    require_user,
+)
 from backend.app.middleware.security import SecurityMiddleware
 from backend.app.schemas import (
     AssistantResponse,
+    AuthStatusResponse,
     Book,
     DetectionResult,
     DraftResponse,
+    LoginRequest,
+    MetadataVocabularyEntry,
+    MetadataVocabularyResponse,
+    PasswordChangeRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
     PersistDraftRequest,
     PersistDraftResponse,
+    RevokeSessionRequest,
+    SignupRequest,
+    VerifyRequest,
 )
+from backend.app.services import auth as auth_service
+from backend.app.services import metadata as metadata_service
+from backend.app.services import users
 from backend.app.services.assistant import run_assistant_turn, sanitize_message
 from backend.app.services.conversations import (
     ConversationExpiredError,
@@ -32,21 +54,80 @@ from backend.app.services.library import list_books as list_library_books
 from backend.app.services.persistence import persist_detection_success
 
 ALLOWED_ORIGINS = ["http://localhost:5173"]
-DRAFTS_DIR = Path("data/drafts")
+USER_DATA_ROOT = Path(config.get_conversations_dir()).parent / "users"
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
 CHAT_IMAGE_DEP = File(...)
 ASSISTANT_IMAGES_DEP = File(default=None)
 
 
-def _ensure_draft_directory() -> Path:
-    DRAFTS_DIR.mkdir(parents=True, exist_ok=True)
-    return DRAFTS_DIR
-
-
-def _ensure_conversations_directory() -> Path:
-    path = Path(config.get_conversations_dir())
+def _user_drafts_directory(user_id: int) -> Path:
+    path = USER_DATA_ROOT / str(user_id) / "drafts"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def _user_conversations_directory(user_id: int) -> Path:
+    path = USER_DATA_ROOT / str(user_id) / "conversations"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+REQUIRE_USER_DEP = Depends(require_user)
+
+
+REVOKE_TOKEN_TTL_SECONDS = 60 * 15
+_REVOKE_TOKENS: dict[str, tuple[int, datetime]] = {}
+_REVOKE_LOCK = Lock()
+
+
+def _future_iso(seconds: int) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+
+
+def _token_expired(timestamp: str) -> bool:
+    if timestamp.endswith("Z"):
+        timestamp = timestamp[:-1]
+    return datetime.fromisoformat(timestamp) < datetime.now(timezone.utc)
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    max_age = config.get_session_ttl_seconds()
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=config.get_secure_cookies(),
+        max_age=max_age,
+        expires=max_age,
+        path="/",
+    )
+
+
+def _store_revoke_token(user_id: int) -> str:
+    token = auth_service.generate_token()
+    expires = datetime.now(timezone.utc) + timedelta(seconds=REVOKE_TOKEN_TTL_SECONDS)
+    with _REVOKE_LOCK:
+        _REVOKE_TOKENS[token] = (user_id, expires)
+    return token
+
+
+def _consume_revoke_token(token: str) -> int | None:
+    with _REVOKE_LOCK:
+        data = _REVOKE_TOKENS.pop(token, None)
+    if data is None:
+        return None
+    user_id, expires = data
+    if expires < datetime.now(timezone.utc):
+        return None
+    return user_id
+
+
+def _invalid_credentials_response() -> AuthStatusResponse:
+    return AuthStatusResponse(
+        status="invalid_credentials",
+        message="Invalid credentials",
+    )
 
 
 def create_app() -> FastAPI:
@@ -56,21 +137,51 @@ def create_app() -> FastAPI:
         allow_origins=ALLOWED_ORIGINS,
         allow_methods=["*"],
         allow_headers=["*"],
+        allow_credentials=True,
     )
     app.add_middleware(SecurityMiddleware, allowed_tools=config.get_allowed_tools())
 
     @app.get("/api/books")
-    def get_books(status: str | None = None, tag: str | None = None) -> list[Book]:
-        return list_library_books(status=status, tag=tag)
+    def get_books(
+        status: str | None = None,
+        tag: str | None = None,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> list[Book]:
+        return list_library_books(status=status, tag=tag, user_id=user.user_id)
+
+    @app.get("/api/metadata/vocabulary", response_model=MetadataVocabularyResponse)
+    def get_metadata_vocabulary(
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> MetadataVocabularyResponse:
+        db_path = config.get_db_path()
+        with connect(db_path) as conn:
+            vocabulary = metadata_service.get_user_metadata_vocabulary(
+                conn, user_id=user.user_id
+            )
+        return MetadataVocabularyResponse(
+            reading_statuses=MetadataVocabularyEntry(
+                defaults=metadata_service.DEFAULT_READING_STATUSES,
+                custom=vocabulary["reading_statuses"],
+            ),
+            genres=MetadataVocabularyEntry(
+                defaults=metadata_service.DEFAULT_GENRES,
+                custom=vocabulary["genres"],
+            ),
+        )
 
     @app.get("/api/conversations")
-    def get_conversations() -> list[dict[str, str]]:
-        conversations_dir = _ensure_conversations_directory()
+    def get_conversations(
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> list[dict[str, str]]:
+        conversations_dir = _user_conversations_directory(user.user_id)
         return list_conversations(conversations_dir)
 
     @app.get("/api/conversations/{conversation_id}")
-    def get_conversation(conversation_id: str) -> dict[str, Any]:
-        conversations_dir = _ensure_conversations_directory()
+    def get_conversation(
+        conversation_id: str,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> dict[str, Any]:
+        conversations_dir = _user_conversations_directory(user.user_id)
         ttl_seconds = config.get_conversation_ttl_seconds()
         try:
             state = load_conversation(
@@ -98,8 +209,9 @@ def create_app() -> FastAPI:
         conversation_id: str | None = Form(default=None),
         message: str | None = Form(default=None),
         images: list[UploadFile] | None = ASSISTANT_IMAGES_DEP,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> AssistantResponse:
-        conversations_dir = _ensure_conversations_directory()
+        conversations_dir = _user_conversations_directory(user.user_id)
         ttl_seconds = config.get_conversation_ttl_seconds()
 
         uploads = images or []
@@ -161,7 +273,7 @@ def create_app() -> FastAPI:
                     if response_tool_logs and response_tool_logs[0].get("raw_response")
                     else "{}"
                 )
-                draft_dir = _ensure_draft_directory()
+                draft_dir = _user_drafts_directory(user.user_id)
                 draft = create_draft(
                     drafts_dir=str(draft_dir),
                     original_filename=first_asset.get("filename") or "upload.jpg",
@@ -192,6 +304,7 @@ def create_app() -> FastAPI:
     async def chat(
         message: str | None = Form(default=None),
         image: UploadFile = CHAT_IMAGE_DEP,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> DraftResponse:
         user_message = message or DEFAULT_USER_MESSAGE
         image_bytes = await image.read()
@@ -210,7 +323,7 @@ def create_app() -> FastAPI:
         finally:
             temp_path.unlink(missing_ok=True)
 
-        draft_dir = _ensure_draft_directory()
+        draft_dir = _user_drafts_directory(user.user_id)
         draft = create_draft(
             drafts_dir=str(draft_dir),
             original_filename=image.filename,
@@ -224,16 +337,244 @@ def create_app() -> FastAPI:
 
     @app.post("/api/drafts/{draft_id}/persist", response_model=PersistDraftResponse)
     def persist_draft(
-        draft_id: str, payload: PersistDraftRequest
+        draft_id: str,
+        payload: PersistDraftRequest,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> PersistDraftResponse:
-        draft_dir = _ensure_draft_directory()
+        draft_dir = _user_drafts_directory(user.user_id)
         draft = load_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
         detection = DetectionResult(books=list(payload.books))
         detection_id = persist_detection_success(
-            draft.image_path, draft.model, draft.raw_json, detection
+            draft.image_path,
+            draft.model,
+            draft.raw_json,
+            detection,
+            user_id=user.user_id,
         )
         delete_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
         return PersistDraftResponse(detection_id=detection_id)
+
+    @app.get("/api/auth/me", response_model=AuthStatusResponse)
+    def auth_me(user: AuthenticatedUser = REQUIRE_USER_DEP) -> AuthStatusResponse:
+        return AuthStatusResponse(status="authenticated", message="Session valid")
+
+    @app.post("/api/auth/signup", response_model=AuthStatusResponse)
+    def signup(payload: SignupRequest) -> AuthStatusResponse:
+        if len(payload.password) < 8:
+            raise HTTPException(
+                status_code=400, detail="Password must be at least 8 characters"
+            )
+
+        salt = auth_service.generate_salt()
+        password_hash = auth_service.hash_password(payload.password, salt=salt)
+        db_path = config.get_db_path()
+        try:
+            with connect(db_path) as conn:
+                user_id = users.create_user(
+                    conn,
+                    email=payload.email,
+                    password_hash=password_hash,
+                    password_salt=salt,
+                )
+                verification_token = auth_service.generate_token()
+                users.create_email_verification_token(
+                    conn,
+                    user_id=user_id,
+                    token_hash=auth_service.hash_token(verification_token),
+                    expires_at=_future_iso(config.get_verification_ttl_seconds()),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(
+                status_code=400, detail="Email already registered"
+            ) from exc
+
+        verification_url = (
+            f"{config.get_frontend_base_url()}/auth/verify?token={verification_token}"
+        )
+        return AuthStatusResponse(
+            status="pending_verification",
+            message="Check your email for the verification link.",
+            verification_token=verification_token,
+            verification_url=verification_url,
+        )
+
+    @app.post("/api/auth/login", response_model=AuthStatusResponse)
+    def login(payload: LoginRequest, response: Response) -> AuthStatusResponse:
+        db_path = config.get_db_path()
+        with connect(db_path) as conn:
+            user = users.get_user_by_email(conn, payload.email)
+            if user is None:
+                return _invalid_credentials_response()
+            if not auth_service.verify_password(
+                payload.password, user["password_hash"], salt=user["password_salt"]
+            ):
+                return _invalid_credentials_response()
+            if not user["is_verified"]:
+                return AuthStatusResponse(
+                    status="check_email",
+                    message="Verify your email before logging in.",
+                )
+
+            token = auth_service.generate_token()
+            expires_at = _future_iso(config.get_session_ttl_seconds())
+            try:
+                users.create_session(
+                    conn, user_id=user["id"], token=token, expires_at=expires_at
+                )
+            except users.SessionLimitError as exc:
+                revoke_token = _store_revoke_token(user["id"])
+                return AuthStatusResponse(
+                    status="max_sessions",
+                    message=str(exc),
+                    revoke_token=revoke_token,
+                )
+
+        _set_session_cookie(response, token)
+        return AuthStatusResponse(status="authenticated", message="Logged in")
+
+    @app.post("/api/auth/logout", response_model=AuthStatusResponse)
+    def logout(
+        response: Response, user: AuthenticatedUser = REQUIRE_USER_DEP
+    ) -> AuthStatusResponse:
+        db_path = config.get_db_path()
+        with connect(db_path) as conn:
+            users.delete_session(conn, user.token)
+        response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+        return AuthStatusResponse(status="verified", message="Logged out")
+
+    @app.post("/api/auth/verify", response_model=AuthStatusResponse)
+    def verify(payload: VerifyRequest, response: Response) -> AuthStatusResponse:
+        token_hash = auth_service.hash_token(payload.token)
+        db_path = config.get_db_path()
+        with connect(db_path) as conn:
+            record = users.get_email_verification_token(conn, token_hash)
+            if record is None or _token_expired(record.expires_at):
+                raise HTTPException(status_code=400, detail="Invalid or expired token")
+            users.mark_user_verified(conn, record.user_id)
+            users.delete_email_verification_token(conn, token_hash)
+            session_token = auth_service.generate_token()
+            users.create_session(
+                conn,
+                user_id=record.user_id,
+                token=session_token,
+                expires_at=_future_iso(config.get_session_ttl_seconds()),
+            )
+
+        _set_session_cookie(response, session_token)
+        return AuthStatusResponse(
+            status="authenticated", message="Email verified and signed in"
+        )
+
+    @app.post("/api/auth/sessions/revoke-oldest", response_model=AuthStatusResponse)
+    def revoke_oldest(payload: RevokeSessionRequest) -> AuthStatusResponse:
+        user_id = _consume_revoke_token(payload.revoke_token)
+        if user_id is None:
+            raise HTTPException(
+                status_code=401, detail="Invalid or expired revoke token"
+            )
+
+        db_path = config.get_db_path()
+        with connect(db_path) as conn:
+            if not users.revoke_oldest_session(conn, user_id):
+                raise HTTPException(status_code=404, detail="No session to revoke")
+
+        return AuthStatusResponse(status="verified", message="Oldest session revoked")
+
+    @app.post("/api/auth/password-reset", response_model=AuthStatusResponse)
+    def request_password_reset(payload: PasswordResetRequest) -> AuthStatusResponse:
+        db_path = config.get_db_path()
+        with connect(db_path) as conn:
+            user = users.get_user_by_email(conn, payload.email)
+            if user is None:
+                return AuthStatusResponse(
+                    status="check_email",
+                    message="If the account exists, check your email for instructions.",
+                )
+            if users.get_active_password_reset_token(conn, user["id"]) is not None:
+                return AuthStatusResponse(
+                    status="check_email",
+                    message="Check your email for the existing reset link.",
+                )
+            reset_token = auth_service.generate_token()
+            users.create_password_reset_token(
+                conn,
+                user_id=user["id"],
+                token_hash=auth_service.hash_token(reset_token),
+                expires_at=_future_iso(config.get_reset_ttl_seconds()),
+            )
+
+        reset_url = (
+            f"{config.get_frontend_base_url()}/auth/reset/confirm?token={reset_token}"
+        )
+        return AuthStatusResponse(
+            status="check_email",
+            message="If the account exists, check your email for the reset link.",
+            reset_token=reset_token,
+            reset_url=reset_url,
+        )
+
+    @app.post("/api/auth/password-reset/confirm", response_model=AuthStatusResponse)
+    def confirm_password_reset(
+        payload: PasswordResetConfirmRequest, response: Response
+    ) -> AuthStatusResponse:
+        if payload.password != payload.confirm_password:
+            raise HTTPException(status_code=400, detail="Passwords must match")
+        if len(payload.password) < 8:
+            raise HTTPException(
+                status_code=400, detail="Password must be at least 8 characters"
+            )
+
+        token_hash = auth_service.hash_token(payload.token)
+        db_path = config.get_db_path()
+        with connect(db_path) as conn:
+            record = users.get_password_reset_token(conn, token_hash)
+            if record is None or _token_expired(record.expires_at):
+                raise HTTPException(status_code=400, detail="Invalid or expired token")
+            salt = auth_service.generate_salt()
+            password_hash = auth_service.hash_password(payload.password, salt=salt)
+            users.update_user_password(conn, record.user_id, password_hash, salt)
+            users.delete_password_reset_token(conn, token_hash)
+            session_token = auth_service.generate_token()
+            users.create_session(
+                conn,
+                user_id=record.user_id,
+                token=session_token,
+                expires_at=_future_iso(config.get_session_ttl_seconds()),
+            )
+
+        _set_session_cookie(response, session_token)
+        return AuthStatusResponse(status="authenticated", message="Password updated")
+
+    @app.post("/api/auth/password-change", response_model=AuthStatusResponse)
+    def change_password(
+        payload: PasswordChangeRequest,
+        response: Response,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> AuthStatusResponse:
+        if payload.new_password != payload.confirm_password:
+            raise HTTPException(status_code=400, detail="Passwords must match")
+        if len(payload.new_password) < 8:
+            raise HTTPException(
+                status_code=400, detail="Password must be at least 8 characters"
+            )
+
+        db_path = config.get_db_path()
+        with connect(db_path) as conn:
+            stored = users.get_user_by_id(conn, user.user_id)
+            if stored is None:
+                raise HTTPException(status_code=404, detail="User not found")
+            if not auth_service.verify_password(
+                payload.current_password,
+                stored["password_hash"],
+                salt=stored["password_salt"],
+            ):
+                return _invalid_credentials_response()
+            salt = auth_service.generate_salt()
+            password_hash = auth_service.hash_password(payload.new_password, salt=salt)
+            users.update_user_password(conn, user.user_id, password_hash, salt)
+
+        _set_session_cookie(response, user.token)
+        return AuthStatusResponse(status="authenticated", message="Password changed")
 
     return app
 

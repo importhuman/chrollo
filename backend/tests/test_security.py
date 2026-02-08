@@ -1,4 +1,5 @@
 import sqlite3
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -32,14 +33,41 @@ def api_client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "get_uploads_dir", lambda: str(uploads_dir))
     monkeypatch.setattr(config, "get_conversations_dir", lambda: str(conversations_dir))
     monkeypatch.setattr(config, "get_conversation_ttl_seconds", lambda: 86400)
-    monkeypatch.setattr("backend.app.main.DRAFTS_DIR", drafts_dir)
+    user_data_root = tmp_path / "users"
+    user_data_root.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr("backend.app.main.USER_DATA_ROOT", user_data_root)
 
     client = TestClient(create_app())
     yield client
 
 
+def _random_email() -> str:
+    return f"user-{uuid.uuid4().hex}@example.com"
+
+
+def _signup_user(client, email: str | None = None, password: str = "password123"):
+    email = email or _random_email()
+    response = client.post(
+        "/api/auth/signup", json={"email": email, "password": password}
+    )
+    return response, email, password
+
+
+def _verify_user(client, token: str):
+    return client.post("/api/auth/verify", json={"token": token})
+
+
+def _create_and_verify_account(client):
+    signup_response, email, password = _signup_user(client)
+    token = signup_response.json()["verification_token"]
+    verify_response = _verify_user(client, token)
+    assert verify_response.status_code == 200
+    return email, password, token
+
+
 @patch("backend.app.main.run_assistant_turn")
 def test_assistant_rejects_disallowed_tool(mock_run, api_client: TestClient):
+    _create_and_verify_account(api_client)
     state = ConversationState(
         conversation_id="security",
         created_at=datetime.now(timezone.utc),
@@ -64,6 +92,7 @@ def test_assistant_rejects_disallowed_tool(mock_run, api_client: TestClient):
 
 @patch("backend.app.main.run_assistant_turn")
 def test_message_is_sanitized(mock_run, api_client: TestClient):
+    _create_and_verify_account(api_client)
     state = ConversationState(
         conversation_id="sanitize",
         created_at=datetime.now(timezone.utc),
@@ -88,6 +117,7 @@ def test_message_is_sanitized(mock_run, api_client: TestClient):
 
 @patch("backend.app.main.run_assistant_turn")
 def test_security_applies_to_text_only_prompt(mock_run, api_client: TestClient):
+    _create_and_verify_account(api_client)
     state = ConversationState(
         conversation_id="text-only",
         created_at=datetime.now(timezone.utc),

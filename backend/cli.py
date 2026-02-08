@@ -36,7 +36,7 @@ def main() -> None:
             image_path, user_message="Please identify the books in this image."
         )
         persist_detection_success(
-            image_path, "gemini/gemini-3-flash-preview", raw_json, result
+            image_path, "gemini/gemini-3-flash-preview", raw_json, result, user_id=1
         )
 
         print("\nDetected Books:")

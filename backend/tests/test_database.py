@@ -8,7 +8,10 @@ from backend.app.schemas import Book
 
 def _insert_user(conn: sqlite3.Connection, user_id: int) -> None:
     conn.execute(
-        "INSERT INTO users (id, email, password_hash, password_salt) VALUES (?, ?, ?, ?)",
+        (
+            "INSERT INTO users "
+            "(id, email, password_hash, password_salt) VALUES (?, ?, ?, ?)"
+        ),
         (user_id, f"user{user_id}@example.com", "hash", "salt"),
     )
 
@@ -71,7 +74,7 @@ def test_list_books_returns_inserted_rows(tmp_path):
             user_id=1,
         )
 
-        rows = database.list_books(conn)
+        rows = database.list_books(conn, user_id=1)
         titles_and_authors = [(row["title"], row["author"]) for row in rows]
         assert titles_and_authors == [("T2", "A2"), ("T1", "A1")]
 
@@ -99,7 +102,7 @@ def test_insert_books_treats_string_tags_as_empty_list(tmp_path):
                 Book(
                     title="Title",
                     author="Author",
-                    metadata={"status": "reading", "tags": "fiction"},
+                    metadata={"reading_status": "reading", "tags": ["fiction", 123]},
                 )
             ],
             user_id=7,
@@ -107,4 +110,8 @@ def test_insert_books_treats_string_tags_as_empty_list(tmp_path):
 
         metadata_raw = conn.execute("SELECT metadata FROM books").fetchone()[0]
 
-    assert json.loads(metadata_raw) == {"status": "reading", "tags": []}
+    assert json.loads(metadata_raw) == {
+        "reading_status": "reading",
+        "tags": ["fiction"],
+        "genres": [],
+    }

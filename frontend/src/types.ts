@@ -1,7 +1,14 @@
+export type BookMetadata = {
+  reading_status: string | null
+  tags: string[]
+  genres: string[]
+}
+
 export type DetectedBook = {
   id?: string
   title?: string
   author?: string
+  metadata?: BookMetadata
 }
 
 export type PendingDraft = {

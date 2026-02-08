@@ -21,6 +21,16 @@ def test_persistence_success(tmp_path, monkeypatch):
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
     sqlite3.connect(db_path).executescript(schema)
 
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+
     uploads = tmp_path / "uploads"
     monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
     monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
@@ -36,6 +46,7 @@ def test_persistence_success(tmp_path, monkeypatch):
         "gemini/gemini-3-flash-preview",
         raw_json,
         detection_result,
+        user_id=1,
     )
 
     stored_files = list(uploads.iterdir())
@@ -50,7 +61,11 @@ def test_persistence_success(tmp_path, monkeypatch):
         "SELECT notes, metadata FROM books"
     ).fetchone()
     assert notes_value is None
-    assert json.loads(metadata_value) == {"status": None, "tags": []}
+    assert json.loads(metadata_value) == {
+        "reading_status": None,
+        "tags": [],
+        "genres": [],
+    }
 
     assert isinstance(detection_id, int)
     assert (
@@ -65,6 +80,16 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
     sqlite3.connect(db_path).executescript(schema)
+
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "seed@example.com", "hash", "salt"),
+        )
 
     uploads = tmp_path / "uploads"
     monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
@@ -91,8 +116,70 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
         "gemini/gemini-3-flash-preview",
         raw_json,
         detection_result,
+        user_id=1,
     )
 
     conn = sqlite3.connect(db_path)
     rows = conn.execute("SELECT title, author FROM books").fetchall()
     assert rows == [("Non-empty", "Author")]
+
+
+def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    sqlite3.connect(db_path).executescript(schema)
+
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+
+    uploads = tmp_path / "uploads"
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
+
+    image_path = tmp_path / "image.jpg"
+    image_path.write_bytes(b"fake image data")
+
+    detection_result = DetectionResult.model_validate(
+        {
+            "books": [
+                {
+                    "title": "Custom",
+                    "author": "Author",
+                    "metadata": {
+                        "reading_status": "custom",
+                        "tags": ["tag"],
+                        "genres": ["cozy mystery"],
+                        "extra": "drop",
+                    },
+                }
+            ]
+        }
+    )
+    raw_json = json.dumps(
+        {"books": [{"title": "Custom", "author": "Author"}]},
+        ensure_ascii=False,
+    )
+
+    persist_detection_success(
+        str(image_path),
+        "gemini/gemini-3-flash-preview",
+        raw_json,
+        detection_result,
+        user_id=1,
+    )
+
+    conn = sqlite3.connect(db_path)
+    metadata_value = conn.execute("SELECT metadata FROM books").fetchone()[0]
+    payload = json.loads(metadata_value)
+    assert payload == {
+        "reading_status": "custom",
+        "tags": ["tag"],
+        "genres": ["cozy mystery"],
+    }

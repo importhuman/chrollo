@@ -1,14 +1,13 @@
-from datetime import datetime, timedelta
+import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-import sqlite3
 
 from backend.app import database
 from backend.app.services.users import (
     Session,
-    SessionLimitExceeded,
+    SessionLimitError,
     create_email_verification_token,
     create_password_reset_token,
     create_session,
@@ -86,7 +85,7 @@ def test_session_limit_prevents_more_than_four(tmp_path):
                 expires_at=_future_iso(),
             )
 
-        with pytest.raises(SessionLimitExceeded):
+        with pytest.raises(SessionLimitError):
             create_session(
                 conn,
                 user_id=user_id,

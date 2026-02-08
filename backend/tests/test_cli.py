@@ -51,6 +51,15 @@ def test_cli_persists_detection(mock_detect, tmp_path, monkeypatch):
 
     schema = repo_root / "backend" / "sql" / "schema.sql"
     sqlite3.connect(db_path).executescript(schema.read_text(encoding="utf-8"))
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "cli@example.com", "hash", "salt"),
+        )
 
     result = build_detection_result()
     mock_detect.return_value = (result, '{"books": []}')

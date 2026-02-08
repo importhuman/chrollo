@@ -3,6 +3,7 @@ import type {
   AssistantMessage,
   AssistantResponse,
   AssistantToolLog,
+  BookMetadata,
   DetectedBook,
   PendingDraft,
 } from '../types'
@@ -30,8 +31,22 @@ const createClientId = () => {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
+const ensureStringArray = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+
 const normalizeBooks = (books: DetectedBook[] = []) =>
-  books.map((book) => ({ ...book, id: book.id ?? createClientId() }))
+  books.map((book) => {
+    const metadata = book.metadata ?? { reading_status: null, tags: [], genres: [] }
+    return {
+      ...book,
+      id: book.id ?? createClientId(),
+      metadata: {
+        reading_status: metadata.reading_status ?? null,
+        tags: ensureStringArray(metadata.tags),
+        genres: ensureStringArray(metadata.genres),
+      },
+    }
+  })
 
 const normalizeMessages = (messages: AssistantMessage[] = []) =>
   messages.map((message) => ({ ...message, id: message.id ?? createClientId() }))
@@ -190,7 +205,15 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
       setPersistError(null)
 
       try {
-        const sanitizedBooks = booksToPersist.map(({ title, author }) => ({ title, author }))
+        const sanitizedBooks = booksToPersist.map(({ title, author, metadata }) => ({
+          title,
+          author,
+          metadata: {
+            reading_status: metadata?.reading_status ?? null,
+            tags: metadata?.tags ?? [],
+            genres: metadata?.genres ?? [],
+          },
+        }))
         const response = await fetch(`/api/drafts/${pendingDraft.draftId}/persist`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -231,6 +254,23 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     })
   }, [])
 
+  const updateDraftMetadata = useCallback((index: number, updates: Partial<BookMetadata>) => {
+    setPendingDraft((current) => {
+      if (!current) return null
+      const updatedBooks = [...current.books]
+      const book = updatedBooks[index]
+      if (!book) return current
+      const metadata: BookMetadata = {
+        reading_status: book.metadata?.reading_status ?? null,
+        tags: book.metadata?.tags ?? [],
+        genres: book.metadata?.genres ?? [],
+        ...updates,
+      }
+      updatedBooks[index] = { ...book, metadata }
+      return { ...current, books: updatedBooks }
+    })
+  }, [])
+
   const handleNewConversation = useCallback(() => {
     setSelectedConversationId(null)
     setAssistantMessages([])
@@ -266,5 +306,6 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     handleNewConversation,
     onDraftFieldChange,
     onDraftRemove,
+    updateDraftMetadata,
   }
 }

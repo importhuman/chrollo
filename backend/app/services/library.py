@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sqlite3
 from typing import Iterable
 
@@ -10,21 +9,11 @@ from backend.app import config
 from backend.app.database import connect
 from backend.app.database import list_books as db_list_books
 from backend.app.schemas import Book
+from backend.app.services import metadata as metadata_service
 
 
-def _parse_metadata(value: str | None) -> dict[str, object | None]:
-    if not value:
-        return {"status": None, "tags": []}
-    try:
-        decoded = json.loads(value)
-    except json.JSONDecodeError:
-        return {"status": None, "tags": []}
-
-    tags = decoded.get("tags")
-    return {
-        "status": decoded.get("status"),
-        "tags": list(tags) if isinstance(tags, Iterable) else [],
-    }
+def _parse_metadata(value: str | None) -> dict[str, object]:
+    return metadata_service.parse_metadata(value)
 
 
 def _row_to_book(row: sqlite3.Row) -> Book:
@@ -35,23 +24,32 @@ def _row_to_book(row: sqlite3.Row) -> Book:
     return Book(**payload)
 
 
-def _metadata_json(status: str | None, tags: list[str] | None) -> str:
-    payload = {
-        "status": status,
-        "tags": tags or [],
-    }
-    return json.dumps(payload)
+def _metadata_json(
+    reading_status: str | None,
+    tags: list[str] | None,
+    genres: list[str] | None,
+) -> str:
+    payload = metadata_service.sanitize_metadata(
+        {
+            "reading_status": reading_status,
+            "tags": tags,
+            "genres": genres,
+        }
+    )
+    return metadata_service.metadata_json(payload)
 
 
-def list_books(status: str | None = None, tag: str | None = None) -> list[Book]:
+def list_books(
+    status: str | None = None, tag: str | None = None, *, user_id: int
+) -> list[Book]:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        rows = db_list_books(conn)
+        rows = db_list_books(conn, user_id=user_id)
         books: list[Book] = []
         for row in rows:
             book = _row_to_book(row)
             metadata = book.metadata
-            if status and metadata.get("status") != status:
+            if status and metadata.get("reading_status") != status:
                 continue
             tags = metadata.get("tags")
             normalized_tags = list(tags) if isinstance(tags, Iterable) else []
@@ -65,9 +63,10 @@ def update_book_metadata(
     book_id: int,
     *,
     isbn: str | None = None,
-    status: str | None = None,
+    reading_status: str | None = None,
     notes: str | None = None,
     tags: list[str] | None = None,
+    genres: list[str] | None = None,
 ) -> int:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
@@ -77,14 +76,20 @@ def update_book_metadata(
             return 0
 
         metadata = _parse_metadata(row[0])
-        if status is not None:
-            metadata["status"] = status
+        if reading_status is not None:
+            metadata["reading_status"] = reading_status
         if tags is not None:
             metadata["tags"] = tags
+        if genres is not None:
+            metadata["genres"] = genres
 
         updates = ["metadata = ?"]
         params: list[object | None] = [
-            _metadata_json(metadata["status"], metadata["tags"])
+            _metadata_json(
+                metadata.get("reading_status"),
+                metadata.get("tags"),
+                metadata.get("genres"),
+            )
         ]
         if notes is not None:
             updates.append("notes = ?")

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import json
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator
 
-from backend.app.schemas import Book
+from backend.app.schemas import Book, BookMetadata
+from backend.app.services import metadata as metadata_service
 
 REQUIRED_TABLES = frozenset(
     {
@@ -79,7 +79,10 @@ def insert_detection(
     user_id: int,
 ) -> int:
     cursor = conn.execute(
-        "INSERT INTO detections (image_id, model, raw_json, user_id) VALUES (?, ?, ?, ?)",
+        (
+            "INSERT INTO detections "
+            "(image_id, model, raw_json, user_id) VALUES (?, ?, ?, ?)"
+        ),
         (image_id, model, raw_json, user_id),
     )
     return cursor.lastrowid
@@ -92,11 +95,24 @@ def insert_books(
     user_id: int,
 ) -> None:
     def _metadata_json(book: Book) -> str:
-        metadata = book.metadata or {}
-        status = metadata.get("status")
-        raw_tags = metadata.get("tags")
-        tags = list(raw_tags) if isinstance(raw_tags, (list, tuple)) else []
-        return json.dumps({"status": status, "tags": tags})
+        metadata_value = book.metadata
+        if isinstance(metadata_value, dict):
+            payload = {
+                "reading_status": metadata_value.get("reading_status"),
+                "tags": metadata_value.get("tags"),
+                "genres": metadata_value.get("genres"),
+            }
+        elif isinstance(metadata_value, BookMetadata):
+            payload = {
+                "reading_status": metadata_value.reading_status,
+                "tags": metadata_value.tags,
+                "genres": metadata_value.genres,
+            }
+        else:
+            payload = {"reading_status": None, "tags": [], "genres": []}
+        return metadata_service.metadata_json(
+            metadata_service.sanitize_metadata(payload)
+        )
 
     conn.executemany(
         (
@@ -118,14 +134,19 @@ def insert_books(
     )
 
 
-def list_books(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+def list_books(
+    conn: sqlite3.Connection, user_id: int | None = None
+) -> list[sqlite3.Row]:
     previous_row_factory = conn.row_factory
     try:
         conn.row_factory = sqlite3.Row
-        cursor = conn.execute(
-            "SELECT id, title, author, isbn, notes, metadata "
-            "FROM books ORDER BY id DESC"
-        )
+        query = "SELECT id, title, author, isbn, notes, metadata FROM books"
+        params: list[object] = []
+        if user_id is not None:
+            query += " WHERE user_id = ?"
+            params.append(user_id)
+        query += " ORDER BY id DESC"
+        cursor = conn.execute(query, tuple(params))
         return cursor.fetchall()
     finally:
         conn.row_factory = previous_row_factory

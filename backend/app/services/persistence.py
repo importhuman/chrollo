@@ -16,15 +16,19 @@ def persist_detection_success(
     model: str,
     raw_json: str,
     result: DetectionResult,
+    *,
+    user_id: int = 1,
 ) -> int:
     db_path = config.get_db_path()
     stored_path = copy_image_to_uploads(original_image_path, config.get_uploads_dir())
 
     with connect(db_path) as conn:
-        image_id = insert_image(conn, stored_path)
-        detection_id = insert_detection(conn, image_id, model, raw_json)
+        image_id = insert_image(conn, stored_path, user_id=user_id)
+        detection_id = insert_detection(
+            conn, image_id, model, raw_json, user_id=user_id
+        )
         filtered_books = _filter_empty_books(result.books)
-        insert_books(conn, detection_id, filtered_books)
+        insert_books(conn, detection_id, filtered_books, user_id=user_id)
 
     return detection_id
 

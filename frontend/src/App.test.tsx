@@ -13,11 +13,37 @@ const mockBooks = [
     title: 'The Fellowship of the Ring',
     author: 'J.R.R. Tolkien',
     metadata: {
-      status: 'reading',
+      reading_status: 'reading',
       tags: [],
+      genres: [],
     },
   },
 ]
+
+const metadataVocabularyPayload = {
+  reading_statuses: { defaults: ['reading', 'to read'], custom: [] },
+  genres: { defaults: ['fiction'], custom: [] },
+}
+
+const createResponse = (value: unknown) =>
+  new Response(JSON.stringify(value), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+const stubAuthAwareFetch = (
+  handler: (url: string, init?: RequestInit | undefined) => Response | Promise<Response>,
+) =>
+  vi.fn().mockImplementation((url, init) => {
+    const resolvedUrl = typeof url === 'string' ? url : url.toString()
+    if (resolvedUrl === '/api/auth/me') {
+      return Promise.resolve(createResponse({ status: 'authenticated', message: 'Session valid' }))
+    }
+    if (resolvedUrl === '/api/metadata/vocabulary') {
+      return Promise.resolve(createResponse(metadataVocabularyPayload))
+    }
+    return handler(resolvedUrl, init)
+  })
 
 describe('App', () => {
   afterEach(() => {
@@ -42,6 +68,21 @@ describe('App', () => {
       </StrictMode>,
     )
 
+  it('shows the login screen when unauthenticated', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+    expect(await screen.findByRole('heading', { name: /sign in to chrollo/i })).toBeInTheDocument()
+  })
+
   it('renders the chat hero copy', () => {
     renderApp()
     expect(screen.getByRole('heading', { name: /how can i help you today\?/i })).toBeInTheDocument()
@@ -51,12 +92,7 @@ describe('App', () => {
     const user = userEvent.setup()
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: async () => [],
-        } as Response),
-      ),
+      stubAuthAwareFetch(() => Promise.resolve(createResponse([]))),
     )
 
     renderApp()
@@ -71,12 +107,7 @@ describe('App', () => {
     const user = userEvent.setup()
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: async () => [],
-        } as Response),
-      ),
+      stubAuthAwareFetch(() => Promise.resolve(createResponse([]))),
     )
 
     renderApp()
@@ -86,12 +117,7 @@ describe('App', () => {
   })
 
   it('uses focus-visible styling on interactive form controls', async () => {
-    const fetchStub = vi.fn(() =>
-      Promise.resolve({
-        ok: true,
-        json: async () => [],
-      } as Response),
-    )
+    const fetchStub = vi.fn(() => Promise.resolve(createResponse([])))
     vi.stubGlobal('fetch', fetchStub)
 
     renderApp()
@@ -107,12 +133,7 @@ describe('App', () => {
   })
 
   it('uses app-controlled tooltip metadata instead of native title for attachments', async () => {
-    const fetchStub = vi.fn(() =>
-      Promise.resolve({
-        ok: true,
-        json: async () => [],
-      } as Response),
-    )
+    const fetchStub = stubAuthAwareFetch(() => Promise.resolve(createResponse([])))
     vi.stubGlobal('fetch', fetchStub)
 
     renderApp()
@@ -129,12 +150,7 @@ describe('App', () => {
   it('fetches and renders books', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: async () => mockBooks,
-        } as Response),
-      ),
+      stubAuthAwareFetch(() => Promise.resolve(createResponse(mockBooks))),
     )
 
     renderApp()
@@ -146,17 +162,15 @@ describe('App', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url) => {
-        if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
         if (url === '/api/conversations') {
-          return Promise.resolve({
-            ok: true,
-            json: async () => [{ id: 'conv-1', last_active: '2026-02-06T14:00:00Z' }],
-          })
+          return Promise.resolve(
+            createResponse([{ id: 'conv-1', last_active: '2026-02-06T14:00:00Z' }]),
+          )
         }
         if (url === '/api/conversations/conv-1') {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
+          return Promise.resolve(
+            createResponse({
               conversation_id: 'conv-1',
               messages: [
                 { role: 'user', content: 'Hello' },
@@ -165,9 +179,9 @@ describe('App', () => {
               tool_logs: [],
               expires_at: '2026-02-07T14:00:00Z',
             }),
-          })
+          )
         }
-        return Promise.resolve({ ok: true, json: async () => ({}) })
+        return Promise.resolve(createResponse({}))
       }),
     )
 
@@ -180,15 +194,12 @@ describe('App', () => {
   })
 
   it('loads the conversation list only once in strict mode', async () => {
-    const fetchStub = vi.fn().mockImplementation((url) => {
-      if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
       if (url === '/api/conversations') {
-        return Promise.resolve({
-          ok: true,
-          json: async () => [],
-        })
+        return Promise.resolve(createResponse([]))
       }
-      return Promise.resolve({ ok: true, json: async () => ({}) })
+      return Promise.resolve(createResponse({}))
     })
     vi.stubGlobal('fetch', fetchStub)
 
@@ -204,12 +215,11 @@ describe('App', () => {
 
   it('performs a scan and shows review button', async () => {
     const user = userEvent.setup()
-    const fetchStub = vi.fn().mockImplementation((url) => {
-      if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
       if (url === '/api/assistant')
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
+        return Promise.resolve(
+          createResponse({
             draft_id: 'd1',
             conversation_id: 'c1',
             messages: [
@@ -218,8 +228,8 @@ describe('App', () => {
             ],
             books: [{ title: 'New Book', author: 'New Author' }],
           }),
-        })
-      return Promise.resolve({ ok: true, json: async () => ({}) })
+        )
+      return Promise.resolve(createResponse({}))
     })
     vi.stubGlobal('fetch', fetchStub)
 
@@ -263,11 +273,10 @@ describe('App', () => {
       tool_logs: [],
     }
 
-    const fetchStub = vi.fn().mockImplementation((url) => {
-      if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
-      if (url === '/api/assistant')
-        return Promise.resolve({ ok: true, json: async () => assistantResponse })
-      return Promise.resolve({ ok: true, json: async () => ({}) })
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      if (url === '/api/assistant') return Promise.resolve(createResponse(assistantResponse))
+      return Promise.resolve(createResponse({}))
     })
     vi.stubGlobal('fetch', fetchStub)
 
@@ -291,22 +300,22 @@ describe('App', () => {
 
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation((url, init) => {
-        if (url === '/api/books') return Promise.resolve({ ok: true, json: async () => [] })
+      stubAuthAwareFetch((url, init) => {
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
         if (url === '/api/assistant')
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
+          return Promise.resolve(
+            createResponse({
               draft_id: 'd1',
               messages: [{ role: 'assistant', content: 'review me' }],
               books: [{ title: 'Old Title', author: 'Old Author' }],
             }),
-          })
+          )
         if (url.includes('/persist')) {
-          persistedBooks = JSON.parse(init.body).books
-          return Promise.resolve({ ok: true, json: async () => ({}) })
+          const payload = typeof init?.body === 'string' ? init.body : '{}'
+          persistedBooks = JSON.parse(payload).books
+          return Promise.resolve(createResponse({}))
         }
-        return Promise.resolve({ ok: true, json: async () => ({}) })
+        return Promise.resolve(createResponse({}))
       }),
     )
 
@@ -340,5 +349,10 @@ describe('App', () => {
     })
 
     expect(persistedBooks[0].title).toBe('Fresh Title')
+    expect(persistedBooks[0].metadata).toEqual({
+      reading_status: null,
+      tags: [],
+      genres: [],
+    })
   })
 })

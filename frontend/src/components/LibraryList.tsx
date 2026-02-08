@@ -1,5 +1,5 @@
 import type { BookRow } from '../api'
-import type { LoadStatus } from '../types'
+import type { BookMetadata, LoadStatus } from '../types'
 
 type Props = {
   books: BookRow[]
@@ -66,9 +66,13 @@ export default function LibraryList({ books, status, error }: Props) {
 
         <div className="grid gap-3">
           {books.map((book, idx) => {
-            const metadata = book.metadata ?? {}
-            const statusLabel = typeof metadata.status === 'string' ? metadata.status : undefined
-            const tags = Array.isArray(metadata.tags) ? metadata.tags : []
+            const metadata: BookMetadata = book.metadata ?? {
+              reading_status: null,
+              tags: [],
+              genres: [],
+            }
+            const statusLabel = metadata.reading_status ?? undefined
+            const tags = metadata.tags ?? []
 
             return (
               <div

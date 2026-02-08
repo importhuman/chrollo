@@ -1,7 +1,13 @@
 from datetime import datetime
-from typing import Any
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
+
+
+class BookMetadata(BaseModel):
+    reading_status: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    genres: list[str] = Field(default_factory=list)
 
 
 class Book(BaseModel):
@@ -10,7 +16,7 @@ class Book(BaseModel):
     author: str
     isbn: str | None = None
     notes: str | None = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
+    metadata: BookMetadata = Field(default_factory=BookMetadata)
 
 
 class DetectionResult(BaseModel):
@@ -44,3 +50,64 @@ class AssistantResponse(BaseModel):
     messages: list[dict[str, str]] = Field(default_factory=list)
     books: list[Book] = Field(default_factory=list)
     tool_logs: list[AssistantToolLog] = Field(default_factory=list)
+
+
+class SignupRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class VerifyRequest(BaseModel):
+    token: str
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str
+    password: str
+    confirm_password: str
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str
+    confirm_password: str
+
+
+class RevokeSessionRequest(BaseModel):
+    revoke_token: str
+
+
+class AuthStatusResponse(BaseModel):
+    status: Literal[
+        "pending_verification",
+        "authenticated",
+        "verified",
+        "check_email",
+        "invalid_credentials",
+        "max_sessions",
+    ]
+    message: str | None = None
+    verification_token: str | None = None
+    verification_url: str | None = None
+    reset_token: str | None = None
+    reset_url: str | None = None
+    revoke_token: str | None = None
+
+
+class MetadataVocabularyEntry(BaseModel):
+    defaults: list[str]
+    custom: list[str]
+
+
+class MetadataVocabularyResponse(BaseModel):
+    reading_statuses: MetadataVocabularyEntry
+    genres: MetadataVocabularyEntry

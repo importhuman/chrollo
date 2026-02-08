@@ -14,6 +14,7 @@ DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
 DEFAULT_VERIFICATION_TTL_SECONDS = 60 * 60 * 24
 DEFAULT_RESET_TTL_SECONDS = 60 * 30
 DEFAULT_FRONTEND_BASE_URL = "http://localhost:5173"
+DEFAULT_SECURE_COOKIES = False
 
 
 def get_db_path() -> str:
@@ -79,3 +80,11 @@ def get_allowed_tools() -> set[str]:
 
 def get_assistant_model() -> str:
     return os.environ.get("CHROLLO_ASSISTANT_MODEL", DEFAULT_ASSISTANT_MODEL)
+
+
+def get_secure_cookies() -> bool:
+    raw = os.environ.get("CHROLLO_SECURE_COOKIES")
+    if raw is not None:
+        return raw.strip().lower() in {"1", "true", "yes"}
+    env = os.environ.get("CHROLLO_ENV", "").lower()
+    return env == "production" or DEFAULT_SECURE_COOKIES
