@@ -56,8 +56,7 @@ Expected: all checks pass (if not, stop and ask before proceeding).
 
 **Step 6: Update PROGRESS + roadmap checklist, then commit**
 
-Run: `git add PROGRESS.md docs/plans/2026-01-23/library-organizer-roadmap.md README.md AGENTS.md Makefile package.json bun.lockb`
-If `package-lock.json`, `npm-shrinkwrap.json`, or `node_modules` exist, delete them before staging; include their deletions in this commit.
+Run: `git add PROGRESS.md docs/plans/2026-01-23/library-organizer-roadmap.md`
 Commit: `git commit -m "docs: note phase 5 worktree setup"`
 
 ---
