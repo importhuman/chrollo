@@ -185,7 +185,7 @@ def list_conversations(
     for path in conversations_dir.glob("*.json"):
         try:
             state = _read_state(path)
-        except (json.JSONDecodeError, KeyError, ValueError):
+        except json.JSONDecodeError, KeyError, ValueError:
             path.unlink(missing_ok=True)
             continue
 

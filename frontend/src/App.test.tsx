@@ -92,10 +92,7 @@ describe('App', () => {
         json: async () => [],
       } as Response),
     )
-    vi.stubGlobal(
-      'fetch',
-      fetchStub,
-    )
+    vi.stubGlobal('fetch', fetchStub)
 
     renderApp()
     await waitFor(() => expect(fetchStub).toHaveBeenCalled())
@@ -116,10 +113,7 @@ describe('App', () => {
         json: async () => [],
       } as Response),
     )
-    vi.stubGlobal(
-      'fetch',
-      fetchStub,
-    )
+    vi.stubGlobal('fetch', fetchStub)
 
     renderApp()
     await waitFor(() => expect(fetchStub).toHaveBeenCalled())
@@ -156,9 +150,7 @@ describe('App', () => {
         if (url === '/api/conversations') {
           return Promise.resolve({
             ok: true,
-            json: async () => [
-              { id: 'conv-1', last_active: '2026-02-06T14:00:00Z' },
-            ],
+            json: async () => [{ id: 'conv-1', last_active: '2026-02-06T14:00:00Z' }],
           })
         }
         if (url === '/api/conversations/conv-1') {
@@ -203,7 +195,9 @@ describe('App', () => {
     renderStrictApp()
 
     await waitFor(() => {
-      const conversationListCalls = fetchStub.mock.calls.filter((call) => call[0] === '/api/conversations')
+      const conversationListCalls = fetchStub.mock.calls.filter(
+        (call) => call[0] === '/api/conversations',
+      )
       expect(conversationListCalls).toHaveLength(1)
     })
   })

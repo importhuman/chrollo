@@ -482,7 +482,7 @@ it('renders auth routes and submits basic forms', async () => {
 
 **Step 2: Run tests to confirm failure**
 
-Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Run: `make check`
 Expected: FAIL
 
 **Step 3: Implement minimal UI**
@@ -494,7 +494,7 @@ Expected: FAIL
 
 **Step 4: Re-run tests**
 
-Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Run: `make check`
 Expected: PASS
 
 **Step 5: Update PROGRESS + roadmap checklist, then commit**
@@ -524,7 +524,7 @@ it('shows loading, error, and success states on auth screens', async () => {
 
 **Step 2: Run tests to confirm failure**
 
-Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Run: `make check`
 Expected: FAIL
 
 **Step 3: Polish UI**
@@ -535,7 +535,7 @@ Expected: FAIL
 
 **Step 4: Re-run tests**
 
-Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Run: `make check`
 Expected: PASS
 
 **Step 5: Update PROGRESS + roadmap checklist, then commit**
@@ -677,7 +677,7 @@ it('shows verification in-progress and completion messages', async () => {
 **Step 2: Run tests to confirm failure**
 
 Run: `uv run pytest backend/tests/test_enrichment.py -v`
-Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Run: `make check`
 Expected: FAIL
 
 **Step 3: Add enrichment + verification endpoints**
@@ -696,7 +696,7 @@ Use FastAPI background tasks or in-process queue to avoid blocking the scan resp
 **Step 5: Re-run tests**
 
 Run: `uv run pytest backend/tests/test_enrichment.py -v`
-Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Run: `make check`
 Expected: PASS
 
 **Step 6: Update PROGRESS + roadmap checklist, then commit**
@@ -787,7 +787,7 @@ it('switches between unified/assistant/library panes', async () => {
 
 **Step 2: Run tests to confirm failure**
 
-Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Run: `make check`
 Expected: FAIL
 
 **Step 3: Add view selector state + sidebar tabs**
@@ -802,7 +802,7 @@ Expected: FAIL
 
 **Step 5: Re-run tests**
 
-Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Run: `make check`
 Expected: PASS
 
 **Step 6: Update PROGRESS + roadmap checklist, then commit**

@@ -1,6 +1,6 @@
 .PHONY: help install lint format test check type-check \
 	backend-install backend-lint backend-format backend-test backend-dev \
-	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-prod frontend-typecheck \
+	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-build frontend-prod frontend-typecheck \
 	db-init clean
 
 # Default target
@@ -17,12 +17,13 @@ help:
 	@echo "  backend-format   Format backend with uvx ruff"
 	@echo "  backend-test     Run backend pytest suite"
 	@echo "  backend-dev      Run backend FastAPI server with reload"
-	@echo "  frontend-install Install frontend dependencies (npm install)"
-	@echo "  frontend-lint    Lint frontend with npm run lint (skips if missing)"
+	@echo "  frontend-install Install frontend dependencies (bun install)"
+	@echo "  frontend-lint    Lint frontend with bun run lint (skips if missing)"
 	@echo "  frontend-format  Format frontend with Prettier"
-	@echo "  frontend-test    Run frontend tests with npm run test"
+	@echo "  frontend-test    Run frontend tests with bun run test"
 	@echo "  frontend-typecheck Run TypeScript compiler checks"
 	@echo "  frontend-dev     Start Vite dev server"
+	@echo "  frontend-build   Build frontend production bundle"
 	@echo "  frontend-prod    Build and serve production bundle locally"
 	@echo "  db-init          Initialize the SQLite database"
 	@echo "  clean            Remove temporary build artifacts"
@@ -37,10 +38,11 @@ test: backend-test frontend-test
 
 type-check: frontend-typecheck
 
-check: lint type-check test
+check: format lint type-check test
 
 BACKEND_DIR := backend
 FRONTEND_DIR := frontend
+BUN ?= $(HOME)/.bun/bin/bun
 
 backend-install:
 	uv sync
@@ -60,35 +62,35 @@ backend-test-integration:
 
 frontend-install:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		bun --cwd "$(FRONTEND_DIR)" install; \
+		"$(BUN)" install --cwd "$(FRONTEND_DIR)"; \
 	else \
 		echo "Skipping frontend-install: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-lint:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		bun --cwd "$(FRONTEND_DIR)" run lint; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" lint; \
 	else \
 		echo "Skipping frontend-lint: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-format:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		bun --cwd "$(FRONTEND_DIR)" run format; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" format; \
 	else \
 		echo "Skipping frontend-format: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-test:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		bun --cwd "$(FRONTEND_DIR)" run test -- --run; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" test -- --run; \
 	else \
 		echo "Skipping frontend-test: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-typecheck:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		bun --cwd "$(FRONTEND_DIR)" run type-check; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" type-check; \
 	else \
 		echo "Skipping frontend-typecheck: $(FRONTEND_DIR) directory does not exist."; \
 	fi
@@ -98,14 +100,21 @@ backend-dev:
 
 frontend-dev:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		bun --cwd "$(FRONTEND_DIR)" run dev; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" dev; \
 	else \
 		echo "Skipping frontend-dev: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
+frontend-build:
+	@if [ -d "$(FRONTEND_DIR)" ]; then \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" build; \
+	else \
+		echo "Skipping frontend-build: $(FRONTEND_DIR) directory does not exist."; \
+	fi
+
 frontend-prod:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		bun --cwd "$(FRONTEND_DIR)" run build && bun --cwd "$(FRONTEND_DIR)" run preview; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" build && "$(BUN)" run --cwd "$(FRONTEND_DIR)" preview; \
 	else \
 		echo "Skipping frontend-prod: $(FRONTEND_DIR) directory does not exist."; \
 	fi
