@@ -135,7 +135,7 @@
 - [x] Task 12: Unified Makefile & README for frontend
 - [x] Task 13: Full verification pass
 
-- [x] Phase 4: Verification & Polished UI
+### [x] Phase 4: Verification & Polished UI
 - [x] Task 0: Worktree + baseline verification
 - [x] Task 1: PoC for enrichment + ISBN detection
 - [x] Task 2: Conversation state + TTL enforcement
@@ -150,7 +150,7 @@
 - [x] Task 0: Worktree setup + Bun migration
 - [x] Task 1: Multi-user tables + user_id ownership columns
 - [x] Task 2: Auth config + Argon2 hashing helpers
-- [ ] Task 3: Auth DAL (users/sessions/tokens)
+- [x] Task 3: Auth DAL (users/sessions/tokens)
 - [ ] Task 4: Auth API endpoints + schemas
 - [ ] Task 4b: Frontend auth screens (minimal)
 - [ ] Task 4c: Frontend auth screens (polish)

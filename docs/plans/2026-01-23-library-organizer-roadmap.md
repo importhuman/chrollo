@@ -33,7 +33,7 @@ This document outlines the phased development plan for the Chrollo library organ
 ### Phase 5 Checklist
 - [x] Task 0: Worktree setup + Bun migration
 - [x] Task 1: Multi-user tables + user_id ownership columns
-- [ ] Task 2: Auth config + Argon2 hashing helpers
+- [x] Task 2: Auth config + Argon2 hashing helpers
 - [x] Task 3: Auth DAL (users/sessions/tokens)
 - [ ] Task 4: Auth API endpoints + schemas
 - [ ] Task 4b: Frontend auth screens (minimal)
