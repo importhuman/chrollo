@@ -2,7 +2,7 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** Deliver multi-user authentication, strict metadata + enrichment flow updates, UI view switching, assistant tooling expansion, and follow-on rate limiting/observability.
+**Goal:** Deliver multi-user authentication (email verification required before first login), strict metadata + enrichment flow updates, UI view switching, assistant tooling expansion, and follow-on rate limiting/observability.
 
 **Architecture:** Add user/session/token tables in SQLite with a clean schema reset, secure password hashing with Argon2 + per-user salt + pepper (pepper in `.env`), and auth-gated APIs. Persist user-scoped drafts/conversations in per-user directories, enrich books asynchronously after scans, and fetch covers post-save. Serve cover images via static mounts so the frontend can build direct URLs. Update the frontend to include an auth gate, view selector tabs, and icon/list library modes.
 
@@ -221,6 +221,9 @@ def get_session_ttl_seconds() -> int:
     ...
 ```
 
+All TTLs should be configurable via environment variables so deployment can change them without code updates. Keep defaults as above.
+Email links should use a frontend base URL from environment configuration (configurable via env).
+
 **Step 4: Implement Argon2 helpers**
 
 Create `backend/app/services/auth.py`:
@@ -318,6 +321,20 @@ def create_session(conn, *, user_id: int, token: str, expires_at: str) -> Sessio
 
 Add lookup helpers for user by email, session by token, verify/reset tokens, and a delete_session function.
 
+Session limits:
+- Allow multiple concurrent sessions per user, but cap at 4 active sessions.
+- If cap is hit, do not create a session; return 409 with a message about maximum concurrent logins and prompt to revoke the oldest session to continue.
+
+Email uniqueness rules:
+- Treat emails as case-insensitive for uniqueness.
+- Strip `+tag` suffixes (e.g., `a+b@c.com` should be treated as `a@c.com`) when checking for uniqueness.
+- Normalize on write and store the normalized email for enforcing uniqueness.
+- Store only the normalized email (no separate raw email column).
+
+ISBN normalization:
+- Strip spaces and hyphens and uppercase any trailing `X` before storing.
+- Apply normalization at the DB write boundary only.
+
 **Step 4: Re-run tests**
 
 Run: `uv run pytest backend/tests/test_users_service.py -v`
@@ -375,14 +392,51 @@ In `backend/app/main.py`, add:
 - `POST /api/auth/signup`
 - `POST /api/auth/login`
 - `POST /api/auth/logout`
+- `POST /api/auth/sessions/revoke-oldest`
 - `POST /api/auth/verify`
 - `POST /api/auth/password-reset`
 - `POST /api/auth/password-reset/confirm`
+- `POST /api/auth/password-change`
+
+Password reset flow:
+- Unauthenticated users can request a password reset.
+- Email contains a link that redirects to a frontend password reset screen.
+- User enters new password + confirmation on that screen.
+- Only then update the stored password hash in the DB.
+
+Password change flow:
+- Requires existing session.
+- Require current password and new password + confirmation.
+- Verify current password hash before updating.
+- Keep other sessions valid after password change.
 
 Each endpoint should:
 - hash passwords with Argon2 + pepper
 - create verification/reset tokens stored as token hashes
+- require email verification before first login (unverified accounts should not receive a session)
 - set an HttpOnly session cookie on login
+- set `SameSite=Lax` and `Secure` only when HTTPS/production
+- Use generic responses to avoid account enumeration (e.g., login returns "invalid credentials" without revealing email existence; reset requests always return a generic "check your email" message).
+- Enforce password rules: minimum 8 characters, no complexity requirements.
+
+Session revocation:
+- When login fails with a 409 cap error, return a short-lived revoke token.
+- Revoke token TTL: 15 minutes.
+- The client calls `POST /api/auth/sessions/revoke-oldest` with that revoke token to revoke the oldest session, then retries login.
+
+Token rules:
+- Verification/reset tokens are single-use and deleted after successful verify/reset.
+- Allow issuing a new token only if the previous token has expired.
+- If a request arrives before expiry, return 429 with a gentle "check your email" message (also shown in UI).
+
+Verification flow:
+- Verification link opens a frontend screen.
+- Frontend calls `/api/auth/verify`.
+- Verify endpoint should return a response that lets the frontend show "successfully logged in" without forcing a manual login again (session should be established on verify).
+
+Token transport:
+- Email links should use query parameters (e.g., `/auth/verify?token=...`, `/auth/reset/confirm?token=...`).
+- Frontend should POST the token in the request body, then immediately clear the URL via `history.replaceState`.
 
 **Step 5: Run API tests**
 
@@ -393,6 +447,101 @@ Expected: PASS
 
 Run: `git add backend/app/schemas.py backend/app/main.py backend/tests/test_api.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
 Commit: `git commit -m "feat: add auth endpoints"`
+
+---
+
+### Task 4b: Frontend auth screens (minimal)
+
+**Files:**
+- Modify: `frontend/src/App.tsx`
+- Modify: `frontend/src/routes/...` (as needed)
+- Create: `frontend/src/components/auth/SignupScreen.tsx`
+- Create: `frontend/src/components/auth/LoginScreen.tsx`
+- Create: `frontend/src/components/auth/VerifyScreen.tsx`
+- Create: `frontend/src/components/auth/ResetRequestScreen.tsx`
+- Create: `frontend/src/components/auth/ResetConfirmScreen.tsx`
+- Modify: `frontend/src/App.test.tsx`
+
+**Routes (proposed defaults):**
+- `/auth/signup`
+- `/auth/login`
+- `/auth/verify`
+- `/auth/reset`
+- `/auth/reset/confirm`
+
+**Additional UI:**
+- Minimal change-password UI (placement TBD; dedicated screen likely later).
+
+**Step 1: Add failing UI tests for auth flows**
+
+```tsx
+it('renders auth routes and submits basic forms', async () => {
+  // minimal form interactions for signup/login/reset
+})
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Expected: FAIL
+
+**Step 3: Implement minimal UI**
+
+- Add basic forms for signup/login/reset request/reset confirm with validation for required fields.
+- Verify screen calls `/api/auth/verify` and should set the session, then show "successfully logged in".
+- Reset confirm screen requires new password + confirmation before calling `/api/auth/password-reset/confirm`.
+- Add a minimal change-password form that calls `/api/auth/password-change` (location TBD).
+
+**Step 4: Re-run tests**
+
+Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Expected: PASS
+
+**Step 5: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add frontend/src/App.tsx frontend/src/components/auth/SignupScreen.tsx frontend/src/components/auth/LoginScreen.tsx frontend/src/components/auth/VerifyScreen.tsx frontend/src/components/auth/ResetRequestScreen.tsx frontend/src/components/auth/ResetConfirmScreen.tsx frontend/src/App.test.tsx PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: add minimal auth screens"`
+
+---
+
+### Task 4c: Frontend auth screens (polish)
+
+**Files:**
+- Modify: `frontend/src/components/auth/SignupScreen.tsx`
+- Modify: `frontend/src/components/auth/LoginScreen.tsx`
+- Modify: `frontend/src/components/auth/VerifyScreen.tsx`
+- Modify: `frontend/src/components/auth/ResetRequestScreen.tsx`
+- Modify: `frontend/src/components/auth/ResetConfirmScreen.tsx`
+- Modify: `frontend/src/App.test.tsx`
+
+**Step 1: Add tests for polished UI states**
+
+```tsx
+it('shows loading, error, and success states on auth screens', async () => {
+  // assert visual states and messaging
+})
+```
+
+**Step 2: Run tests to confirm failure**
+
+Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Expected: FAIL
+
+**Step 3: Polish UI**
+
+- Match overall app layout and visual language (fonts, spacing, colors, buttons) and use available design skills to elevate UI while preserving core styling.
+- Add loading, error, and success states across screens.
+- Ensure mobile responsiveness.
+
+**Step 4: Re-run tests**
+
+Run: `npm --prefix frontend run test -- --run App.test.tsx`
+Expected: PASS
+
+**Step 5: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add frontend/src/components/auth/SignupScreen.tsx frontend/src/components/auth/LoginScreen.tsx frontend/src/components/auth/VerifyScreen.tsx frontend/src/components/auth/ResetRequestScreen.tsx frontend/src/components/auth/ResetConfirmScreen.tsx frontend/src/App.test.tsx PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: polish auth screens"`
 
 ---
 
@@ -433,6 +582,11 @@ def require_user(request: Request) -> AuthenticatedUser:
 
 In `main.py`, apply `Depends(require_user)` to every user-owned endpoint (`/api/books`, `/api/assistant`, `/api/chat`, `/api/drafts/...`, `/api/conversations...`).
 
+Session TTL:
+- Use sliding expiration (extend session expiry on activity).
+- Extend when remaining TTL is under 1 hour.
+- Extend by the default session TTL duration.
+
 **Step 4: Scope storage + queries by user_id**
 
 - Add `user_id` arguments to `persist_detection_success`, `list_books`, `create_draft`, `load_draft`, `create_conversation`, and `list_conversations`.
@@ -447,6 +601,46 @@ Expected: PASS
 
 Run: `git add backend/app/middleware/auth.py backend/app/main.py backend/app/services/persistence.py backend/app/services/library.py backend/app/services/drafts.py backend/app/services/conversations.py backend/tests/test_api.py backend/tests/test_library_service.py PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
 Commit: `git commit -m "feat: enforce auth and user scoping"`
+
+---
+
+### Task 5b: Strict metadata rules + UI options [NEEDS DETAILS]
+
+**Metadata keys (strict allowlist):**
+- `reading_status: string`
+  - Defaults: `reading`, `to read`, `read`, `abandoned`
+  - Users can add custom values; UI should show defaults + custom values seen for that user.
+- `tags: string[]`
+- `genres: string[]` (defaults + allow custom values)
+  - Defaults: `fiction`, `non-fiction`, `science fiction`, `fantasy`, `adventure`, `mystery`, `thriller`, `romance`, `historical`, `biography`, `self-help`, `business`, `philosophy`, `poetry`, `young adult`, `children`, `graphic novel`, `essay`, `memoir`, `horror`, `classic`
+
+**Step 1: Define metadata validation + normalization rules**
+
+- Only allow the keys above; strip unknown keys on write.
+- Validate types strictly: `reading_status` string; `tags` and `genres` arrays of strings.
+- Preserve empty lists as `[]` and omit missing keys if not provided.
+
+**Step 2: Persist and surface custom values (per user)**
+
+- Derive per-user custom `reading_status` and `genres` values from existing book metadata (no dedicated table).
+- Include values from all books (no filtering by status).
+- Ensure UI can fetch defaults + custom values for dropdowns.
+
+**Step 3: Implement backend enforcement + UI support**
+
+- Enforce metadata validation on save/update.
+- Expose endpoints or embed allowed values in existing responses for the UI.
+- Update UI forms to use dropdowns for `reading_status` and `genres`, and multi-value inputs for `tags`.
+
+**Step 4: Tests**
+
+- Add backend tests for metadata validation and unknown key stripping.
+- Add frontend tests for dropdown options and submission payloads.
+
+**Step 5: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add <paths> PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+Commit: `git commit -m "feat: enforce strict metadata"`
 
 ---
 
@@ -490,6 +684,7 @@ Expected: FAIL
 
 - `POST /api/drafts/{draft_id}/verify` to enqueue verification.
 - `GET /api/drafts/{draft_id}/verify` to read status + enriched book list + change summary.
+- Do not persist diff details; only return a summary string and the enriched list.
 
 Use FastAPI background tasks or in-process queue to avoid blocking the scan response.
 
@@ -545,6 +740,9 @@ def cover_path(covers_dir: str, isbn: str) -> Path:
 ```
 
 In `enrichment.py`, add a `fetch_cover(isbn, covers_dir)` that checks for existing file, otherwise downloads it.
+Use Open Library Covers API as the source.
+If the cover request returns 404, store a JSON marker to avoid retries and expire the marker after 14 days.
+Store the marker file alongside the `.jpg` in the same directory.
 
 **Step 4: Trigger cover fetch after save**
 
@@ -554,6 +752,8 @@ In `enrichment.py`, add a `fetch_cover(isbn, covers_dir)` that checks for existi
 **Step 5: Expose cover access via static mount (auth-gated)**
 
 - Mount `StaticFiles` at `/covers` pointing to the covers directory and wrap it with the login middleware so unauthenticated users cannot fetch covers.
+- Add a guard to block non-`.jpg` requests under `/covers` and return a placeholder image (status 200).
+- Placeholder image should be bundled in the backend (static asset).
 - Frontend should build URLs as `/covers/${isbn}.jpg` and fall back to a placeholder on 404.
 
 **Step 6: Run tests**
@@ -636,6 +836,17 @@ Expected: FAIL
 **Step 3: Implement tool registry**
 
 - Add CRUD, duplicate detection, and export functions in `backend/app/services/tools.py`, reusing the existing library service functions (avoid duplicating logic used by the frontend).
+- Export should be JSON only.
+- Export should include only library data (no tool logs or messages).
+- Export payload schema to be finalized (details required); for now assume top-level `{ books: [...] }`.
+- Export must be scoped to the logged-in user's library.
+- ALL actions and APIs are strictly bounded to the logged-in user.
+- Duplicate detection criteria (deterministic only): ISBN exact match OR title+author case-insensitive match. Fuzzy matching can be handled by the LLM outside of the tool.
+- Append tool execution details to the per-conversation `tool_logs` so conversation files remain the authoritative log for now.
+- CRUD tools should support partial updates (patch semantics) for book records.
+- For patch semantics, only update fields that are explicitly present and non-null; ignore nulls.
+- Exception: title cannot be set to null; author and isbn may be set to null (explicitly clears).
+- For array metadata (`tags`, `genres`), patch updates should replace the full array when provided.
 - Update `assistant.py` to call them based on tool name and capture logs.
 - Update `config.get_allowed_tools()` defaults to include new tool names.
 
@@ -674,6 +885,7 @@ Expected: FAIL
 **Step 3: Implement middleware + basic logging**
 
 - Add a simple in-memory per-user rate limiter (token bucket) in `rate_limit.py`.
+- For auth endpoints, also apply an IP-based limiter; unauthenticated endpoints should be IP-limited.
 - Emit structured logs for assistant requests + tool usage.
 - Add span-like timings using `time.monotonic()` in `assistant.py`.
 
