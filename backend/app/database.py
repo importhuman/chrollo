@@ -8,7 +8,17 @@ from typing import Iterable, Iterator
 
 from backend.app.schemas import Book
 
-REQUIRED_TABLES = frozenset({"images", "detections", "books"})
+REQUIRED_TABLES = frozenset(
+    {
+        "users",
+        "sessions",
+        "email_verification_tokens",
+        "password_reset_tokens",
+        "images",
+        "detections",
+        "books",
+    }
+)
 
 
 def _open_connection(db_path: str) -> sqlite3.Connection:
@@ -53,8 +63,11 @@ def db_has_required_tables(conn: sqlite3.Connection) -> bool:
     return REQUIRED_TABLES.issubset(tables)
 
 
-def insert_image(conn: sqlite3.Connection, stored_path: str) -> int:
-    cursor = conn.execute("INSERT INTO images (stored_path) VALUES (?)", (stored_path,))
+def insert_image(conn: sqlite3.Connection, stored_path: str, user_id: int) -> int:
+    cursor = conn.execute(
+        "INSERT INTO images (stored_path, user_id) VALUES (?, ?)",
+        (stored_path, user_id),
+    )
     return cursor.lastrowid
 
 
@@ -63,10 +76,11 @@ def insert_detection(
     image_id: int,
     model: str,
     raw_json: str,
+    user_id: int,
 ) -> int:
     cursor = conn.execute(
-        "INSERT INTO detections (image_id, model, raw_json) VALUES (?, ?, ?)",
-        (image_id, model, raw_json),
+        "INSERT INTO detections (image_id, model, raw_json, user_id) VALUES (?, ?, ?, ?)",
+        (image_id, model, raw_json, user_id),
     )
     return cursor.lastrowid
 
@@ -75,6 +89,7 @@ def insert_books(
     conn: sqlite3.Connection,
     detection_id: int,
     books: Iterable[Book],
+    user_id: int,
 ) -> None:
     def _metadata_json(book: Book) -> str:
         metadata = book.metadata or {}
@@ -86,7 +101,7 @@ def insert_books(
     conn.executemany(
         (
             "INSERT INTO books (detection_id, title, author, isbn, notes, "
-            "metadata) VALUES (?, ?, ?, ?, ?, ?)"
+            "metadata, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
         ),
         [
             (
@@ -96,6 +111,7 @@ def insert_books(
                 book.isbn,
                 book.notes,
                 _metadata_json(book),
+                user_id,
             )
             for book in books
         ],

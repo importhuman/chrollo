@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-08
+- [x] **Phase 5 – Task 1:** Added multi-user schema primitives (`users`, `sessions`, `email_verification_tokens`, `password_reset_tokens`) and `user_id` ownership columns/indexes for images/detections/books, then updated database helper signatures (`insert_image`, `insert_detection`, `insert_books`) plus tests to enforce user-scoped writes.
 - [x] **Phase 5 – Task 0:** Created the `phase-5` worktree, ran `make install` + `make check` (after a small assistant logging lint tweak), installed Bun, reran the frontend commands via `bun run lint`, `bun run test`, and `bun run dev -- --help`, swapped the Makefile/README/AGENTS references to Bun, removed the leftover `package-lock.json`/`node_modules`, and added the new `frontend/bun.lock`.
 
 ## 📅 Log: 2026-02-06
@@ -144,4 +145,11 @@
 - [x] Task 8: Testing, docs, and onboarding notes
 
 ### [ ] Phase 5: Multi-User & Security
-- [ ] Auth & User-isolated data
+- [x] Task 0: Worktree setup + Bun migration
+- [x] Task 1: Multi-user tables + user_id ownership columns
+- [ ] Task 2: Auth config + Argon2 hashing helpers
+- [ ] Task 3: Auth DAL (users/sessions/tokens)
+- [ ] Task 4: Auth API endpoints + schemas
+- [ ] Task 4b: Frontend auth screens (minimal)
+- [ ] Task 4c: Frontend auth screens (polish)
+- [ ] Task 5: Require auth and scope data by user
