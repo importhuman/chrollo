@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-08
+- [x] **Phase 5 – Task 3:** Added the auth data-access layer (`backend/app/services/users.py`) with normalized email lookups, session creation/listing, capped session enforcement, and verification/reset token helpers plus tests that drive the behavior (`backend/tests/test_users_service.py`, `uv run pytest backend/tests/test_users_service.py -v`).
 - [x] **Phase 5 – Task 2:** Added auth config knobs (password pepper, auth TTLs, frontend base URL), introduced `backend/app/services/auth.py` with Argon2 hash/verify + token/salt generators, added `argon2-cffi`, and covered behavior with new auth/config tests.
 - [x] **Phase 5 – Task 1:** Added multi-user schema primitives (`users`, `sessions`, `email_verification_tokens`, `password_reset_tokens`) and `user_id` ownership columns/indexes for images/detections/books, then updated database helper signatures (`insert_image`, `insert_detection`, `insert_books`) plus tests to enforce user-scoped writes.
 - [x] **Phase 5 – Task 0:** Created the `phase-5` worktree, ran `make install` + `make check` (after a small assistant logging lint tweak), installed Bun, reran the frontend commands via `bun run lint`, `bun run test`, and `bun run dev -- --help`, swapped the Makefile/README/AGENTS references to Bun, removed the leftover `package-lock.json`/`node_modules`, and added the new `frontend/bun.lock`.
