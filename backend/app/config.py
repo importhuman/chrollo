@@ -9,6 +9,11 @@ DEFAULT_ALLOWED_TOOLS = ("detect_books",)
 DEFAULT_CONVERSATIONS_DIR = Path("data/conversations")
 DEFAULT_CONVERSATION_TTL_SECONDS = 24 * 60 * 60
 DEFAULT_ASSISTANT_MODEL = "gemini/gemini-3-flash-preview"
+DEFAULT_PASSWORD_PEPPER = ""
+DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
+DEFAULT_VERIFICATION_TTL_SECONDS = 60 * 60 * 24
+DEFAULT_RESET_TTL_SECONDS = 60 * 30
+DEFAULT_FRONTEND_BASE_URL = "http://localhost:5173"
 
 
 def get_db_path() -> str:
@@ -33,6 +38,36 @@ def get_conversation_ttl_seconds() -> int:
         )
     except ValueError:  # pragma: no cover - defensive
         return DEFAULT_CONVERSATION_TTL_SECONDS
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, str(default)))
+    except ValueError:  # pragma: no cover - defensive
+        return default
+
+
+def get_password_pepper() -> str:
+    return os.environ.get("CHROLLO_PASSWORD_PEPPER", DEFAULT_PASSWORD_PEPPER)
+
+
+def get_session_ttl_seconds() -> int:
+    return _int_env("CHROLLO_SESSION_TTL_SECONDS", DEFAULT_SESSION_TTL_SECONDS)
+
+
+def get_verification_ttl_seconds() -> int:
+    return _int_env(
+        "CHROLLO_VERIFICATION_TTL_SECONDS",
+        DEFAULT_VERIFICATION_TTL_SECONDS,
+    )
+
+
+def get_reset_ttl_seconds() -> int:
+    return _int_env("CHROLLO_RESET_TTL_SECONDS", DEFAULT_RESET_TTL_SECONDS)
+
+
+def get_frontend_base_url() -> str:
+    return os.environ.get("CHROLLO_FRONTEND_BASE_URL", DEFAULT_FRONTEND_BASE_URL)
 
 
 def get_allowed_tools() -> set[str]:

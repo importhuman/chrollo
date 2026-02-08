@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+import secrets
+
+from argon2 import PasswordHasher
+
+from backend.app import config
+
+_hasher = PasswordHasher()
+
+
+def _pepper() -> str:
+    return config.get_password_pepper()
+
+
+def hash_password(password: str, *, salt: str) -> str:
+    return _hasher.hash(f"{password}{salt}{_pepper()}")
+
+
+def verify_password(password: str, hashed: str, *, salt: str) -> bool:
+    try:
+        return _hasher.verify(hashed, f"{password}{salt}{_pepper()}")
+    except Exception:
+        return False
+
+
+def generate_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def generate_salt() -> str:
+    return secrets.token_urlsafe(16)

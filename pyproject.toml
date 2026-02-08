@@ -9,6 +9,7 @@ dependencies = [
     "pydantic==2.12.5",
     "python-multipart==0.0.21",
     "python-dotenv==1.2.1",
+    "argon2-cffi>=25.1.0",
 ]
 
 [tool.ruff]
