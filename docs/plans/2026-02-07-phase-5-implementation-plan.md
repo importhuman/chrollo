@@ -48,9 +48,16 @@ Run: `make install`
 Run: `make check`
 Expected: all checks pass (if not, stop and ask before proceeding).
 
-**Step 5: Update PROGRESS + roadmap checklist, then commit**
+**Step 5: Migrate frontend tooling from npm/npx to Bun**
 
-Run: `git add PROGRESS.md docs/plans/2026-01-23-library-organizer-roadmap.md`
+- Convert every frontend `npm`/`npx` command (install/test/dev/build/type-check) to the equivalent `bun` command. Update `package.json` scripts, then replace runner references in `Makefile`, README, and `AGENTS.md` so Bun is the documented default.
+- Run `bun install`, `bun run lint`, `bun run test`, `bun run dev`, etc., to confirm functionality. Remove `package-lock.json`, `npm-shrinkwrap.json`, `node_modules`, and any npm-specific caches that are no longer required.
+- Document the cleanup (deleted lockfiles/folders) and the new Bun workflow before committing.
+
+**Step 6: Update PROGRESS + roadmap checklist, then commit**
+
+Run: `git add PROGRESS.md docs/plans/2026-01-23/library-organizer-roadmap.md README.md AGENTS.md Makefile package.json bun.lockb`
+If `package-lock.json`, `npm-shrinkwrap.json`, or `node_modules` exist, delete them before staging; include their deletions in this commit.
 Commit: `git commit -m "docs: note phase 5 worktree setup"`
 
 ---
