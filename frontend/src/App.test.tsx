@@ -83,13 +83,19 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: /sign in to chrollo/i })).toBeInTheDocument()
   })
 
-  it('renders the chat hero copy', () => {
+  it('renders the chat hero copy', async () => {
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch(() => Promise.resolve(createResponse([]))),
+    )
+
     renderApp()
-    expect(screen.getByRole('heading', { name: /how can i help you today\?/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /how can i help you today\?/i }),
+    ).toBeInTheDocument()
   })
 
   it('exposes accessible names for icon-only actions', async () => {
-    const user = userEvent.setup()
     vi.stubGlobal(
       'fetch',
       stubAuthAwareFetch(() => Promise.resolve(createResponse([]))),
@@ -97,39 +103,39 @@ describe('App', () => {
 
     renderApp()
 
-    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
-
-    expect(screen.getByRole('button', { name: /toggle theme/i })).toBeInTheDocument()
+    // Sidebar buttons have aria-labels and are always in the DOM regardless of collapsed state
+    expect(await screen.findByRole('button', { name: /toggle theme/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument()
   })
 
   it('exposes an explicit accessible name for creating a conversation', async () => {
-    const user = userEvent.setup()
     vi.stubGlobal(
       'fetch',
       stubAuthAwareFetch(() => Promise.resolve(createResponse([]))),
     )
 
     renderApp()
-    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
 
-    expect(screen.getByRole('button', { name: /start new conversation/i })).toBeInTheDocument()
+    // Sidebar buttons always have aria-labels regardless of collapsed state
+    expect(
+      await screen.findByRole('button', { name: /start new conversation/i }),
+    ).toBeInTheDocument()
   })
 
   it('uses focus-visible styling on interactive form controls', async () => {
-    const fetchStub = vi.fn(() => Promise.resolve(createResponse([])))
-    vi.stubGlobal('fetch', fetchStub)
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch(() => Promise.resolve(createResponse([]))),
+    )
 
     renderApp()
-    await waitFor(() => expect(fetchStub).toHaveBeenCalled())
 
-    const promptInput = screen.getByLabelText(/prompt input/i)
+    const promptInput = await screen.findByLabelText(/prompt input/i)
     expect(promptInput.className).toContain('focus-visible:outline-none')
 
-    const sidebarToggle = screen.getByRole('button', { name: /expand sidebar/i })
-    fireEvent.click(sidebarToggle)
-    const openReviewButton = screen.getByRole('button', { name: /start new conversation/i })
-    expect(openReviewButton.className).toContain('focus-visible:ring-2')
+    // Sidebar buttons always have aria-labels regardless of collapsed state
+    const newConversationButton = screen.getByRole('button', { name: /start new conversation/i })
+    expect(newConversationButton.className).toContain('focus-visible:ring-2')
   })
 
   it('uses app-controlled tooltip metadata instead of native title for attachments', async () => {
@@ -137,9 +143,9 @@ describe('App', () => {
     vi.stubGlobal('fetch', fetchStub)
 
     renderApp()
-    await waitFor(() => expect(fetchStub).toHaveBeenCalled())
 
-    const attachIcon = screen.getByText('📎')
+    // Wait for the authenticated UI to render before querying the attach icon
+    const attachIcon = await screen.findByText('📎')
     const attachControl = attachIcon.closest('label')
 
     expect(attachControl).not.toBeNull()
@@ -161,7 +167,7 @@ describe('App', () => {
     const user = userEvent.setup()
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation((url) => {
+      stubAuthAwareFetch((url) => {
         if (url === '/api/books') return Promise.resolve(createResponse([]))
         if (url === '/api/conversations') {
           return Promise.resolve(
@@ -187,8 +193,8 @@ describe('App', () => {
 
     renderApp()
 
-    await user.click(screen.getByRole('button', { name: /expand sidebar/i }))
-    await user.click(screen.getByRole('button', { name: /open conversation conv-1/i }))
+    // Conversation buttons always have aria-labels regardless of collapsed state
+    await user.click(await screen.findByRole('button', { name: /open conversation conv-1/i }))
 
     expect(await screen.findByText('Hydrated reply')).toBeInTheDocument()
   })
@@ -235,8 +241,8 @@ describe('App', () => {
 
     renderApp()
 
-    // Type message
-    const input = screen.getByPlaceholderText(/Ask a question or scan a shelf/i)
+    // Wait for auth to resolve, then type message
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
     await user.type(input, 'hello')
 
     // Attach image - manually populating files to bypass userEvent.upload flakiness with hidden inputs
@@ -282,7 +288,10 @@ describe('App', () => {
 
     renderApp()
 
-    await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'Hello world')
+    await user.type(
+      await screen.findByPlaceholderText(/Ask a question or scan a shelf/i),
+      'Hello world',
+    )
     await user.click(screen.getByRole('button', { name: /send message/i }))
 
     expect(await screen.findByText('I heard you')).toBeInTheDocument()
@@ -321,8 +330,8 @@ describe('App', () => {
 
     renderApp()
 
-    // Trigger scan
-    await user.type(screen.getByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
+    // Wait for auth to resolve, then trigger scan
+    await user.type(await screen.findByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
     const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
     const fileInput = screen.getByLabelText(/Attach images/i)
     Object.defineProperty(fileInput, 'files', {

@@ -58,8 +58,8 @@ def test_library_list_filters_by_status(tmp_path, monkeypatch):
     filtered = list_books(status="reading", user_id=1)
     assert len(filtered) == 1
     book = filtered[0]
-    assert book.metadata.get("reading_status") == "reading"
-    assert book.metadata.get("tags") == ["fiction"]
+    assert book.metadata.reading_status == "reading"
+    assert book.metadata.tags == ["fiction"]
     assert book.notes == "Note"
 
 

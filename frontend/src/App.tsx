@@ -53,6 +53,7 @@ function App() {
     error: metadataError,
   } = useMetadataVocabulary(auth.status === 'authenticated')
 
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
   const [currentPath, setCurrentPath] = useState(getInitialPath)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
@@ -280,10 +281,8 @@ function App() {
         activeId={selectedConversationId}
         onSelect={setSelectedConversationId}
         onNewConversation={handleNewConversation}
-        isCollapsed={false}
-        onToggle={() => {
-          /* no-op for authenticated app */
-        }}
+        isCollapsed={isSidebarCollapsed}
+        onToggle={() => setIsSidebarCollapsed((prev) => !prev)}
       />
 
       <div className="flex flex-1 min-h-0" style={{ backgroundColor: 'var(--chat-background)' }}>

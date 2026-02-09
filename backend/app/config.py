@@ -9,7 +9,6 @@ DEFAULT_ALLOWED_TOOLS = ("detect_books",)
 DEFAULT_CONVERSATIONS_DIR = Path("data/conversations")
 DEFAULT_CONVERSATION_TTL_SECONDS = 24 * 60 * 60
 DEFAULT_ASSISTANT_MODEL = "gemini/gemini-3-flash-preview"
-DEFAULT_PASSWORD_PEPPER = ""
 DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
 DEFAULT_VERIFICATION_TTL_SECONDS = 60 * 60 * 24
 DEFAULT_RESET_TTL_SECONDS = 60 * 30
@@ -49,7 +48,11 @@ def _int_env(name: str, default: int) -> int:
 
 
 def get_password_pepper() -> str:
-    return os.environ.get("CHROLLO_PASSWORD_PEPPER", DEFAULT_PASSWORD_PEPPER)
+    """Return the password pepper. Raises RuntimeError if not set."""
+    value = os.environ.get("CHROLLO_PASSWORD_PEPPER", "")
+    if not value:
+        raise RuntimeError("CHROLLO_PASSWORD_PEPPER must be set in the environment. ")
+    return value
 
 
 def get_session_ttl_seconds() -> int:

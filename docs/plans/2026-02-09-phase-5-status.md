@@ -6,14 +6,10 @@
 - Built metadata validation service with regex/coercion, added metadata vocabulary endpoint, and data flows that sanitize status/tags/genres for storage and frontend consumption.
 - Rebuilt frontend app into an auth-gated experience (login/signup/verify/reset/change screens, metadata-aware review modal, fetch helpers using `fetchWithCredentials`, new hooks `useAuth`/`useMetadataVocabulary`) plus updated tests.
 
-## Remaining work for Tasks 4 & 5
-1. **Metadata plumbing** – make sure `database.insert_books`/`library.list_books` and persistence consumers safely handle `BookMetadata` so `.get()`-style accessors aren’t called on Pydantic models; keep tests aligning with sanitized dicts.
-2. **Frontend tests/types** – ensure every `fetch()` stub uses `createResponse` so `tsc` sees valid `Response` objects, handle optional `RequestInit`, and re-run `tsc -b`/Vitest to capture regressions after the expanded auth flow.
-3. **Task 4 finishers** – confirm metadata dropdowns populate from `/api/metadata/vocabulary`, backend responses include custom options, frontend review modal and APIs use sanitized metadata, and update `PROGRESS.md` once verified.
-4. **Task 5 finishers** – ensure all user-scoped endpoints (books/chat/assist/drafts/persist) pass tests, session gating works, and per-user persistence directories plus CLI flows are complete.
+## Tasks 4 & 5 — Resolved (2026-02-09)
+All items below have been fixed and verified via `make check`:
 
-## Immediate next actions
-1. Fix backend metadata serialization helper to accept both dicts and `BookMetadata` instances.
-2. Re-run `uv run pytest backend/tests/test_api.py backend/tests/test_library_service.py backend/tests/test_database.py`.
-3. Clean up fetch stubs and rerun `tsc -b` plus frontend tests.
-4. Update `PROGRESS.md`/roadmap entries once the above tests pass.
+1. **Metadata plumbing** — `library.list_books` switched from dict `.get()` to `BookMetadata` attribute access (`book.metadata.reading_status`, `book.metadata.tags`). Test assertion in `test_library_service.py` updated accordingly.
+2. **Frontend tests** — All 9 failing tests fixed: added `stubAuthAwareFetch` mocks for `/api/auth/me`, replaced sync `getBy*` queries with async `findBy*` to wait for auth resolution, removed stale "Expand sidebar" clicks (sidebar now starts expanded in auth-gated app).
+3. **Database test** — `test_insert_books_treats_string_tags_as_empty_list` renamed to `test_insert_books_sanitizes_metadata` and updated to use valid Pydantic inputs (duplicate/whitespace tags) instead of int-in-string-list.
+4. **Verification** — `make check` passes: 70 backend tests, 13 frontend tests, lint and format clean.

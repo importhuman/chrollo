@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import Iterable
 
 from backend.app import config
 from backend.app.database import connect
@@ -48,12 +47,9 @@ def list_books(
         books: list[Book] = []
         for row in rows:
             book = _row_to_book(row)
-            metadata = book.metadata
-            if status and metadata.get("reading_status") != status:
+            if status and book.metadata.reading_status != status:
                 continue
-            tags = metadata.get("tags")
-            normalized_tags = list(tags) if isinstance(tags, Iterable) else []
-            if tag and tag not in normalized_tags:
+            if tag and tag not in book.metadata.tags:
                 continue
             books.append(book)
         return books

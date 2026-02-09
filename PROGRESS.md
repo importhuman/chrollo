@@ -6,9 +6,9 @@
 ---
 
 ## 📅 Log: 2026-02-09
+- [x] **Phase 5 – Tasks 4/5 finishers:** Fixed backend metadata access (`library.list_books` used dict `.get()` on `BookMetadata` Pydantic models — switched to attribute access), fixed `test_database` test to use valid Pydantic inputs for tag sanitization, and updated all 9 failing frontend tests to mock `/api/auth/me` via `stubAuthAwareFetch` and use async `findBy*` queries so the auth gate resolves before assertions. `make check` passes (70 backend, 13 frontend, lint/format green).
 - [x] Built the metadata validation service (regex/coercion), added the metadata vocabulary API, and wired metadata sanitization into backend flows so status/tags/genres stay normalized before persistence.
 - [x] Rebuilt the frontend into an auth-gated experience with login/signup/verify/reset/change screens, metadata-aware review modal, `fetchWithCredentials` helpers, and new hooks (`useAuth`, `useMetadataVocabulary`) driven by the sanitized vocabulary responses.
-- [ ] Tasks 4/5 still need metadata plumbing (BookMetadata-safe helpers/tests), verified test stubs (`createResponse`, `RequestInit` handling), and proof that every user-scoped endpoint/persistence flow honors the new per-user directories before the roadmap updates.
 
 ## 📅 Log: 2026-02-08
 - [x] **Phase 5 – Task 5:** Enforced `require_user` across the assistant, chat, conversations, drafts, and books endpoints, scoped persistence/listing helpers to `user_id`, moved drafts/conversations into `data/users/<user_id>/*`, and verified with `uv run pytest backend/tests/test_api.py -v`, backend regression suites, and `make check`.
@@ -158,7 +158,7 @@
 - [x] Task 1: Multi-user tables + user_id ownership columns
 - [x] Task 2: Auth config + Argon2 hashing helpers
 - [x] Task 3: Auth DAL (users/sessions/tokens)
-- [ ] Task 4: Auth API endpoints + schemas
-- [ ] Task 4b: Frontend auth screens (minimal)
-- [ ] Task 4c: Frontend auth screens (polish)
-- [ ] Task 5: Require auth and scope data by user
+- [x] Task 4: Auth API endpoints + schemas
+- [x] Task 4b: Frontend auth screens (minimal)
+- [x] Task 4c: Frontend auth screens (polish)
+- [x] Task 5: Require auth and scope data by user

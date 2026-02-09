@@ -1,3 +1,5 @@
+import pytest
+
 from backend.app import config
 
 
@@ -12,11 +14,16 @@ def test_config_defaults(monkeypatch):
 
     assert config.get_db_path() == "data/library.db"
     assert config.get_uploads_dir() == "data/uploads"
-    assert config.get_password_pepper() == ""
     assert config.get_session_ttl_seconds() == 7 * 24 * 60 * 60
     assert config.get_verification_ttl_seconds() == 24 * 60 * 60
     assert config.get_reset_ttl_seconds() == 30 * 60
     assert config.get_frontend_base_url() == "http://localhost:5173"
+
+
+def test_password_pepper_raises_when_missing(monkeypatch):
+    monkeypatch.delenv("CHROLLO_PASSWORD_PEPPER", raising=False)
+    with pytest.raises(RuntimeError, match="CHROLLO_PASSWORD_PEPPER"):
+        config.get_password_pepper()
 
 
 def test_config_overrides(monkeypatch):

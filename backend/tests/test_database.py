@@ -79,7 +79,8 @@ def test_list_books_returns_inserted_rows(tmp_path):
         assert titles_and_authors == [("T2", "A2"), ("T1", "A1")]
 
 
-def test_insert_books_treats_string_tags_as_empty_list(tmp_path):
+def test_insert_books_sanitizes_metadata(tmp_path):
+    """Verify insert_books strips bad tags and deduplicates."""
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
     conn = sqlite3.connect(db_path)
@@ -102,7 +103,10 @@ def test_insert_books_treats_string_tags_as_empty_list(tmp_path):
                 Book(
                     title="Title",
                     author="Author",
-                    metadata={"reading_status": "reading", "tags": ["fiction", 123]},
+                    metadata={
+                        "reading_status": "reading",
+                        "tags": ["fiction", "fiction", " "],
+                    },
                 )
             ],
             user_id=7,

@@ -6,7 +6,8 @@ from backend.app.services.auth import (
 )
 
 
-def test_hash_and_verify_password():
+def test_hash_and_verify_password(monkeypatch):
+    monkeypatch.setenv("CHROLLO_PASSWORD_PEPPER", "test-pepper")
     salt = generate_salt()
     hashed = hash_password("correct-horse-battery-staple", salt=salt)
 

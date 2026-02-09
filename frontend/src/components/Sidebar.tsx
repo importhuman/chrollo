@@ -26,9 +26,8 @@ export default function Sidebar({
 
   return (
     <aside
-      onClick={() => isCollapsed && onToggle()}
       className={`sidebar-transition relative flex h-full flex-col border-r backdrop-blur-xl transition-[width] duration-300 ${
-        isCollapsed ? 'w-16 cursor-pointer' : 'w-72'
+        isCollapsed ? 'w-16' : 'w-72'
       }`}
       style={{
         backgroundColor: 'var(--card-background)',

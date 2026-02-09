@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import logging
 import sqlite3
+import sys
 import tempfile
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Lock
@@ -130,8 +134,25 @@ def _invalid_credentials_response() -> AuthStatusResponse:
     )
 
 
+_log = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Validate required config before the app starts serving."""
+    try:
+        config.get_password_pepper()
+    except RuntimeError as exc:
+        _log.fatal("FATAL: %s", exc)
+        # Suppress traceback so only the FATAL line is visible,
+        # then raise SystemExit so the reloader shuts down cleanly.
+        sys.tracebacklimit = 0
+        raise SystemExit(1) from None
+    yield
+
+
 def create_app() -> FastAPI:
-    app = FastAPI()
+    app = FastAPI(lifespan=_lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=ALLOWED_ORIGINS,
