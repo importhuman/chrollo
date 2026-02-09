@@ -1,5 +1,6 @@
 import sqlite3
 import uuid
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -15,7 +16,8 @@ from backend.app.services.conversations import ConversationState
 def _init_db(path: Path) -> Path:
     db_path = path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    sqlite3.connect(db_path).executescript(schema)
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
     return db_path
 
 

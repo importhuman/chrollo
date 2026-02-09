@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from backend.app.schemas import DetectionResult
@@ -10,8 +11,8 @@ from backend.app.services.persistence import persist_detection_success
 def _seed_library(tmp_path, monkeypatch, title="Persisted"):
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    sqlite3.connect(db_path).executescript(schema)
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
         conn.execute(
             (
                 "INSERT INTO users "
@@ -20,6 +21,7 @@ def _seed_library(tmp_path, monkeypatch, title="Persisted"):
             ),
             (1, "seed@example.com", "hash", "salt"),
         )
+        conn.commit()
     uploads = tmp_path / "uploads"
     uploads.mkdir()
     monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
@@ -38,7 +40,7 @@ def _seed_library(tmp_path, monkeypatch, title="Persisted"):
         user_id=1,
     )
 
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
         book_id = conn.execute("SELECT id FROM books").fetchone()[0]
 
     return db_path, book_id
@@ -75,8 +77,8 @@ def test_update_book_metadata_updates_columns(tmp_path, monkeypatch):
     )
     assert updated == 1
 
-    conn = sqlite3.connect(db_path)
-    row = conn.execute("SELECT isbn, notes, metadata FROM books").fetchone()
+    with closing(sqlite3.connect(db_path)) as conn:
+        row = conn.execute("SELECT isbn, notes, metadata FROM books").fetchone()
     metadata = json.loads(row[2])
     assert row[0] == "9780345391803"
     assert row[1] == "Updated notes"
@@ -91,5 +93,5 @@ def test_delete_book_removes_record(tmp_path, monkeypatch):
     deleted = delete_book(book_id)
     assert deleted == 1
 
-    conn = sqlite3.connect(db_path)
-    assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 0
+    with closing(sqlite3.connect(db_path)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 0

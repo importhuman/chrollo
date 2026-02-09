@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -29,9 +30,8 @@ def _schema_sql() -> str:
 
 def _prepare_db(tmp_path) -> str:
     db_path = tmp_path / "library.db"
-    conn = sqlite3.connect(db_path)
-    conn.executescript(_schema_sql())
-    conn.close()
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(_schema_sql())
     return str(db_path)
 
 

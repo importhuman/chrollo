@@ -1,6 +1,7 @@
 .PHONY: help install lint format test check type-check \
 	backend-install backend-lint backend-format backend-test backend-dev \
 	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-build frontend-prod frontend-typecheck \
+	backend-coverage frontend-coverage coverage coverage-baseline \
 	db-init clean
 
 # Default target
@@ -26,6 +27,10 @@ help:
 	@echo "  frontend-build   Build frontend production bundle"
 	@echo "  frontend-prod    Build and serve production bundle locally"
 	@echo "  db-init          Initialize the SQLite database"
+	@echo "  coverage         Run tests with coverage and compare to baseline"
+	@echo "  coverage-baseline Save current coverage as baseline"
+	@echo "  backend-coverage Run backend tests with coverage"
+	@echo "  frontend-coverage Run frontend tests with coverage"
 	@echo "  clean            Remove temporary build artifacts"
 
 install: backend-install frontend-install
@@ -118,6 +123,39 @@ frontend-prod:
 	else \
 		echo "Skipping frontend-prod: $(FRONTEND_DIR) directory does not exist."; \
 	fi
+
+# ── Coverage ──────────────────────────────────────────────────
+
+COVERAGE_BACKEND_JSON := .coverage-output/backend.json
+COVERAGE_FRONTEND_JSON := .coverage-output/frontend/coverage-summary.json
+
+backend-coverage:
+	@mkdir -p .coverage-output
+	uv run pytest $(BACKEND_DIR)/tests -v \
+		--cov=$(BACKEND_DIR)/app \
+		--cov-report=term \
+		--cov-report=json:$(COVERAGE_BACKEND_JSON)
+
+frontend-coverage:
+	@if [ -d "$(FRONTEND_DIR)" ]; then \
+		mkdir -p .coverage-output/frontend && \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" test -- --run \
+			--coverage \
+			--coverage.reporter=text \
+			--coverage.reporter=json-summary \
+			--coverage.reportsDirectory=../.coverage-output/frontend; \
+	else \
+		echo "Skipping frontend-coverage: $(FRONTEND_DIR) directory does not exist."; \
+	fi
+
+coverage: backend-coverage frontend-coverage
+	@./scripts/coverage-diff.sh $(COVERAGE_BACKEND_JSON) $(COVERAGE_FRONTEND_JSON)
+
+coverage-baseline: coverage
+	@mkdir -p .coverage-baseline
+	@cp $(COVERAGE_BACKEND_JSON) .coverage-baseline/backend.json
+	@cp $(COVERAGE_FRONTEND_JSON) .coverage-baseline/frontend.json
+	@echo "Baseline saved to .coverage-baseline/"
 
 db-init:
 	@mkdir -p data data/uploads

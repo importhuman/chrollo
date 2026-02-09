@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from backend.app import database
@@ -19,8 +20,8 @@ def _insert_user(conn: sqlite3.Connection, user_id: int) -> None:
 def test_database_helpers(tmp_path):
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    conn = sqlite3.connect(db_path)
-    conn.executescript(schema)
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
 
     assert database.is_db_initialized(str(db_path))
 
@@ -52,8 +53,8 @@ def test_database_helpers(tmp_path):
 def test_list_books_returns_inserted_rows(tmp_path):
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    conn = sqlite3.connect(db_path)
-    conn.executescript(schema)
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
 
     assert database.is_db_initialized(str(db_path))
 
@@ -83,8 +84,8 @@ def test_insert_books_sanitizes_metadata(tmp_path):
     """Verify insert_books strips bad tags and deduplicates."""
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    conn = sqlite3.connect(db_path)
-    conn.executescript(schema)
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
 
     with database.connect(str(db_path)) as conn:
         _insert_user(conn, 7)

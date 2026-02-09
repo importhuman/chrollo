@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from backend.app.schemas import DetectionResult
@@ -19,9 +20,8 @@ def make_detection_result():
 def test_persistence_success(tmp_path, monkeypatch):
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    sqlite3.connect(db_path).executescript(schema)
-
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
         conn.execute(
             (
                 "INSERT INTO users "
@@ -30,6 +30,7 @@ def test_persistence_success(tmp_path, monkeypatch):
             ),
             (1, "seed@example.com", "hash", "salt"),
         )
+        conn.commit()
 
     uploads = tmp_path / "uploads"
     monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
@@ -53,35 +54,34 @@ def test_persistence_success(tmp_path, monkeypatch):
     assert len(stored_files) == 1
     assert stored_files[0].read_bytes() == b"fake image data"
 
-    conn = sqlite3.connect(db_path)
-    assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
-    assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
-    assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
-    notes_value, metadata_value = conn.execute(
-        "SELECT notes, metadata FROM books"
-    ).fetchone()
-    assert notes_value is None
-    assert json.loads(metadata_value) == {
-        "reading_status": None,
-        "tags": [],
-        "genres": [],
-    }
+    with closing(sqlite3.connect(db_path)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
+        notes_value, metadata_value = conn.execute(
+            "SELECT notes, metadata FROM books"
+        ).fetchone()
+        assert notes_value is None
+        assert json.loads(metadata_value) == {
+            "reading_status": None,
+            "tags": [],
+            "genres": [],
+        }
 
-    assert isinstance(detection_id, int)
-    assert (
-        conn.execute(
-            "SELECT COUNT(*) FROM detections WHERE id = ?", (detection_id,)
-        ).fetchone()[0]
-        == 1
-    )
+        assert isinstance(detection_id, int)
+        assert (
+            conn.execute(
+                "SELECT COUNT(*) FROM detections WHERE id = ?", (detection_id,)
+            ).fetchone()[0]
+            == 1
+        )
 
 
 def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    sqlite3.connect(db_path).executescript(schema)
-
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
         conn.execute(
             (
                 "INSERT INTO users "
@@ -90,6 +90,7 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
             ),
             (1, "seed@example.com", "hash", "salt"),
         )
+        conn.commit()
 
     uploads = tmp_path / "uploads"
     monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
@@ -119,17 +120,16 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
         user_id=1,
     )
 
-    conn = sqlite3.connect(db_path)
-    rows = conn.execute("SELECT title, author FROM books").fetchall()
+    with closing(sqlite3.connect(db_path)) as conn:
+        rows = conn.execute("SELECT title, author FROM books").fetchall()
     assert rows == [("Non-empty", "Author")]
 
 
 def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    sqlite3.connect(db_path).executescript(schema)
-
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
         conn.execute(
             (
                 "INSERT INTO users "
@@ -138,6 +138,7 @@ def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):
             ),
             (1, "seed@example.com", "hash", "salt"),
         )
+        conn.commit()
 
     uploads = tmp_path / "uploads"
     monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
@@ -175,8 +176,8 @@ def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):
         user_id=1,
     )
 
-    conn = sqlite3.connect(db_path)
-    metadata_value = conn.execute("SELECT metadata FROM books").fetchone()[0]
+    with closing(sqlite3.connect(db_path)) as conn:
+        metadata_value = conn.execute("SELECT metadata FROM books").fetchone()[0]
     payload = json.loads(metadata_value)
     assert payload == {
         "reading_status": "custom",

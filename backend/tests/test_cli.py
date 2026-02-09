@@ -2,6 +2,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,8 +51,8 @@ def test_cli_persists_detection(mock_detect, tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONPATH", str(repo_root))
 
     schema = repo_root / "backend" / "sql" / "schema.sql"
-    sqlite3.connect(db_path).executescript(schema.read_text(encoding="utf-8"))
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema.read_text(encoding="utf-8"))
         conn.execute(
             (
                 "INSERT INTO users "
@@ -60,6 +61,7 @@ def test_cli_persists_detection(mock_detect, tmp_path, monkeypatch):
             ),
             (1, "cli@example.com", "hash", "salt"),
         )
+        conn.commit()
 
     result = build_detection_result()
     mock_detect.return_value = (result, '{"books": []}')
@@ -71,11 +73,10 @@ def test_cli_persists_detection(mock_detect, tmp_path, monkeypatch):
 
     backend_cli.main()
 
-    conn = sqlite3.connect(db_path)
-
-    assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
-    assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
-    assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
+    with closing(sqlite3.connect(db_path)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
 
 
 @patch("backend.cli.detect_books")

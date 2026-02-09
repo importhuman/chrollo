@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import uuid
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,7 +24,8 @@ from backend.app.services.conversations import (
 def _init_db(path: Path) -> Path:
     db_path = path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
-    sqlite3.connect(db_path).executescript(schema)
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
     return db_path
 
 
@@ -87,11 +89,10 @@ def _create_and_verify_account(client):
 def test_get_books_returns_rows(api_client):
     client, db_path, _, _ = api_client
     signup_response, email, _ = _signup_user(client)
-    user_id = (
-        sqlite3.connect(db_path)
-        .execute("SELECT id FROM users WHERE email = ?", (email,))
-        .fetchone()[0]
-    )
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (email,)
+        ).fetchone()[0]
 
     with database.connect(str(db_path)) as conn:
         image_id = database.insert_image(conn, "data/uploads/test.jpg", user_id=user_id)
@@ -119,10 +120,10 @@ def test_get_books_returns_rows(api_client):
     assert data[0]["isbn"] is None
     assert data[0]["notes"] is None
     assert data[0]["metadata"] == {"reading_status": None, "tags": [], "genres": []}
-    conn = sqlite3.connect(db_path)
-    notes_value, metadata_value = conn.execute(
-        "SELECT notes, metadata FROM books"
-    ).fetchone()
+    with closing(sqlite3.connect(db_path)) as conn:
+        notes_value, metadata_value = conn.execute(
+            "SELECT notes, metadata FROM books"
+        ).fetchone()
     assert notes_value is None
     assert json.loads(metadata_value) == {
         "reading_status": None,
@@ -146,19 +147,18 @@ def test_post_chat_creates_draft(mock_detect, api_client):
     assert response.status_code == 200
     body = response.json()
     assert body["books"][0]["title"] == "Found"
-    user_id = (
-        sqlite3.connect(db_path)
-        .execute("SELECT id FROM users WHERE email = ?", (email,))
-        .fetchone()[0]
-    )
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (email,)
+        ).fetchone()[0]
     user_data_root = main_module.USER_DATA_ROOT
     metadata_path = (
         user_data_root / str(user_id) / "drafts" / f"{body['draft_id']}.json"
     )
     assert metadata_path.exists()
 
-    conn = sqlite3.connect(db_path)
-    assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 0
+    with closing(sqlite3.connect(db_path)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 0
 
 
 @patch("backend.app.main.detect_books")
@@ -181,9 +181,8 @@ def test_persist_draft_creates_books(mock_detect, api_client):
     detection_id = persist_response.json()["detection_id"]
     assert isinstance(detection_id, int) and detection_id > 0
 
-    books = (
-        sqlite3.connect(db_path).execute("SELECT title, author FROM books").fetchall()
-    )
+    with closing(sqlite3.connect(db_path)) as conn:
+        books = conn.execute("SELECT title, author FROM books").fetchall()
     assert books == [("Edited", "Author")]
 
     assert not (drafts_dir / f"{draft_id}.json").exists()
@@ -306,11 +305,10 @@ def test_post_assistant_accepts_text_only(mock_run, api_client):
 def test_get_conversations_lists_persisted_items(api_client):
     client, db_path, _, conversations_dir = api_client
     email, _, _ = _create_and_verify_account(client)
-    user_id = (
-        sqlite3.connect(db_path)
-        .execute("SELECT id FROM users WHERE email = ?", (email,))
-        .fetchone()[0]
-    )
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (email,)
+        ).fetchone()[0]
     user_conversations_dir = main_module.USER_DATA_ROOT / str(user_id) / "conversations"
     user_conversations_dir.mkdir(parents=True, exist_ok=True)
 
@@ -331,11 +329,10 @@ def test_get_conversations_lists_persisted_items(api_client):
 def test_get_conversation_returns_messages_for_existing_id(api_client):
     client, db_path, _, conversations_dir = api_client
     email, _, _ = _create_and_verify_account(client)
-    user_id = (
-        sqlite3.connect(db_path)
-        .execute("SELECT id FROM users WHERE email = ?", (email,))
-        .fetchone()[0]
-    )
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (email,)
+        ).fetchone()[0]
     user_conversations_dir = main_module.USER_DATA_ROOT / str(user_id) / "conversations"
     user_conversations_dir.mkdir(parents=True, exist_ok=True)
 
@@ -391,17 +388,18 @@ def test_signup_requires_verification(api_client):
     assert body["verification_token"]
     assert "/auth/verify?token=" in body["verification_url"]
 
-    conn = sqlite3.connect(db_path)
-    row = conn.execute(
-        "SELECT id, is_verified FROM users WHERE email = ?", (email,)
-    ).fetchone()
-    assert row is not None
-    user_id, is_verified = row
-    assert is_verified == 0
-    token_count = conn.execute(
-        "SELECT COUNT(*) FROM email_verification_tokens WHERE user_id = ?", (user_id,)
-    ).fetchone()[0]
-    assert token_count == 1
+    with closing(sqlite3.connect(db_path)) as conn:
+        row = conn.execute(
+            "SELECT id, is_verified FROM users WHERE email = ?", (email,)
+        ).fetchone()
+        assert row is not None
+        user_id, is_verified = row
+        assert is_verified == 0
+        token_count = conn.execute(
+            "SELECT COUNT(*) FROM email_verification_tokens WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()[0]
+        assert token_count == 1
 
 
 def test_verify_creates_session_and_marks_user(api_client):
@@ -413,19 +411,19 @@ def test_verify_creates_session_and_marks_user(api_client):
     assert verify_response.json()["status"] == "authenticated"
     assert verify_response.cookies.get("chrollo_session")
 
-    conn = sqlite3.connect(db_path)
-    verified = conn.execute(
-        "SELECT is_verified FROM users WHERE email = ?", (email,)
-    ).fetchone()[0]
-    assert verified == 1
-    session_count = conn.execute(
-        (
-            "SELECT COUNT(*) FROM sessions "
-            "WHERE user_id = (SELECT id FROM users WHERE email = ?)"
-        ),
-        (email,),
-    ).fetchone()[0]
-    assert session_count == 1
+    with closing(sqlite3.connect(db_path)) as conn:
+        verified = conn.execute(
+            "SELECT is_verified FROM users WHERE email = ?", (email,)
+        ).fetchone()[0]
+        assert verified == 1
+        session_count = conn.execute(
+            (
+                "SELECT COUNT(*) FROM sessions "
+                "WHERE user_id = (SELECT id FROM users WHERE email = ?)"
+            ),
+            (email,),
+        ).fetchone()[0]
+        assert session_count == 1
 
 
 def test_unverified_login_requires_email(api_client):
@@ -502,11 +500,10 @@ def test_persist_requires_auth(api_client):
 def test_metadata_vocabulary_returns_defaults_and_custom(api_client):
     client, db_path, _, _ = api_client
     email, _, _ = _create_and_verify_account(client)
-    user_id = (
-        sqlite3.connect(db_path)
-        .execute("SELECT id FROM users WHERE email = ?", (email,))
-        .fetchone()[0]
-    )
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (email,)
+        ).fetchone()[0]
 
     with database.connect(str(db_path)) as conn:
         image_id = database.insert_image(conn, "data/uploads/test.jpg", user_id=user_id)
