@@ -13,7 +13,7 @@ const mockBooks = [
     title: 'The Fellowship of the Ring',
     author: 'J.R.R. Tolkien',
     metadata: {
-      reading_status: 'reading',
+      reading_status: null,
       tags: [],
       genres: [],
     },
@@ -41,6 +41,14 @@ const stubAuthAwareFetch = (
     }
     if (resolvedUrl === '/api/metadata/vocabulary') {
       return Promise.resolve(createResponse(metadataVocabularyPayload))
+    }
+    if (resolvedUrl.startsWith('/api/drafts/') && resolvedUrl.endsWith('/verify')) {
+      if (init?.method === 'POST') {
+        return Promise.resolve(createResponse({ status: 'pending' }))
+      }
+      return Promise.resolve(
+        createResponse({ status: 'complete', summary: 'Verification complete.', books: mockBooks }),
+      )
     }
     return handler(resolvedUrl, init)
   })
@@ -260,10 +268,71 @@ describe('App', () => {
 
     // Check assistant response
     expect(await screen.findByText('books found')).toBeInTheDocument()
+    await screen.findByText(/Review or Save\?/i)
 
-    // Check review button
-    const reviewBtn = await screen.findByRole('button', { name: /Review & Save/i })
+    // Check review button appears only after verification finishes
+    const reviewBtn = await screen.findByRole('button', { name: /Review & Save/i }, { timeout: 10000 })
     expect(reviewBtn).toBeInTheDocument()
+  })
+
+  it('displays verification progress and summary messages', async () => {
+    const user = userEvent.setup()
+    const verificationBooks = [
+      {
+        title: 'Verified Book',
+        author: 'Verified Author',
+      },
+    ]
+
+    const assistantResponse = {
+      draft_id: 'verify-1',
+      conversation_id: 'conv-verify',
+      messages: [
+        { role: 'user', content: 'Check this shelf' },
+        { role: 'assistant', content: 'Books detected' },
+      ],
+      books: [{ title: 'Pending Book', author: 'AI' }],
+    }
+
+    const fetchStub = vi.fn((url, init) => {
+      if (url === '/api/auth/me') {
+        return Promise.resolve(
+          createResponse({ status: 'authenticated', message: 'Session valid' }),
+        )
+      }
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      if (url === '/api/assistant') return Promise.resolve(createResponse(assistantResponse))
+      if (url === '/api/metadata/vocabulary') {
+        return Promise.resolve(createResponse(metadataVocabularyPayload))
+      }
+      if (url.startsWith('/api/drafts/') && url.endsWith('/verify')) {
+        if (init?.method === 'POST') {
+          return Promise.resolve(createResponse({ status: 'pending' }))
+        }
+        return Promise.resolve(
+          createResponse({
+            status: 'complete',
+            summary: '2 ISBNs verified',
+            books: verificationBooks,
+          }),
+        )
+      }
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
+    await user.type(input, 'verify this')
+    const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true })
+    fireEvent.change(fileInput)
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('Verifying details and fetching ISBNs…')).toBeInTheDocument()
+    expect(await screen.findByText(/2 ISBNs verified Review or Save\?/)).toBeInTheDocument()
   })
 
   it('submits text-only prompts without uploads', async () => {
@@ -315,6 +384,7 @@ describe('App', () => {
           return Promise.resolve(
             createResponse({
               draft_id: 'd1',
+              conversation_id: 'c1',
               messages: [{ role: 'assistant', content: 'review me' }],
               books: [{ title: 'Old Title', author: 'Old Author' }],
             }),
@@ -341,8 +411,9 @@ describe('App', () => {
     fireEvent.change(fileInput)
     await user.click(screen.getByRole('button', { name: /send message/i }))
 
-    // Open modal
-    await user.click(await screen.findByRole('button', { name: /Review & Save/i }))
+    // Wait for the Review & Save button to appear after verification
+    const reviewBtn = await screen.findByRole('button', { name: /Review & Save/i })
+    await user.click(reviewBtn)
 
     // Edit Title
     const titleInput = await screen.findAllByLabelText(/Title/i)
@@ -377,6 +448,7 @@ describe('App', () => {
           return Promise.resolve(
             createResponse({
               draft_id: 'd-meta',
+              conversation_id: 'c-meta',
               messages: [{ role: 'assistant', content: 'found books' }],
               books: [{ title: 'Test Book', author: 'Test Author' }],
             }),
@@ -400,8 +472,9 @@ describe('App', () => {
     fireEvent.change(fileInput)
     await user.click(screen.getByRole('button', { name: /send message/i }))
 
-    // Open the review modal
-    await user.click(await screen.findByRole('button', { name: /Review & Save/i }))
+    // Open the review modal once the Review & Save button becomes available
+    const reviewButton = await screen.findByRole('button', { name: /Review & Save/i }, { timeout: 10000 })
+    await user.click(reviewButton)
 
     // 1. Select a reading status from the dropdown
     const statusDropdown = await screen.findByDisplayValue('Select status')

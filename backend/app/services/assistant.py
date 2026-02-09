@@ -107,6 +107,7 @@ def run_assistant_turn(
     previous_messages = _normalize_messages(state.messages)
     aggregated_books: list[Book] = []
     new_tool_logs: list[dict[str, object]] = []
+    tool_messages: list[dict[str, str]] = []
     allowed_tools = config.get_allowed_tools()
 
     image_list = list(image_paths)
@@ -127,6 +128,15 @@ def run_assistant_turn(
             raise DisallowedToolError(f"Tool {tool_log['tool']} is not approved")
         state.tool_logs.append(tool_log)
         new_tool_logs.append(tool_log)
+        if book_objs:
+            titles = ", ".join(
+                f"{book.title or 'Untitled'} by {book.author or 'Unknown'}"
+                for book in book_objs
+            )
+            summary = f"detect_books tool detected {len(book_objs)} book(s): {titles}."
+        else:
+            summary = "detect_books tool detected no books."
+        tool_messages.append({"role": "assistant", "content": summary})
 
     context = _detection_context(aggregated_books, image_list)
     user_prompt = payload or ""
@@ -147,6 +157,7 @@ def run_assistant_turn(
     state.latest_message = payload
     state.messages = previous_messages
     state.messages.append({"role": "user", "content": payload})
+    state.messages.extend(tool_messages)
     state.messages.append({"role": "assistant", "content": assistant_reply})
 
     persist_conversation(conversations_dir, state)

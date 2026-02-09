@@ -36,6 +36,16 @@ class PersistDraftResponse(BaseModel):
     detection_id: int
 
 
+class DraftVerificationResponse(BaseModel):
+    status: Literal["pending", "complete", "failed"]
+    summary: str | None = None
+    books: list[Book] = Field(default_factory=list)
+
+
+class DraftVerificationRequest(BaseModel):
+    conversation_id: str
+
+
 class AssistantToolLog(BaseModel):
     tool: str
     image: str | None

@@ -11,7 +11,16 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Response,
+    UploadFile,
+)
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app import config
@@ -28,6 +37,8 @@ from backend.app.schemas import (
     Book,
     DetectionResult,
     DraftResponse,
+    DraftVerificationRequest,
+    DraftVerificationResponse,
     LoginRequest,
     MetadataVocabularyEntry,
     MetadataVocabularyResponse,
@@ -45,15 +56,24 @@ from backend.app.services import metadata as metadata_service
 from backend.app.services import users
 from backend.app.services.assistant import run_assistant_turn, sanitize_message
 from backend.app.services.conversations import (
+    ConversationError,
     ConversationExpiredError,
     ConversationNotFoundError,
     ConversationState,
     cleanup_expired_conversations,
     list_conversations,
     load_conversation,
+    persist_conversation,
 )
 from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
+from backend.app.services.enrichment import (
+    enrich_books,
+    get_verification_record,
+    mark_verification_complete,
+    mark_verification_failed,
+    mark_verification_pending,
+)
 from backend.app.services.library import list_books as list_library_books
 from backend.app.services.persistence import persist_detection_success
 
@@ -62,6 +82,9 @@ USER_DATA_ROOT = Path(config.get_conversations_dir()).parent / "users"
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
 CHAT_IMAGE_DEP = File(...)
 ASSISTANT_IMAGES_DEP = File(default=None)
+
+
+_log = logging.getLogger(__name__)
 
 
 def _user_drafts_directory(user_id: int) -> Path:
@@ -74,6 +97,26 @@ def _user_conversations_directory(user_id: int) -> Path:
     path = USER_DATA_ROOT / str(user_id) / "conversations"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def _append_conversation_message(
+    user_id: int, conversation_id: str, message: dict[str, str]
+) -> None:
+    if not conversation_id:
+        return
+    try:
+        conversations_dir = _user_conversations_directory(user_id)
+        state = load_conversation(
+            conversations_dir,
+            conversation_id,
+            config.get_conversation_ttl_seconds(),
+            refresh=False,
+        )
+    except ConversationError as exc:
+        _log.debug("Unable to append conversation message: %s", exc)
+        return
+    state.messages.append(message)
+    persist_conversation(conversations_dir, state)
 
 
 REQUIRE_USER_DEP = Depends(require_user)
@@ -127,14 +170,60 @@ def _consume_revoke_token(token: str) -> int | None:
     return user_id
 
 
+def _verification_key(user_id: int, draft_id: str) -> str:
+    return f"{user_id}:{draft_id}"
+
+
+def _user_id_from_key(storage_key: str) -> int | None:
+    try:
+        user_id_str, _ = storage_key.split(":", 1)
+        return int(user_id_str)
+    except ValueError:
+        return None
+
+
+def _execute_verification(
+    storage_key: str, books: list[Book], conversation_id: str
+) -> None:
+    user_id = _user_id_from_key(storage_key)
+    try:
+        outcome = enrich_books(books)
+        summary = None
+        enriched_books: list[Book]
+        if isinstance(outcome, dict):
+            enriched_books = outcome.get("books", books)
+            summary = outcome.get("changes")
+        else:
+            enriched_books = books
+        mark_verification_complete(storage_key, enriched_books, summary)
+        if user_id is not None:
+            summary_message = summary or "Verification complete."
+            _append_conversation_message(
+                user_id,
+                conversation_id,
+                {"role": "assistant", "content": summary_message},
+            )
+            _append_conversation_message(
+                user_id,
+                conversation_id,
+                {"role": "assistant", "content": "Review or Save?"},
+            )
+    except Exception as exc:
+        _log.exception("Draft verification failed", exc_info=exc)
+        mark_verification_failed(storage_key, str(exc))
+        if user_id is not None:
+            _append_conversation_message(
+                user_id,
+                conversation_id,
+                {"role": "assistant", "content": f"Verification failed: {exc}"},
+            )
+
+
 def _invalid_credentials_response() -> AuthStatusResponse:
     return AuthStatusResponse(
         status="invalid_credentials",
         message="Invalid credentials",
     )
-
-
-_log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -374,6 +463,57 @@ def create_app() -> FastAPI:
         )
         delete_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
         return PersistDraftResponse(detection_id=detection_id)
+
+    @app.post(
+        "/api/drafts/{draft_id}/verify",
+        response_model=DraftVerificationResponse,
+    )
+    def start_draft_verification(
+        draft_id: str,
+        payload: DraftVerificationRequest,
+        background_tasks: BackgroundTasks,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> DraftVerificationResponse:
+        draft_dir = _user_drafts_directory(user.user_id)
+        try:
+            draft = load_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
+        except FileNotFoundError as err:
+            raise HTTPException(status_code=404, detail="Draft not found") from err
+
+        storage_key = _verification_key(user.user_id, draft_id)
+        mark_verification_pending(storage_key)
+        _append_conversation_message(
+            user.user_id,
+            payload.conversation_id,
+            {"role": "assistant", "content": "Verifying details and fetching ISBNs…"},
+        )
+        background_tasks.add_task(
+            _execute_verification,
+            storage_key,
+            draft.books,
+            payload.conversation_id,
+        )
+        return DraftVerificationResponse(
+            status="pending", summary="Verification queued"
+        )
+
+    @app.get(
+        "/api/drafts/{draft_id}/verify",
+        response_model=DraftVerificationResponse,
+    )
+    def get_draft_verification(
+        draft_id: str,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> DraftVerificationResponse:
+        storage_key = _verification_key(user.user_id, draft_id)
+        record = get_verification_record(storage_key)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Verification not started")
+        return DraftVerificationResponse(
+            status=record.status,
+            summary=record.summary,
+            books=record.books,
+        )
 
     @app.get("/api/auth/me", response_model=AuthStatusResponse)
     def auth_me(user: AuthenticatedUser = REQUIRE_USER_DEP) -> AuthStatusResponse:

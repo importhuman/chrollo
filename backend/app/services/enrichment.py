@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable
+from threading import Lock
+from typing import Iterable, Literal
 
 import httpx
+
+from backend.app.schemas import Book
 
 OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json"
 DEFAULT_TIMEOUT_SECONDS = 5.0
@@ -110,3 +113,75 @@ def enrich_book(
         isbn=isbn,
         confidence=confidence,
     )
+
+
+def enrich_books(books: list[Book]) -> dict[str, object]:
+    if not books:
+        return {"books": [], "changes": "Verification skipped; no books to verify."}
+
+    enriched_books: list[Book] = []
+    isbn_updates = 0
+    for book in books:
+        result = enrich_book(book.title, book.author)
+        enriched = book.model_copy(deep=True)
+        enriched.title = result.title or book.title
+        enriched.author = result.author or book.author
+        enriched.isbn = result.isbn or book.isbn
+        enriched_books.append(enriched)
+
+        original_isbn = (book.isbn or "").strip()
+        updated_isbn = (enriched.isbn or "").strip()
+        if updated_isbn and updated_isbn != original_isbn:
+            isbn_updates += 1
+
+    if isbn_updates:
+        summary = (
+            f"Verification complete — {isbn_updates} ISBN change"
+            f"{'s' if isbn_updates != 1 else ''} detected."
+        )
+    else:
+        summary = "Verification complete — no ISBN changes detected."
+
+    return {"books": enriched_books, "changes": summary}
+
+
+@dataclass(frozen=True)
+class VerificationRecord:
+    status: Literal["pending", "complete", "failed"]
+    summary: str | None
+    books: list[Book]
+
+
+_VERIFICATION_STORE: dict[str, VerificationRecord] = {}
+_VERIFICATION_LOCK = Lock()
+
+
+def mark_verification_pending(key: str) -> None:
+    with _VERIFICATION_LOCK:
+        _VERIFICATION_STORE[key] = VerificationRecord(
+            status="pending", summary=None, books=[]
+        )
+
+
+def mark_verification_complete(
+    key: str, books: list[Book], summary: str | None
+) -> None:
+    copied_books = [book.model_copy(deep=True) for book in books]
+    with _VERIFICATION_LOCK:
+        _VERIFICATION_STORE[key] = VerificationRecord(
+            status="complete",
+            summary=summary,
+            books=copied_books,
+        )
+
+
+def mark_verification_failed(key: str, summary: str | None) -> None:
+    with _VERIFICATION_LOCK:
+        _VERIFICATION_STORE[key] = VerificationRecord(
+            status="failed", summary=summary, books=[]
+        )
+
+
+def get_verification_record(key: str) -> VerificationRecord | None:
+    with _VERIFICATION_LOCK:
+        return _VERIFICATION_STORE.get(key)

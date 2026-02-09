@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   AssistantMessage,
   AssistantResponse,
   AssistantToolLog,
   BookMetadata,
   DetectedBook,
+  DraftVerificationResponse,
   PendingDraft,
 } from '../types'
 
@@ -101,6 +102,14 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const verificationRef = useRef<string | null>(null)
+
+  const appendAssistantMessage = useCallback((content: string) => {
+    setAssistantMessages((previous) => [
+      ...previous,
+      { id: createClientId(), role: 'assistant', content },
+    ])
+  }, [])
 
   const loadConversationDetail = useCallback(async (conversationId: string) => {
     const response = await fetch(`/api/conversations/${conversationId}`)
@@ -132,6 +141,74 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
       isMounted = false
     }
   }, [])
+
+  const startVerification = useCallback(
+    (draftId: string, conversationId: string | null) => {
+      if (!conversationId) {
+        setScanError('Unable to verify draft.')
+        return
+      }
+      verificationRef.current = draftId
+      setScanError(null)
+      appendAssistantMessage('Verifying details and fetching ISBNs…')
+
+      const poll = async () => {
+        try {
+          const startResponse = await fetch(`/api/drafts/${draftId}/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ conversation_id: conversationId }),
+          })
+          if (!startResponse.ok) {
+            throw new Error('Unable to start verification.')
+          }
+
+          while (verificationRef.current === draftId) {
+            const statusResponse = await fetch(`/api/drafts/${draftId}/verify`)
+            if (!statusResponse.ok) {
+              throw new Error('Unable to read verification status.')
+            }
+
+            const payload = (await statusResponse.json()) as DraftVerificationResponse
+
+            if (payload.status === 'complete') {
+              const hasIdentification = Array.isArray(payload.books) && payload.books.length > 0
+              setPendingDraft((current) => {
+                if (!current || current.draftId !== draftId) {
+                  return current
+                }
+                const updatedBooks = hasIdentification
+                  ? normalizeBooks(payload.books)
+                  : current.books
+                return { ...current, books: updatedBooks, isVerified: true }
+              })
+              appendAssistantMessage(
+                `${payload.summary ?? 'Verification complete.'} Review or Save?`,
+              )
+              verificationRef.current = null
+              return
+            }
+
+            if (payload.status === 'failed') {
+              setScanError(payload.summary ?? 'Verification failed.')
+              verificationRef.current = null
+              return
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 500))
+          }
+        } catch (error) {
+          setScanError(error instanceof Error ? error.message : 'Verification failed.')
+          if (verificationRef.current === draftId) {
+            verificationRef.current = null
+          }
+        }
+      }
+
+      void poll()
+    },
+    [appendAssistantMessage, setPendingDraft, setScanError],
+  )
 
   const handleScan = useCallback(
     async (userMessage: string, files: File[]) => {
@@ -170,6 +247,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
             draftId: payload.draft_id,
             books,
             originalBooks: books.map((book) => ({ ...book })),
+            isVerified: false,
           })
         } else {
           setPendingDraft(null)
@@ -177,6 +255,13 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
 
         setAssistantMessages(normalizeMessages(payload.messages ?? []))
         setAssistantToolLogs(payload.tool_logs ?? [])
+
+        const hasDraftBooks = Array.isArray(payload.books) && payload.books.length > 0
+        if (payload.draft_id && hasDraftBooks) {
+          startVerification(payload.draft_id, payload.conversation_id)
+        } else if (verificationRef.current) {
+          verificationRef.current = null
+        }
 
         const timestamp = new Date().toISOString()
         setConversations((current) => {
@@ -194,7 +279,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
         setIsScanning(false)
       }
     },
-    [selectedConversationId],
+    [selectedConversationId, startVerification],
   )
 
   const handleSaveDraft = useCallback(

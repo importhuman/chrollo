@@ -15,6 +15,7 @@ export type PendingDraft = {
   draftId: string
   books: DetectedBook[]
   originalBooks: DetectedBook[]
+  isVerified: boolean
 }
 
 export type LoadStatus = 'loading' | 'loaded' | 'error'
@@ -39,4 +40,10 @@ export type AssistantResponse = {
   messages: AssistantMessage[]
   books: DetectedBook[]
   tool_logs: AssistantToolLog[]
+}
+
+export type DraftVerificationResponse = {
+  status: 'pending' | 'complete' | 'failed'
+  summary: string | null
+  books: DetectedBook[]
 }
