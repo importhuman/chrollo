@@ -8,4 +8,5 @@ __pycache__/
 test-images/
 .worktrees/
 data/
+.coverage
 .coverage-output/
