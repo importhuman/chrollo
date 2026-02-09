@@ -30,6 +30,16 @@ const FALLBACK_GENRES = [
   'historical',
   'biography',
   'self-help',
+  'business',
+  'philosophy',
+  'poetry',
+  'young adult',
+  'children',
+  'graphic novel',
+  'essay',
+  'memoir',
+  'horror',
+  'classic',
 ]
 
 const mergeOptions = (defaults: string[], custom: string[] | undefined) => {
@@ -167,9 +177,15 @@ export default function EditDraftModal({
 
         <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-6">
           {metadataLoading && (
-            <p className="text-center text-xs text-slate-500">Updating metadata vocabulary…</p>
+            <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+              Updating metadata vocabulary…
+            </p>
           )}
-          {metadataError && <p className="text-center text-xs text-rose-500">{metadataError}</p>}
+          {metadataError && (
+            <p className="text-center text-xs" style={{ color: 'var(--danger-text)' }}>
+              {metadataError}
+            </p>
+          )}
           {pendingDraft.books.length === 0 ? (
             <p className="py-10 text-center italic" style={{ color: 'var(--text-muted)' }}>
               All books removed.
@@ -256,7 +272,12 @@ export default function EditDraftModal({
                         onChange={(event) =>
                           onMetadataChange(index, { reading_status: event.target.value || null })
                         }
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus-visible:border-blue-500 focus-visible:outline-none"
+                        className="w-full rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                        style={{
+                          borderColor: 'var(--border-strong)',
+                          backgroundColor: 'var(--message-background)',
+                          color: 'var(--text-primary)',
+                        }}
                       >
                         <option value="">Select status</option>
                         {readingOptions.map((value) => (
@@ -282,11 +303,12 @@ export default function EditDraftModal({
                               key={genre}
                               type="button"
                               onClick={() => handleToggleGenre(index, genre)}
-                              className={`rounded-full border px-3 py-1 text-[10px] uppercase transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
-                                active
-                                  ? 'border-blue-500 bg-blue-500/10 text-blue-600'
-                                  : 'border-slate-200 text-slate-600'
-                              }`}
+                              className="rounded-full border px-3 py-1 text-[10px] uppercase transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                              style={{
+                                borderColor: active ? 'var(--accent)' : 'var(--border-strong)',
+                                backgroundColor: active ? 'var(--button-hover)' : 'transparent',
+                                color: active ? 'var(--accent)' : 'var(--text-muted)',
+                              }}
                             >
                               {genre}
                             </button>
@@ -306,12 +328,21 @@ export default function EditDraftModal({
                             }
                           }}
                           placeholder="Add a new genre"
-                          className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus-visible:border-blue-500 focus-visible:outline-none"
+                          className="flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                          style={{
+                            borderColor: 'var(--border-strong)',
+                            backgroundColor: 'var(--message-background)',
+                            color: 'var(--text-primary)',
+                          }}
                         />
                         <button
                           type="button"
                           onClick={() => handleAddGenre(index)}
-                          className="rounded-2xl border border-slate-200 px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em] text-slate-600"
+                          className="rounded-2xl border px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em]"
+                          style={{
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--text-muted)',
+                          }}
                         >
                           Add
                         </button>
@@ -331,7 +362,11 @@ export default function EditDraftModal({
                             key={tag}
                             type="button"
                             onClick={() => handleRemoveTag(index, tag)}
-                            className="rounded-full border border-slate-200 px-3 py-1 text-[10px] uppercase text-slate-600"
+                            className="rounded-full border px-3 py-1 text-[10px] uppercase"
+                            style={{
+                              borderColor: 'var(--border-strong)',
+                              color: 'var(--text-muted)',
+                            }}
                           >
                             {tag} ×
                           </button>
@@ -350,12 +385,21 @@ export default function EditDraftModal({
                             }
                           }}
                           placeholder="Add a tag"
-                          className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus-visible:border-blue-500 focus-visible:outline-none"
+                          className="flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                          style={{
+                            borderColor: 'var(--border-strong)',
+                            backgroundColor: 'var(--message-background)',
+                            color: 'var(--text-primary)',
+                          }}
                         />
                         <button
                           type="button"
                           onClick={() => handleAddTag(index)}
-                          className="rounded-2xl border border-slate-200 px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em] text-slate-600"
+                          className="rounded-2xl border px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em]"
+                          style={{
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--text-muted)',
+                          }}
                         >
                           Add
                         </button>
@@ -372,7 +416,11 @@ export default function EditDraftModal({
           className="flex flex-col gap-3 border-t p-6"
           style={{ borderColor: 'var(--border-strong)' }}
         >
-          {persistError && <p className="mb-2 text-center text-xs text-rose-400">{persistError}</p>}
+          {persistError && (
+            <p className="mb-2 text-center text-xs" style={{ color: 'var(--danger-text)' }}>
+              {persistError}
+            </p>
+          )}
           <div className="flex items-center gap-3">
             <button
               type="button"

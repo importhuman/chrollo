@@ -364,4 +364,69 @@ describe('App', () => {
       genres: [],
     })
   })
+
+  it('persists metadata changes from dropdown, genre toggle, and tag input', async () => {
+    const user = userEvent.setup()
+    let persistedBooks: DetectedBook[] = []
+
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch((url, init) => {
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
+        if (url === '/api/assistant')
+          return Promise.resolve(
+            createResponse({
+              draft_id: 'd-meta',
+              messages: [{ role: 'assistant', content: 'found books' }],
+              books: [{ title: 'Test Book', author: 'Test Author' }],
+            }),
+          )
+        if (url.includes('/persist')) {
+          const payload = typeof init?.body === 'string' ? init.body : '{}'
+          persistedBooks = JSON.parse(payload).books
+          return Promise.resolve(createResponse({}))
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    // Trigger a scan to get a draft with books
+    await user.type(await screen.findByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
+    const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true })
+    fireEvent.change(fileInput)
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    // Open the review modal
+    await user.click(await screen.findByRole('button', { name: /Review & Save/i }))
+
+    // 1. Select a reading status from the dropdown
+    const statusDropdown = await screen.findByDisplayValue('Select status')
+    await user.selectOptions(statusDropdown, 'to read')
+    expect(statusDropdown).toHaveValue('to read')
+
+    // 2. Toggle the "fiction" genre chip (it comes from vocabulary defaults)
+    const fictionChip = screen.getByRole('button', { name: 'fiction' })
+    await user.click(fictionChip)
+
+    // 3. Add a custom tag via the tag input
+    const tagInput = screen.getByPlaceholderText('Add a tag')
+    await user.type(tagInput, 'favourites{Enter}')
+
+    // Save
+    await user.click(screen.getByRole('button', { name: /Save to Library/i }))
+
+    // Verify modal closes and payload includes metadata
+    await waitFor(() => {
+      expect(screen.queryByText('Review & Save')).not.toBeInTheDocument()
+    })
+
+    expect(persistedBooks).toHaveLength(1)
+    expect(persistedBooks[0].metadata?.reading_status).toBe('to read')
+    expect(persistedBooks[0].metadata?.genres).toContain('fiction')
+    expect(persistedBooks[0].metadata?.tags).toContain('favourites')
+  })
 })

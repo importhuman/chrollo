@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-09
+- [x] **Phase 5 – Task 5b:** Added dedicated metadata unit tests (34 tests covering sanitize_metadata, parse_metadata, unknown-key stripping, type coercion, vocabulary scoping/deduplication), frontend test for metadata dropdown/genre-toggle/tag-add interactions, replaced all hardcoded Tailwind color classes in EditDraftModal with CSS variable styles for theme compliance, and synced FALLBACK_GENRES with backend's 21 defaults. `make check` passes (105 backend, 14 frontend).
 - [x] **Test coverage tooling:** Added `make coverage` / `make coverage-baseline` targets (pytest-cov + vitest v8) with a diff script that compares current vs baseline percentages. Fixed unclosed `sqlite3` connections across all test files (wrapped with `contextlib.closing`), and configured pytest to treat `ResourceWarning` as errors so leaked connections fail tests immediately.
 - [x] **Phase 5 – Tasks 4/5 finishers:** Fixed backend metadata access (`library.list_books` used dict `.get()` on `BookMetadata` Pydantic models — switched to attribute access), fixed `test_database` test to use valid Pydantic inputs for tag sanitization, and updated all 9 failing frontend tests to mock `/api/auth/me` via `stubAuthAwareFetch` and use async `findBy*` queries so the auth gate resolves before assertions. `make check` passes (70 backend, 13 frontend, lint/format green).
 - [x] Built the metadata validation service (regex/coercion), added the metadata vocabulary API, and wired metadata sanitization into backend flows so status/tags/genres stay normalized before persistence.
@@ -163,3 +164,4 @@
 - [x] Task 4b: Frontend auth screens (minimal)
 - [x] Task 4c: Frontend auth screens (polish)
 - [x] Task 5: Require auth and scope data by user
+- [x] Task 5b: Strict metadata rules + UI options
