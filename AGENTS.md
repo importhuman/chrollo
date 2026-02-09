@@ -23,6 +23,9 @@ A local-first library organization application.
 - **Backend:** FastAPI, LiteLLM, Pydantic, Raw SQL (SQLite).
 - **Frontend:** React, Vite, TypeScript, Tailwind CSS.
 
+## More Python guidelines
+- Always close a DB connection.
+
 ## Frontend Code Guidelines
 - Use and follow skills for guidelines.
 - Break large pages into focused components (chat, sidebar, library, draft modal) so each file has one responsibility.

@@ -271,7 +271,11 @@ describe('App', () => {
     await screen.findByText(/Review or Save\?/i)
 
     // Check review button appears only after verification finishes
-    const reviewBtn = await screen.findByRole('button', { name: /Review & Save/i }, { timeout: 10000 })
+    const reviewBtn = await screen.findByRole(
+      'button',
+      { name: /Review & Save/i },
+      { timeout: 10000 },
+    )
     expect(reviewBtn).toBeInTheDocument()
   })
 
@@ -473,7 +477,11 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /send message/i }))
 
     // Open the review modal once the Review & Save button becomes available
-    const reviewButton = await screen.findByRole('button', { name: /Review & Save/i }, { timeout: 10000 })
+    const reviewButton = await screen.findByRole(
+      'button',
+      { name: /Review & Save/i },
+      { timeout: 10000 },
+    )
     await user.click(reviewButton)
 
     // 1. Select a reading status from the dropdown

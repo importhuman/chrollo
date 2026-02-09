@@ -1,13 +1,13 @@
 import json
 import sqlite3
 import uuid
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import main as main_module
-from backend.app.schemas import Book, DetectionResult
+from backend.app.schemas import Book
 from backend.app.services.conversations import ConversationState, persist_conversation
 from backend.app.services.enrichment import enrich_books
 from backend.tests.test_api import _create_and_verify_account
@@ -52,7 +52,7 @@ def test_draft_verification_endpoints(api_client, monkeypatch) -> None:
                 {"role": "user", "content": "scan"},
                 {
                     "role": "assistant",
-                    "content": "detect_books tool detected 1 book(s): Sample by Author.",
+                    "content": "detect_books tool detected 1 book: Sample by Author.",
                 },
                 {"role": "assistant", "content": "books found"},
             ],
@@ -94,7 +94,7 @@ def test_draft_verification_endpoints(api_client, monkeypatch) -> None:
     assert payload["summary"] == "2 ISBN matches"
     assert payload["books"]
 
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
         user_id = conn.execute(
             "SELECT id FROM users WHERE email = ?", (email,)
         ).fetchone()[0]

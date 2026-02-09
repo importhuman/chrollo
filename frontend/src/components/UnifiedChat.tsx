@@ -143,44 +143,44 @@ export default function UnifiedChat({
                   }}
                 />
               </div>
-                {msg.role === 'assistant' && pendingDraft && idx === messages.length - 1 && (
-                  <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--border-strong)' }}>
-                    <p
-                      className="mb-2 text-xs uppercase tracking-widest"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      Detected Books
+              {msg.role === 'assistant' && pendingDraft && idx === messages.length - 1 && (
+                <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--border-strong)' }}>
+                  <p
+                    className="mb-2 text-xs uppercase tracking-widest"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    Detected Books
+                  </p>
+                  <div
+                    className="rounded-xl border p-3"
+                    style={{
+                      backgroundColor: 'var(--message-background)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                  >
+                    <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                      Found {pendingDraft.books.length} books
                     </p>
-                    <div
-                      className="rounded-xl border p-3"
-                      style={{
-                        backgroundColor: 'var(--message-background)',
-                        borderColor: 'var(--border-strong)',
-                      }}
-                    >
-                      <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                        Found {pendingDraft.books.length} books
+                    {pendingDraft.isVerified ? (
+                      <button
+                        type="button"
+                        onClick={onOpenEdits}
+                        className="mt-3 w-full rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                        style={{
+                          backgroundColor: 'var(--accent)',
+                          color: 'var(--hero-cta-text)',
+                        }}
+                      >
+                        Review & Save
+                      </button>
+                    ) : (
+                      <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+                        Waiting for verification to complete...
                       </p>
-                      {pendingDraft.isVerified ? (
-                        <button
-                          type="button"
-                          onClick={onOpenEdits}
-                          className="mt-3 w-full rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                          style={{
-                            backgroundColor: 'var(--accent)',
-                            color: 'var(--hero-cta-text)',
-                          }}
-                        >
-                          Review & Save
-                        </button>
-                      ) : (
-                        <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
-                          Waiting for verification to complete...
-                        </p>
-                      )}
-                    </div>
+                    )}
                   </div>
-                )}
+                </div>
+              )}
             </div>
           ))
         )}

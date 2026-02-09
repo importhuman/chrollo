@@ -5,6 +5,9 @@
 
 ---
 
+## 📅 Log: 2026-02-10
+- [x] **Phase 5 – Task 6:** Added verification endpoints that emit the "Verifying details" message, background enrichment work that appends the summary + “Review or Save?” question to the saved transcript, gated the hero review CTA on `pendingDraft.isVerified`, and refreshed both backend/frontend tests so past conversations surface the tool + verification story.
+
 ## 📅 Log: 2026-02-09
 - [x] **Phase 5 – Task 5b:** Added dedicated metadata unit tests (34 tests covering sanitize_metadata, parse_metadata, unknown-key stripping, type coercion, vocabulary scoping/deduplication), frontend test for metadata dropdown/genre-toggle/tag-add interactions, replaced all hardcoded Tailwind color classes in EditDraftModal with CSS variable styles for theme compliance, and synced FALLBACK_GENRES with backend's 21 defaults. `make check` passes (105 backend, 14 frontend).
 - [x] **Test coverage tooling:** Added `make coverage` / `make coverage-baseline` targets (pytest-cov + vitest v8) with a diff script that compares current vs baseline percentages. Fixed unclosed `sqlite3` connections across all test files (wrapped with `contextlib.closing`), and configured pytest to treat `ResourceWarning` as errors so leaked connections fail tests immediately.
@@ -165,3 +168,4 @@
 - [x] Task 4c: Frontend auth screens (polish)
 - [x] Task 5: Require auth and scope data by user
 - [x] Task 5b: Strict metadata rules + UI options
+- [x] Task 6: Verification flow + enrichment status messaging
