@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+import json
+import time
 from dataclasses import dataclass
+from pathlib import Path
 from threading import Lock
 from typing import Iterable, Literal
 
 import httpx
+from anyio import to_thread
 
 from backend.app.schemas import Book
+from backend.app.services.storage import cover_path
 
 OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json"
 DEFAULT_TIMEOUT_SECONDS = 5.0
+COVER_MARKER_TTL_SECONDS = 14 * 24 * 60 * 60
 
 
 @dataclass(frozen=True)
@@ -143,6 +149,65 @@ def enrich_books(books: list[Book]) -> dict[str, object]:
         summary = "Verification complete — no ISBN changes detected."
 
     return {"books": enriched_books, "changes": summary}
+
+
+async def fetch_cover(isbn: str, covers_dir: str) -> str | None:
+    sanitized = (isbn or "").strip()
+    if not sanitized:
+        return None
+
+    destination = cover_path(covers_dir, sanitized)
+    if destination.exists():
+        return str(destination)
+
+    marker_path = destination.with_suffix(".error.json")
+    if marker_path.exists() and await _marker_recent(marker_path):
+        return None
+
+    url = f"https://covers.openlibrary.org/b/isbn/{sanitized}-L.jpg?default=false"
+    try:
+        async with httpx.AsyncClient(
+            timeout=DEFAULT_TIMEOUT_SECONDS, follow_redirects=True
+        ) as client:
+            response = await client.get(url)
+    except httpx.HTTPError as exc:
+        status = getattr(exc.response, "status_code", 0)
+        await _write_marker(marker_path, status)
+        return None
+    except Exception:
+        await _write_marker(marker_path, 0)
+        return None
+
+    if response.status_code == 200:
+        await to_thread.run_sync(destination.write_bytes, response.content)
+        await _delete_marker(marker_path)
+        return str(destination)
+
+    await _write_marker(marker_path, response.status_code)
+    return None
+
+
+async def _marker_recent(marker_path: Path) -> bool:
+    try:
+        text = await to_thread.run_sync(marker_path.read_text)
+        payload = json.loads(text)
+    except OSError, ValueError:
+        return False
+
+    timestamp = payload.get("timestamp")
+    if not isinstance(timestamp, (int, float)):
+        return False
+
+    return 0 <= time.time() - float(timestamp) < COVER_MARKER_TTL_SECONDS
+
+
+async def _write_marker(marker_path: Path, status: int) -> None:
+    payload = {"timestamp": time.time(), "status": status}
+    await to_thread.run_sync(marker_path.write_text, json.dumps(payload))
+
+
+async def _delete_marker(marker_path: Path) -> None:
+    await to_thread.run_sync(lambda: marker_path.unlink(missing_ok=True))
 
 
 @dataclass(frozen=True)

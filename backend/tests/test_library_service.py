@@ -32,7 +32,7 @@ def _seed_library(tmp_path, monkeypatch, title="Persisted"):
     detection_result = DetectionResult.model_validate(
         {"books": [{"title": title, "author": "Author"}]}
     )
-    persist_detection_success(
+    _, _ = persist_detection_success(
         str(image_path),
         "gemini/gemini-3-flash-preview",
         json.dumps({"books": [{"title": title, "author": "Author"}]}),

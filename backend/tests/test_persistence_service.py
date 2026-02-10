@@ -42,13 +42,15 @@ def test_persistence_success(tmp_path, monkeypatch):
     detection_result = make_detection_result()
     raw_json = '{"books": [{"title": "Alpha", "author": "Beta"}]}'
 
-    detection_id = persist_detection_success(
+    detection_id, isbns = persist_detection_success(
         str(image_path),
         "gemini/gemini-3-flash-preview",
         raw_json,
         detection_result,
         user_id=1,
     )
+
+    assert isbns == []
 
     stored_files = list(uploads.iterdir())
     assert len(stored_files) == 1
@@ -112,7 +114,7 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
         '{"title": "Non-empty", "author": "Author"}]}'
     )
 
-    persist_detection_success(
+    _, _ = persist_detection_success(
         str(image_path),
         "gemini/gemini-3-flash-preview",
         raw_json,
@@ -168,7 +170,7 @@ def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):
         ensure_ascii=False,
     )
 
-    persist_detection_success(
+    _, _ = persist_detection_success(
         str(image_path),
         "gemini/gemini-3-flash-preview",
         raw_json,

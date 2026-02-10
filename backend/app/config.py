@@ -9,6 +9,7 @@ DEFAULT_ALLOWED_TOOLS = ("detect_books",)
 DEFAULT_CONVERSATIONS_DIR = Path("data/conversations")
 DEFAULT_CONVERSATION_TTL_SECONDS = 24 * 60 * 60
 DEFAULT_ASSISTANT_MODEL = "gemini/gemini-3-flash-preview"
+DEFAULT_COVERS_DIR = Path("data/covers")
 DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
 DEFAULT_VERIFICATION_TTL_SECONDS = 60 * 60 * 24
 DEFAULT_RESET_TTL_SECONDS = 60 * 30
@@ -83,6 +84,10 @@ def get_allowed_tools() -> set[str]:
 
 def get_assistant_model() -> str:
     return os.environ.get("CHROLLO_ASSISTANT_MODEL", DEFAULT_ASSISTANT_MODEL)
+
+
+def get_covers_dir() -> str:
+    return os.environ.get("CHROLLO_COVERS_DIR", str(DEFAULT_COVERS_DIR))
 
 
 def get_secure_cookies() -> bool:

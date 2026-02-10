@@ -18,6 +18,7 @@ from backend.app.services.conversations import (
     persist_conversation,
 )
 from backend.app.services.detection import detect_books
+from backend.app.services.llm_errors import format_llm_error
 
 logger = logging.getLogger(__name__)
 
@@ -112,9 +113,20 @@ def run_assistant_turn(
 
     image_list = list(image_paths)
     if image_list:
-        detection_result, raw_json = detect_books(
-            [str(image_path) for image_path in image_list], payload
-        )
+        try:
+            detection_result, raw_json = detect_books(
+                [str(image_path) for image_path in image_list], payload
+            )
+        except Exception as exc:  # pragma: no cover - happy path only
+            logger.exception("detect_books failed", exc_info=exc)
+            error_text = format_llm_error(exc)
+            return _handle_llm_failure(
+                state=state,
+                previous_messages=previous_messages,
+                payload=payload,
+                error_message=error_text,
+                conversations_dir=conversations_dir,
+            )
         book_objs = [Book(**book.model_dump()) for book in detection_result.books]
         book_dicts = [book.model_dump() for book in book_objs]
         aggregated_books.extend(book_objs)
@@ -152,7 +164,12 @@ def run_assistant_turn(
         *previous_messages,
         {"role": "user", "content": user_prompt},
     ]
-    assistant_reply = _call_assistant_llm(llm_messages)
+    try:
+        assistant_reply = _call_assistant_llm(llm_messages)
+    except Exception as exc:  # pragma: no cover - happy path only
+        logger.exception("assistant completion failed", exc_info=exc)
+        error_text = format_llm_error(exc)
+        assistant_reply = _compose_error_reply(error_text)
 
     state.latest_message = payload
     state.messages = previous_messages
@@ -162,3 +179,24 @@ def run_assistant_turn(
 
     persist_conversation(conversations_dir, state)
     return state, aggregated_books, new_tool_logs
+
+
+def _compose_error_reply(error_text: str) -> str:
+    return f"I couldn't complete that request ({error_text}). Please try again shortly."
+
+
+def _handle_llm_failure(
+    *,
+    state: ConversationState,
+    previous_messages: list[dict[str, str]],
+    payload: str,
+    error_message: str,
+    conversations_dir: Path,
+) -> tuple[ConversationState, Sequence[Book], list[dict[str, object]]]:
+    assistant_reply = _compose_error_reply(error_message)
+    state.latest_message = payload
+    state.messages = previous_messages
+    state.messages.append({"role": "user", "content": payload})
+    state.messages.append({"role": "assistant", "content": assistant_reply})
+    persist_conversation(conversations_dir, state)
+    return state, [], []

@@ -8,6 +8,7 @@ export type DetectedBook = {
   id?: string
   title?: string
   author?: string
+  isbn?: string
   metadata?: BookMetadata
 }
 

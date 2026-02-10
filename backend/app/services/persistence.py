@@ -18,7 +18,7 @@ def persist_detection_success(
     result: DetectionResult,
     *,
     user_id: int = 1,
-) -> int:
+) -> tuple[int, list[str]]:
     db_path = config.get_db_path()
     stored_path = copy_image_to_uploads(original_image_path, config.get_uploads_dir())
 
@@ -29,9 +29,14 @@ def persist_detection_success(
         )
         filtered_books = _filter_empty_books(result.books)
         insert_books(conn, detection_id, filtered_books, user_id=user_id)
+        isbns = _collect_isbns(filtered_books)
 
-    return detection_id
+    return detection_id, isbns
 
 
 def _filter_empty_books(books: list[Book]) -> list[Book]:
     return [book for book in books if book.title.strip() or book.author.strip()]
+
+
+def _collect_isbns(books: list[Book]) -> list[str]:
+    return [isbn for book in books if (isbn := (book.isbn or "").strip())]

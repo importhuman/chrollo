@@ -18,10 +18,13 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Request,
     Response,
     UploadFile,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend.app import config
 from backend.app.database import connect
@@ -69,6 +72,7 @@ from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
 from backend.app.services.enrichment import (
     enrich_books,
+    fetch_cover,
     get_verification_record,
     mark_verification_complete,
     mark_verification_failed,
@@ -79,6 +83,9 @@ from backend.app.services.persistence import persist_detection_success
 
 ALLOWED_ORIGINS = ["http://localhost:5173"]
 USER_DATA_ROOT = Path(config.get_conversations_dir()).parent / "users"
+COVERS_PLACEHOLDER_PATH = (
+    Path(__file__).resolve().parent / "static" / "placeholder-cover.jpg"
+)
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
 CHAT_IMAGE_DEP = File(...)
 ASSISTANT_IMAGES_DEP = File(default=None)
@@ -238,6 +245,30 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         sys.tracebacklimit = 0
         raise SystemExit(1) from None
     yield
+
+
+def _create_covers_subapp() -> FastAPI:
+    covers_dir = Path(config.get_covers_dir())
+    covers_dir.mkdir(parents=True, exist_ok=True)
+
+    covers_app = FastAPI(
+        dependencies=[Depends(require_user)],
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
+    )
+    covers_app.mount("/", StaticFiles(directory=str(covers_dir), html=False))
+
+    @covers_app.middleware("http")
+    async def _covers_guard(request: Request, call_next):
+        if not request.url.path.endswith(".jpg"):
+            return FileResponse(COVERS_PLACEHOLDER_PATH, media_type="image/jpeg")
+        response = await call_next(request)
+        if response.status_code != 200:
+            return FileResponse(COVERS_PLACEHOLDER_PATH, media_type="image/jpeg")
+        return response
+
+    return covers_app
 
 
 def create_app() -> FastAPI:
@@ -449,18 +480,22 @@ def create_app() -> FastAPI:
     def persist_draft(
         draft_id: str,
         payload: PersistDraftRequest,
+        background_tasks: BackgroundTasks,
         user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> PersistDraftResponse:
         draft_dir = _user_drafts_directory(user.user_id)
         draft = load_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
         detection = DetectionResult(books=list(payload.books))
-        detection_id = persist_detection_success(
+        detection_id, isbns = persist_detection_success(
             draft.image_path,
             draft.model,
             draft.raw_json,
             detection,
             user_id=user.user_id,
         )
+        covers_dir = config.get_covers_dir()
+        for isbn in isbns:
+            background_tasks.add_task(fetch_cover, isbn, covers_dir)
         delete_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
         return PersistDraftResponse(detection_id=detection_id)
 
@@ -737,6 +772,7 @@ def create_app() -> FastAPI:
         _set_session_cookie(response, user.token)
         return AuthStatusResponse(status="authenticated", message="Password changed")
 
+    app.mount("/covers", _create_covers_subapp())
     return app
 
 

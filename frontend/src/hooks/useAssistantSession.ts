@@ -290,9 +290,10 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
       setPersistError(null)
 
       try {
-        const sanitizedBooks = booksToPersist.map(({ title, author, metadata }) => ({
+        const sanitizedBooks = booksToPersist.map(({ title, author, isbn, metadata }) => ({
           title,
           author,
+          isbn,
           metadata: {
             reading_status: metadata?.reading_status ?? null,
             tags: metadata?.tags ?? [],

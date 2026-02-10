@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-10
+- [x] **Phase 5 – Task 7:** Cached cover downloads via async Open Library fetches with 14-day error markers, queued background cover fetches after persistence, and exposed `/covers` through an auth-gated static mount that only emits `.jpg` requests and falls back to a bundled placeholder image.
 - [x] **Phase 5 – Task 6:** Added verification endpoints that emit the "Verifying details" message, background enrichment work that appends the summary + “Review or Save?” question to the saved transcript, gated the hero review CTA on `pendingDraft.isVerified`, and refreshed both backend/frontend tests so past conversations surface the tool + verification story.
 
 ## 📅 Log: 2026-02-09
@@ -169,3 +170,4 @@
 - [x] Task 5: Require auth and scope data by user
 - [x] Task 5b: Strict metadata rules + UI options
 - [x] Task 6: Verification flow + enrichment status messaging
+- [x] Task 7: Cover download pipeline + `/covers` static serving
