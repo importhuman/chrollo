@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from backend.app.services.enrichment import EnrichmentResult, enrich_book
+from backend.app.services.enrichment import EnrichmentResult, _pick_isbn, enrich_book
 
 
 class _FakeResponse:
@@ -73,3 +73,19 @@ def test_enrich_book_needs_title(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.author == "Mysterious Author"
     assert result.isbn is None
     assert result.confidence == 0.0
+
+
+def test_pick_isbn_prefers_isbn13() -> None:
+    isbn = _pick_isbn(["0-451-52493-4", "978-0-451-52493-5"])
+
+    assert isbn == "9780451524935"
+
+
+def test_pick_isbn_falls_back_to_isbn10() -> None:
+    isbn = _pick_isbn(["0-451-52493-4"])
+
+    assert isbn == "0451524934"
+
+
+def test_pick_isbn_returns_none_when_missing() -> None:
+    assert _pick_isbn([]) is None

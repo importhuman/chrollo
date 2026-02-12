@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from litellm.exceptions import ServiceUnavailableError
 
 from backend.app import config
 from backend.app.schemas import Book, DetectionResult
@@ -253,3 +254,43 @@ def test_run_assistant_turn_logs_debug_for_non_text_provider_reply(
     )
     assert any("assistant_message=" in record.message for record in caplog.records)
     assert any("save_book" in record.message for record in caplog.records)
+
+
+def test_run_assistant_turn_handles_llm_failure_gracefully(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"detect_books"})
+
+    error = ServiceUnavailableError(
+        message="High demand. Please retry later.",
+        llm_provider="vertex_ai",
+        model="gemini-3-flash-preview",
+    )
+
+    def fail_detect(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr("backend.app.services.assistant.detect_books", fail_detect)
+    monkeypatch.setattr(
+        "backend.app.services.assistant.completion",
+        lambda **kwargs: _FakeCompletionResponse("should not run"),
+    )
+
+    image_path = tmp_path / "book.jpg"
+    image_path.write_bytes(b"fake")
+
+    state, books, logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="Scan shelf",
+        image_paths=[image_path],
+    )
+
+    assert books == []
+    assert logs == []
+    assistant_message = state.messages[-1]["content"]
+    assert "503 Service Unavailable" in assistant_message
+    assert "High demand" in assistant_message

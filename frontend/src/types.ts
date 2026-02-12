@@ -17,6 +17,7 @@ export type PendingDraft = {
   books: DetectedBook[]
   originalBooks: DetectedBook[]
   isVerified: boolean
+  conversationId?: string
 }
 
 export type LoadStatus = 'loading' | 'loaded' | 'error'

@@ -5,9 +5,12 @@
 
 ---
 
+## 📅 Log: 2026-02-12
+- Added backend tests for cover downloads, verification helpers, and LLM error formatting plus improved fetch_cover coverage, and tightened the frontend verification polling interval and draft persistence/storage cleanup.
 ## 📅 Log: 2026-02-10
 - [x] **Phase 5 – Task 7:** Cached cover downloads via async Open Library fetches with 14-day error markers, queued background cover fetches after persistence, and exposed `/covers` through an auth-gated static mount that only emits `.jpg` requests and falls back to a bundled placeholder image.
 - [x] **Phase 5 – Task 6:** Added verification endpoints that emit the "Verifying details" message, background enrichment work that appends the summary + “Review or Save?” question to the saved transcript, gated the hero review CTA on `pendingDraft.isVerified`, and refreshed both backend/frontend tests so past conversations surface the tool + verification story.
+- [x] **Phase 5 – Task 7:** Built cover download pipeline, async verification polling, `/covers` endpoint + placeholder guard, and resiliency for verification rehydration/state persistence and LLM error messaging.
 
 ## 📅 Log: 2026-02-09
 - [x] **Phase 5 – Task 5b:** Added dedicated metadata unit tests (34 tests covering sanitize_metadata, parse_metadata, unknown-key stripping, type coercion, vocabulary scoping/deduplication), frontend test for metadata dropdown/genre-toggle/tag-add interactions, replaced all hardcoded Tailwind color classes in EditDraftModal with CSS variable styles for theme compliance, and synced FALLBACK_GENRES with backend's 21 defaults. `make check` passes (105 backend, 14 frontend).

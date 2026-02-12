@@ -171,7 +171,8 @@ async def fetch_cover(isbn: str, covers_dir: str) -> str | None:
         ) as client:
             response = await client.get(url)
     except httpx.HTTPError as exc:
-        status = getattr(exc.response, "status_code", 0)
+        response = getattr(exc, "response", None)
+        status = response.status_code if response else 0
         await _write_marker(marker_path, status)
         return None
     except Exception:

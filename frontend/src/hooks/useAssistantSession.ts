@@ -60,6 +60,29 @@ export const resetConversationSummariesCacheForTests = () => {
   conversationSummariesPromise = null
 }
 
+const PENDING_DRAFT_STORAGE_PREFIX = 'chrollo.pendingDraft'
+
+const storageKeyForConversation = (conversationId: string) =>
+  `${PENDING_DRAFT_STORAGE_PREFIX}:${conversationId}`
+
+const readPendingDraftFromStorage = (conversationId: string): PendingDraft | null => {
+  if (typeof window === 'undefined') {
+    return null
+  }
+
+  const raw = window.localStorage.getItem(storageKeyForConversation(conversationId))
+  if (!raw) {
+    return null
+  }
+
+  try {
+    return JSON.parse(raw) as PendingDraft
+  } catch {
+    window.localStorage.removeItem(storageKeyForConversation(conversationId))
+    return null
+  }
+}
+
 const fetchConversationSummaries = async (): Promise<ConversationSummary[]> => {
   if (conversationSummariesCache) {
     return conversationSummariesCache
@@ -103,6 +126,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const verificationRef = useRef<string | null>(null)
+  const lastStoredDraftConversationId = useRef<string | null>(null)
 
   const appendAssistantMessage = useCallback((content: string) => {
     setAssistantMessages((previous) => [
@@ -120,8 +144,32 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     const payload = (await response.json()) as ConversationDetailResponse
     setAssistantMessages(normalizeMessages(payload.messages ?? []))
     setAssistantToolLogs(payload.tool_logs ?? [])
+    const storedDraft = readPendingDraftFromStorage(payload.conversation_id)
+    setPendingDraft(storedDraft)
     setSelectedConversationId(payload.conversation_id)
   }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    if (pendingDraft?.conversationId) {
+      window.localStorage.setItem(
+        storageKeyForConversation(pendingDraft.conversationId),
+        JSON.stringify(pendingDraft),
+      )
+      lastStoredDraftConversationId.current = pendingDraft.conversationId
+      return
+    }
+
+    if (lastStoredDraftConversationId.current) {
+      window.localStorage.removeItem(
+        storageKeyForConversation(lastStoredDraftConversationId.current),
+      )
+      lastStoredDraftConversationId.current = null
+    }
+  }, [pendingDraft])
 
   useEffect(() => {
     let isMounted = true
@@ -195,7 +243,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
               return
             }
 
-            await new Promise((resolve) => setTimeout(resolve, 500))
+            await new Promise((resolve) => setTimeout(resolve, 2000))
           }
         } catch (error) {
           setScanError(error instanceof Error ? error.message : 'Verification failed.')
@@ -248,6 +296,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
             books,
             originalBooks: books.map((book) => ({ ...book })),
             isVerified: false,
+            conversationId: payload.conversation_id,
           })
         } else {
           setPendingDraft(null)
