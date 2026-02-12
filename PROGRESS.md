@@ -6,7 +6,10 @@
 ---
 
 ## 📅 Log: 2026-02-12
+- [x] **Phase 5 – Task 8:** Unified and standalone library views now share the same controls (grid/list toggle with filter/sort placeholders) and the grid/list UI renders in unified mode too, fixing the shared-behavior gap for future updates.
+- [x] **Phase 5 – Task 8:** Added the view selector tabs for unified/assistant/library modes, introduced the library grid with cover tiles plus list/grid toggles and filter/sort stubs, and added UI coverage for view switching (bun run test -- --run App.test.tsx).
 - Added backend tests for cover downloads, verification helpers, and LLM error formatting plus improved fetch_cover coverage, and tightened the frontend verification polling interval and draft persistence/storage cleanup.
+
 ## 📅 Log: 2026-02-10
 - [x] **Phase 5 – Task 7:** Cached cover downloads via async Open Library fetches with 14-day error markers, queued background cover fetches after persistence, and exposed `/covers` through an auth-gated static mount that only emits `.jpg` requests and falls back to a bundled placeholder image.
 - [x] **Phase 5 – Task 6:** Added verification endpoints that emit the "Verifying details" message, background enrichment work that appends the summary + “Review or Save?” question to the saved transcript, gated the hero review CTA on `pendingDraft.isVerified`, and refreshed both backend/frontend tests so past conversations surface the tool + verification story.
@@ -174,3 +177,5 @@
 - [x] Task 5b: Strict metadata rules + UI options
 - [x] Task 6: Verification flow + enrichment status messaging
 - [x] Task 7: Cover download pipeline + `/covers` static serving
+- [x] Task 8: UI view selector and library tiles
+

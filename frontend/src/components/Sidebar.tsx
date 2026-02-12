@@ -10,19 +10,30 @@ type Props = {
   activeId: string | null
   onSelect: (id: string) => void
   onNewConversation: () => void
+  viewMode: ViewMode
+  onViewChange: (viewMode: ViewMode) => void
   isCollapsed: boolean
   onToggle: () => void
 }
+
+type ViewMode = 'unified' | 'assistant' | 'library'
 
 export default function Sidebar({
   conversations,
   activeId,
   onSelect,
   onNewConversation,
+  viewMode,
+  onViewChange,
   isCollapsed,
   onToggle,
 }: Props) {
   const { toggleTheme } = useTheme()
+  const viewOptions: Array<{ id: ViewMode; label: string; icon: string }> = [
+    { id: 'unified', label: 'Unified', icon: '▣' },
+    { id: 'assistant', label: 'Assistant', icon: '✨' },
+    { id: 'library', label: 'Library', icon: '📚' },
+  ]
 
   return (
     <aside
@@ -70,6 +81,43 @@ export default function Sidebar({
           <span>＋</span>
           {!isCollapsed && <span>New Scan</span>}
         </button>
+      </div>
+
+      {/*
+        View selector lets users focus on chat, library, or the combined layout.
+        Buttons keep aria-labels even when collapsed to stay accessible.
+      */}
+      <div className="mt-6 px-2">
+        {!isCollapsed && (
+          <h3 className="mb-3 px-2 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+            Views
+          </h3>
+        )}
+        <div className="space-y-1">
+          {viewOptions.map((option) => {
+            const isActive = viewMode === option.id
+
+            return (
+              <button
+                type="button"
+                key={option.id}
+                onClick={() => onViewChange(option.id)}
+                aria-label={`${option.label} view`}
+                aria-pressed={isActive}
+                className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm font-medium transition ${
+                  isCollapsed ? 'justify-center' : ''
+                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`}
+                style={{
+                  backgroundColor: isActive ? 'var(--user-message-background)' : 'transparent',
+                  color: isActive ? 'var(--accent)' : 'var(--text-muted)',
+                }}
+              >
+                <span aria-hidden>{option.icon}</span>
+                {!isCollapsed && <span>{option.label}</span>}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       <nav className="mt-8 flex-1 overflow-y-auto px-2 no-scrollbar">

@@ -171,6 +171,55 @@ describe('App', () => {
     expect(await screen.findByText('The Fellowship of the Ring')).toBeInTheDocument()
   })
 
+  it('switches between unified, assistant, and library views', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch(() => Promise.resolve(createResponse(mockBooks))),
+    )
+
+    renderApp()
+
+    expect(
+      await screen.findByPlaceholderText(/Ask a question or scan a shelf/i),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /library/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /assistant view/i }))
+    expect(screen.getByPlaceholderText(/Ask a question or scan a shelf/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /library/i })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /library view/i }))
+    expect(screen.queryByPlaceholderText(/Ask a question or scan a shelf/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /library/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /unified view/i }))
+    expect(screen.getByPlaceholderText(/Ask a question or scan a shelf/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /library/i })).toBeInTheDocument()
+  })
+
+  it('shows library controls in unified view and supports layout toggles', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch(() => Promise.resolve(createResponse(mockBooks))),
+    )
+
+    renderApp()
+
+    await screen.findByRole('heading', { name: /library/i })
+    expect(screen.getByRole('button', { name: /list view/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /grid view/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /filter library/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /sort library/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /grid view/i }))
+    expect(screen.getByRole('button', { name: /grid view/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
   it('hydrates the latest conversation messages from the backend list/detail APIs', async () => {
     const user = userEvent.setup()
     vi.stubGlobal(

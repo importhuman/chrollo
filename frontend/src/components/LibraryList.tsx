@@ -1,34 +1,105 @@
 import type { BookRow } from '../api'
 import type { BookMetadata, LoadStatus } from '../types'
 
+type LibraryLayout = 'grid' | 'list'
+
 type Props = {
   books: BookRow[]
   status: LoadStatus
   error: string | null
+  layout: LibraryLayout
+  onLayoutChange: (layout: LibraryLayout) => void
 }
 
-export default function LibraryList({ books, status, error }: Props) {
+export default function LibraryList({ books, status, error, layout, onLayoutChange }: Props) {
+  // Library controls stay visible in unified and dedicated library views.
+  const resolvedLayout = layout
+
   return (
     <section
-      className="flex h-full flex-col border-l"
+      className="flex h-full flex-col"
       style={{
         backgroundColor: 'var(--card-background)',
-        borderColor: 'var(--border-strong)',
       }}
     >
-      <div className="p-6">
-        <h2
-          className="flex items-center gap-2 text-xl font-semibold"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          <span>📚</span> Library
-        </h2>
-        <p
-          className="mt-1 text-xs uppercase tracking-widest"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          {books.length} items total
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4 p-6">
+        <div>
+          <h2
+            className="flex items-center gap-2 text-xl font-semibold"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            <span>📚</span> Library
+          </h2>
+          <p
+            className="mt-1 text-xs uppercase tracking-widest"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {books.length} items total
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="flex rounded-full border p-1"
+            style={{
+              borderColor: 'var(--border-strong)',
+              backgroundColor: 'var(--message-background)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => onLayoutChange('list')}
+              aria-label="List view"
+              aria-pressed={resolvedLayout === 'list'}
+              className="rounded-full px-3 py-1 text-xs font-semibold transition"
+              style={{
+                backgroundColor: resolvedLayout === 'list' ? 'var(--accent)' : 'transparent',
+                color: resolvedLayout === 'list' ? 'var(--hero-cta-text)' : 'var(--text-muted)',
+              }}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => onLayoutChange('grid')}
+              aria-label="Grid view"
+              aria-pressed={resolvedLayout === 'grid'}
+              className="rounded-full px-3 py-1 text-xs font-semibold transition"
+              style={{
+                backgroundColor: resolvedLayout === 'grid' ? 'var(--accent)' : 'transparent',
+                color: resolvedLayout === 'grid' ? 'var(--hero-cta-text)' : 'var(--text-muted)',
+              }}
+            >
+              Grid
+            </button>
+          </div>
+          <button
+            type="button"
+            disabled
+            aria-label="Filter library (coming soon)"
+            className="rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide"
+            style={{
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-muted)',
+              backgroundColor: 'var(--card-background)',
+            }}
+          >
+            Filter
+          </button>
+          <button
+            type="button"
+            disabled
+            aria-label="Sort library (coming soon)"
+            className="rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide"
+            style={{
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-muted)',
+              backgroundColor: 'var(--card-background)',
+            }}
+          >
+            Sort
+          </button>
+        </div>
       </div>
 
       <div className="no-scrollbar flex-1 overflow-y-auto p-4">

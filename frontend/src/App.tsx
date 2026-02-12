@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar'
 import UnifiedChat from './components/UnifiedChat'
 import LibraryList from './components/LibraryList'
+import LibraryGrid from './components/LibraryGrid'
 import EditDraftModal from './components/EditDraftModal'
 import AuthPageLayout from './components/auth/AuthPageLayout'
 import LoginScreen from './components/auth/LoginScreen'
@@ -24,6 +25,9 @@ const getSearchParams = () =>
   typeof window === 'undefined'
     ? new URLSearchParams()
     : new URLSearchParams(window.location.search)
+
+type ViewMode = 'unified' | 'assistant' | 'library'
+type LibraryLayout = 'grid' | 'list'
 
 function App() {
   const auth = useAuth()
@@ -54,6 +58,10 @@ function App() {
   } = useMetadataVocabulary(auth.status === 'authenticated')
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
+  // View mode controls which panes are visible (chat, library, or both).
+  const [viewMode, setViewMode] = useState<ViewMode>('unified')
+  // Library layout is scoped to the library view to switch between list and grid tiles.
+  const [libraryLayout, setLibraryLayout] = useState<LibraryLayout>('grid')
   const [currentPath, setCurrentPath] = useState(getInitialPath)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
@@ -274,6 +282,14 @@ function App() {
     )
   }
 
+  // Toggle panes based on the active view so we can focus on chat, library, or both.
+  const showChatPane = viewMode !== 'library'
+  const showLibraryPane = viewMode !== 'assistant'
+  const libraryPaneClasses =
+    viewMode === 'library'
+      ? 'flex flex-1 min-h-0 flex-col'
+      : 'hidden lg:flex w-[34%] flex-col border-l'
+
   return (
     <div className="flex h-screen min-h-screen w-full overflow-hidden font-sans">
       <Sidebar
@@ -281,30 +297,52 @@ function App() {
         activeId={selectedConversationId}
         onSelect={setSelectedConversationId}
         onNewConversation={handleNewConversation}
+        viewMode={viewMode}
+        onViewChange={setViewMode}
         isCollapsed={isSidebarCollapsed}
         onToggle={() => setIsSidebarCollapsed((prev) => !prev)}
       />
 
       <div className="flex flex-1 min-h-0" style={{ backgroundColor: 'var(--chat-background)' }}>
-        <UnifiedChat
-          messages={assistantMessages}
-          onScan={handleScan}
-          isScanning={isScanning}
-          scanError={scanError}
-          pendingDraft={pendingDraft}
-          onOpenEdits={() => setIsModalOpen(true)}
-        />
-      </div>
+        {showChatPane && (
+          <UnifiedChat
+            messages={assistantMessages}
+            onScan={handleScan}
+            isScanning={isScanning}
+            scanError={scanError}
+            pendingDraft={pendingDraft}
+            onOpenEdits={() => setIsModalOpen(true)}
+          />
+        )}
 
-      <aside
-        className="hidden lg:flex w-[34%] flex-col border-l"
-        style={{
-          borderColor: 'var(--border-strong)',
-          backgroundColor: 'var(--card-background)',
-        }}
-      >
-        <LibraryList books={books} status={status} error={error ?? null} />
-      </aside>
+        {showLibraryPane && (
+          <aside
+            className={libraryPaneClasses}
+            style={{
+              borderColor: 'var(--border-strong)',
+              backgroundColor: 'var(--card-background)',
+            }}
+          >
+            {libraryLayout === 'grid' ? (
+              <LibraryGrid
+                books={books}
+                status={status}
+                error={error ?? null}
+                layout={libraryLayout}
+                onLayoutChange={setLibraryLayout}
+              />
+            ) : (
+              <LibraryList
+                books={books}
+                status={status}
+                error={error ?? null}
+                layout={libraryLayout}
+                onLayoutChange={setLibraryLayout}
+              />
+            )}
+          </aside>
+        )}
+      </div>
 
       <EditDraftModal
         isOpen={isModalOpen}
