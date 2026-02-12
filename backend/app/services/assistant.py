@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -73,18 +72,11 @@ def _detection_context(
     return context
 
 
-def _extract_tool_calls(assistant_message: object) -> list[dict[str, object]]:
-    tool_calls = getattr(assistant_message, "tool_calls", None)
-    if not isinstance(tool_calls, list):
-        return []
-    return [call for call in tool_calls if isinstance(call, dict)]
-
-
 def _call_assistant_llm(
     messages: list[dict[str, str]],
     *,
     tool_definitions: list[dict[str, object]] | None = None,
-) -> tuple[str, list[dict[str, object]]]:
+) -> object:
     payload = {
         "model": config.get_assistant_model(),
         "messages": messages,
@@ -93,56 +85,12 @@ def _call_assistant_llm(
         payload["tools"] = tool_definitions
         payload["tool_choice"] = "auto"
     response = completion(**payload)
-    assistant_message = response.choices[0].message
-    content = assistant_message.content
-    tool_calls = _extract_tool_calls(assistant_message)
-    logger.debug(
-        "assistant completion model=%s tools=%s tool_calls=%s content_type=%s",
-        payload.get("model"),
-        len(tool_definitions or []),
-        len(tool_calls),
-        type(content).__name__,
-    )
-    if not isinstance(content, str):
-        logger.debug(
-            (
-                "Non-text assistant reply received; "
-                "coercing to empty string. "
-                "content_type=%s assistant_message=%r"
-            ),
-            type(content).__name__,
-            assistant_message,
-        )
-    return _coerce_message_content(content), tool_calls
-
-
-def _parse_tool_call(call: dict[str, object]) -> tuple[str | None, dict[str, object]]:
-    function = call.get("function") if isinstance(call, dict) else None
-    name = None
-    arguments = None
-    if isinstance(function, dict):
-        name = function.get("name")
-        arguments = function.get("arguments")
-    elif isinstance(call, dict):
-        name = call.get("name")
-        arguments = call.get("arguments")
-
-    if not isinstance(name, str):
-        return None, {}
-
-    if isinstance(arguments, dict):
-        return name, arguments
-    if isinstance(arguments, str):
-        try:
-            decoded = json.loads(arguments)
-        except json.JSONDecodeError:
-            decoded = {}
-        return name, decoded if isinstance(decoded, dict) else {}
-    return name, {}
+    logger.debug("completion response=%r", response)
+    return response
 
 
 def _dispatch_tool_calls(
-    tool_calls: list[dict[str, object]],
+    tool_calls: list[object],
     *,
     user_id: int,
     allowed_tools: set[str],
@@ -151,10 +99,30 @@ def _dispatch_tool_calls(
     tool_messages: list[dict[str, str]] = []
     tool_books: list[Book] = []
     for call in tool_calls:
-        tool_name, payload = _parse_tool_call(call)
-        if not tool_name:
+        if isinstance(call, dict):
+            function = call.get("function")
+            tool_name = function.get("name") if isinstance(function, dict) else None
+            arguments = (
+                function.get("arguments") if isinstance(function, dict) else None
+            )
+        else:
+            function = getattr(call, "function", None)
+            tool_name = getattr(function, "name", None)
+            arguments = getattr(function, "arguments", None)
+        if not isinstance(tool_name, str):
             continue
         if tool_name not in allowed_tools:
+            continue
+        if isinstance(arguments, dict):
+            payload = arguments
+        elif tool_name in {"list_books", "find_duplicates"}:
+            payload = {}
+        else:
+            logger.debug(
+                "Skipping tool call with non-dict arguments tool=%s arg_type=%s",
+                tool_name,
+                type(arguments).__name__,
+            )
             continue
 
         execution = tools.dispatch_tool(tool_name, payload, user_id=user_id)
@@ -242,10 +210,33 @@ def run_assistant_turn(
         {"role": "user", "content": user_prompt},
     ]
     try:
-        assistant_reply, tool_calls = _call_assistant_llm(
+        tool_definitions = tools.tool_definitions(allowed_tools)
+        response = _call_assistant_llm(
             llm_messages,
-            tool_definitions=tools.tool_definitions(allowed_tools),
+            tool_definitions=tool_definitions,
         )
+        assistant_message = response.choices[0].message
+        content = assistant_message.content
+        raw_tool_calls = getattr(assistant_message, "tool_calls", None)
+        tool_calls = raw_tool_calls if isinstance(raw_tool_calls, list) else []
+        logger.debug(
+            "assistant completion model=%s tools=%s tool_calls=%s content_type=%s",
+            config.get_assistant_model(),
+            len(tool_definitions),
+            len(tool_calls) if isinstance(tool_calls, list) else 0,
+            type(content).__name__,
+        )
+        if not isinstance(content, str):
+            logger.debug(
+                (
+                    "Non-text assistant reply received; "
+                    "coercing to empty string. "
+                    "content_type=%s assistant_message=%r"
+                ),
+                type(content).__name__,
+                assistant_message,
+            )
+        assistant_reply = _coerce_message_content(content)
     except Exception as exc:  # pragma: no cover - happy path only
         logger.exception("assistant completion failed", exc_info=exc)
         error_text = format_llm_error(exc)

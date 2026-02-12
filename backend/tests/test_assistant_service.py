@@ -17,7 +17,7 @@ from backend.app.services.assistant import run_assistant_turn
 def _fake_detect_books(
     image_path: str | list[str],
     user_message: str,
-    model: str = "gemini/gemini-3-flash-preview",
+    model: str = "gemini/gemini-3-pro-preview",
 ) -> tuple[DetectionResult, str]:
     detection = DetectionResult(books=[Book(title="Linchpin", author="Seth Godin")])
     return detection, '{"books": []}'
@@ -119,7 +119,7 @@ def test_run_assistant_turn_batches_images_into_single_detection_call(
     def fake_detect_books(
         image_paths: str | list[str],
         user_message: str,
-        model: str = "gemini/gemini-3-flash-preview",
+        model: str = "gemini/gemini-3-pro-preview",
     ) -> tuple[DetectionResult, str]:
         nonlocal captured_paths
         captured_paths = [image_paths] if isinstance(image_paths, str) else image_paths
@@ -344,6 +344,99 @@ def test_run_assistant_turn_executes_tool_calls(
                 {
                     "function": {
                         "name": "add_books",
+                        "arguments": {
+                            "books": [{"title": "Tool Book", "author": "Assistant"}]
+                        },
+                    }
+                }
+            ],
+        ),
+    )
+
+    state, books, logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="Add a book",
+        image_paths=[],
+        user_id=1,
+    )
+
+    assert logs[0]["tool"] == "add_books"
+    assert books[0].title == "Tool Book"
+    assert state.messages[-1]["content"] == "Added book"
+
+
+def test_run_assistant_turn_executes_tool_calls_from_object_response(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.commit()
+
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"list_books"})
+
+    tool_call = SimpleNamespace(
+        function=SimpleNamespace(name="list_books", arguments="{}")
+    )
+
+    def fake_completion(**kwargs):
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content=None, tool_calls=[tool_call])
+                )
+            ]
+        )
+
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
+
+    state, books, logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="List my books",
+        image_paths=[],
+        user_id=1,
+    )
+
+    assert state.messages[-1]["content"] == ""
+    assert books == []
+    assert logs[0]["tool"] == "list_books"
+
+
+def test_run_assistant_turn_skips_tool_calls_with_string_arguments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+        conn.commit()
+
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"add_books"})
+    monkeypatch.setattr(
+        "backend.app.services.assistant.completion",
+        lambda **kwargs: _FakeCompletionWithTools(
+            "Added book",
+            [
+                {
+                    "function": {
+                        "name": "add_books",
                         "arguments": json.dumps(
                             {"books": [{"title": "Tool Book", "author": "Assistant"}]}
                         ),
@@ -361,8 +454,8 @@ def test_run_assistant_turn_executes_tool_calls(
         user_id=1,
     )
 
-    assert logs[0]["tool"] == "add_books"
-    assert books[0].title == "Tool Book"
+    assert logs == []
+    assert books == []
     assert state.messages[-1]["content"] == "Added book"
 
 
