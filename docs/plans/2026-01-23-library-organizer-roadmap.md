@@ -28,5 +28,3 @@ This document outlines the phased development plan for the Chrollo library organ
 - **Database**: Add `users` table and link `books` via `user_id`. Expand connection pooling logic.
 - **Auth**: Implement secure login/session management and signup UI.
 
-### Phase 5 Checklist
-- [x] Task 8: UI view selector and library grid/list tiles

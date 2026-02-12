@@ -272,6 +272,9 @@ def _create_covers_subapp() -> FastAPI:
 
 
 def create_app() -> FastAPI:
+    log_level = config.get_log_level()
+    logging.basicConfig(level=log_level)
+    logging.getLogger().setLevel(log_level)
     app = FastAPI(lifespan=_lifespan)
     app.add_middleware(
         CORSMiddleware,
@@ -392,6 +395,7 @@ def create_app() -> FastAPI:
                     message=safe_message,
                     image_paths=[asset["path"] for asset in temp_assets],
                     conversation_id=conversation_id,
+                    user_id=user.user_id,
                 )
             except ConversationNotFoundError as err:
                 raise HTTPException(

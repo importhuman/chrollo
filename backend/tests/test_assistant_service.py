@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +26,15 @@ def _fake_detect_books(
 class _FakeCompletionResponse:
     def __init__(self, content: str) -> None:
         self.choices = [SimpleNamespace(message=SimpleNamespace(content=content))]
+
+
+class _FakeCompletionWithTools:
+    def __init__(self, content: str, tool_calls: list[dict[str, object]]) -> None:
+        self.choices = [
+            SimpleNamespace(
+                message=SimpleNamespace(content=content, tool_calls=tool_calls)
+            )
+        ]
 
 
 def test_run_assistant_turn_persists_serializable_tool_logs(
@@ -50,6 +61,7 @@ def test_run_assistant_turn_persists_serializable_tool_logs(
         60,
         message="Please scan",
         image_paths=[image_path],
+        user_id=1,
     )
 
     conversation_file = conversations_dir / f"{state.conversation_id}.json"
@@ -84,6 +96,7 @@ def test_run_assistant_turn_handles_text_only_prompt(
         60,
         message="Hello there",
         image_paths=[],
+        user_id=1,
     )
 
     assert books == []
@@ -141,6 +154,7 @@ def test_run_assistant_turn_batches_images_into_single_detection_call(
         60,
         message="",
         image_paths=[image_path_one, image_path_two],
+        user_id=1,
     )
 
     assert captured_paths == [str(image_path_one), str(image_path_two)]
@@ -169,6 +183,7 @@ def test_run_assistant_turn_coerces_none_assistant_content(
         60,
         message="Add 1984 by George Orwell",
         image_paths=[],
+        user_id=1,
     )
 
     assert books == []
@@ -194,6 +209,7 @@ def test_run_assistant_turn_normalizes_loaded_message_content(
         60,
         message="hello",
         image_paths=[],
+        user_id=1,
     )
 
     conversation_file = conversations_dir / f"{initial_state.conversation_id}.json"
@@ -212,6 +228,7 @@ def test_run_assistant_turn_normalizes_loaded_message_content(
         message="follow-up",
         image_paths=[],
         conversation_id=initial_state.conversation_id,
+        user_id=1,
     )
 
     assert all(isinstance(message["content"], str) for message in state.messages)
@@ -247,6 +264,7 @@ def test_run_assistant_turn_logs_debug_for_non_text_provider_reply(
             60,
             message="Add 1984 by George Orwell",
             image_paths=[],
+            user_id=1,
         )
 
     assert any(
@@ -287,6 +305,7 @@ def test_run_assistant_turn_handles_llm_failure_gracefully(
         60,
         message="Scan shelf",
         image_paths=[image_path],
+        user_id=1,
     )
 
     assert books == []
@@ -294,3 +313,117 @@ def test_run_assistant_turn_handles_llm_failure_gracefully(
     assistant_message = state.messages[-1]["content"]
     assert "503 Service Unavailable" in assistant_message
     assert "High demand" in assistant_message
+
+
+def test_run_assistant_turn_executes_tool_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+        conn.commit()
+
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"add_books"})
+    monkeypatch.setattr(
+        "backend.app.services.assistant.completion",
+        lambda **kwargs: _FakeCompletionWithTools(
+            "Added book",
+            [
+                {
+                    "function": {
+                        "name": "add_books",
+                        "arguments": json.dumps(
+                            {"books": [{"title": "Tool Book", "author": "Assistant"}]}
+                        ),
+                    }
+                }
+            ],
+        ),
+    )
+
+    state, books, logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="Add a book",
+        image_paths=[],
+        user_id=1,
+    )
+
+    assert logs[0]["tool"] == "add_books"
+    assert books[0].title == "Tool Book"
+    assert state.messages[-1]["content"] == "Added book"
+
+
+def test_run_assistant_turn_registers_tools_with_llm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+
+    captured: dict[str, object] = {}
+
+    def fake_completion(**kwargs):
+        captured.update(kwargs)
+        return _FakeCompletionResponse("Assistant reply")
+
+    monkeypatch.setattr(
+        config,
+        "get_allowed_tools",
+        lambda: {"add_books", "list_books", "find_duplicates"},
+    )
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
+
+    run_assistant_turn(
+        conversations_dir,
+        60,
+        message="What is in my library?",
+        image_paths=[],
+        user_id=1,
+    )
+
+    tools_payload = captured.get("tools")
+    assert isinstance(tools_payload, list)
+    tool_names = {tool.get("function", {}).get("name") for tool in tools_payload}
+    assert {"add_books", "list_books", "find_duplicates"}.issubset(tool_names)
+    assert captured.get("tool_choice") == "auto"
+
+
+def test_run_assistant_turn_logs_tool_call_debug(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+
+    monkeypatch.setattr(
+        config,
+        "get_allowed_tools",
+        lambda: {"add_books", "list_books", "find_duplicates"},
+    )
+    monkeypatch.setattr(
+        "backend.app.services.assistant.completion",
+        lambda **kwargs: _FakeCompletionResponse("Assistant reply"),
+    )
+
+    with caplog.at_level("DEBUG"):
+        run_assistant_turn(
+            conversations_dir,
+            60,
+            message="List my books",
+            image_paths=[],
+            user_id=1,
+        )
+
+    assert "assistant completion" in caplog.text
+    assert "tools=3" in caplog.text

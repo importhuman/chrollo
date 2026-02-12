@@ -5,7 +5,14 @@ from pathlib import Path
 
 DEFAULT_DB_PATH = Path("data/library.db")
 DEFAULT_UPLOADS_DIR = Path("data/uploads")
-DEFAULT_ALLOWED_TOOLS = ("detect_books",)
+DEFAULT_ALLOWED_TOOLS = (
+    "detect_books",
+    "add_books",
+    "update_books",
+    "delete_books",
+    "list_books",
+    "find_duplicates",
+)
 DEFAULT_CONVERSATIONS_DIR = Path("data/conversations")
 DEFAULT_CONVERSATION_TTL_SECONDS = 24 * 60 * 60
 DEFAULT_ASSISTANT_MODEL = "gemini/gemini-3-flash-preview"
@@ -15,6 +22,7 @@ DEFAULT_VERIFICATION_TTL_SECONDS = 60 * 60 * 24
 DEFAULT_RESET_TTL_SECONDS = 60 * 30
 DEFAULT_FRONTEND_BASE_URL = "http://localhost:5173"
 DEFAULT_SECURE_COOKIES = False
+DEFAULT_LOG_LEVEL = "INFO"
 
 
 def get_db_path() -> str:
@@ -96,3 +104,9 @@ def get_secure_cookies() -> bool:
         return raw.strip().lower() in {"1", "true", "yes"}
     env = os.environ.get("CHROLLO_ENV", "").lower()
     return env == "production" or DEFAULT_SECURE_COOKIES
+
+
+def get_log_level() -> str:
+    raw = os.environ.get("CHROLLO_LOG_LEVEL", DEFAULT_LOG_LEVEL)
+    normalized = raw.strip().upper()
+    return normalized or DEFAULT_LOG_LEVEL

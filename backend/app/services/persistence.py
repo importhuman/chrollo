@@ -35,7 +35,7 @@ def persist_detection_success(
 
 
 def _filter_empty_books(books: list[Book]) -> list[Book]:
-    return [book for book in books if book.title.strip() or book.author.strip()]
+    return [book for book in books if book.title.strip() or (book.author or "").strip()]
 
 
 def _collect_isbns(books: list[Book]) -> list[str]:

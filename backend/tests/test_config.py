@@ -42,3 +42,13 @@ def test_config_overrides(monkeypatch):
     assert config.get_verification_ttl_seconds() == 120
     assert config.get_reset_ttl_seconds() == 180
     assert config.get_frontend_base_url() == "https://example.com"
+
+
+def test_log_level_default(monkeypatch):
+    monkeypatch.delenv("CHROLLO_LOG_LEVEL", raising=False)
+    assert config.get_log_level() == "INFO"
+
+
+def test_log_level_override(monkeypatch):
+    monkeypatch.setenv("CHROLLO_LOG_LEVEL", "debug")
+    assert config.get_log_level() == "DEBUG"

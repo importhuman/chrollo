@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS books (
   user_id INTEGER NOT NULL,
   detection_id INTEGER NOT NULL,
   title TEXT NOT NULL,
-  author TEXT NOT NULL,
+  author TEXT,
   isbn TEXT,
   notes TEXT,
   metadata TEXT NOT NULL DEFAULT '{}',

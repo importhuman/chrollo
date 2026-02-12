@@ -101,7 +101,7 @@ frontend-typecheck:
 	fi
 
 backend-dev:
-	uv run uvicorn backend.app.main:app --reload --port 8000
+	CHROLLO_LOG_LEVEL=DEBUG uv run uvicorn backend.app.main:app --reload --port 8000 --log-level debug
 
 frontend-dev:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \

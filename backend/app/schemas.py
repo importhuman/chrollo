@@ -13,7 +13,7 @@ class BookMetadata(BaseModel):
 class Book(BaseModel):
     id: int | None = None
     title: str
-    author: str
+    author: str | None = None
     isbn: str | None = None
     notes: str | None = None
     metadata: BookMetadata = Field(default_factory=BookMetadata)

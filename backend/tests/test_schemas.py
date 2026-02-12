@@ -24,8 +24,8 @@ def test_detection_result_schema():
 
 
 def test_book_schema_missing_author():
-    with pytest.raises(ValidationError):
-        Book(title="Only Title")
+    book = Book(title="Only Title")
+    assert book.author is None
 
 
 def test_detection_result_schema_invalid_book():

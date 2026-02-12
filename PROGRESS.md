@@ -6,6 +6,10 @@
 ---
 
 ## 📅 Log: 2026-02-12
+- [x] **Phase 5 – Task 9 follow-up:** Removed single-book assistant tools; consolidated tests and tool registry around batch-only CRUD functions (make check).
+- [x] **Phase 5 – Task 9 follow-up:** Registered assistant CRUD/list/duplicate tools as LLM function definitions and verified the tool registry is passed to the LLM (make check).
+- [x] **Phase 5 – Task 9 follow-up:** Added batch assistant tools (`add_books`, `update_books`, `delete_books`) plus empty-title validation for add/update paths; updated allowlist defaults and tests (uv run pytest backend/tests/test_assistant_tools.py -v).
+- [x] **Phase 5 – Task 9:** Added assistant tool registry/dispatch for CRUD + list + duplicate detection with allowlist coverage, handled tool-call execution, made author optional in schema + model with tool clears mapped to empty string, and logged JSON export deferral in tech debt (uv run pytest backend/tests/test_assistant_tools.py backend/tests/test_assistant_service.py backend/tests/test_enrichment.py backend/tests/test_schemas.py -v).
 - [x] **Phase 5 – Task 8:** Unified and standalone library views now share the same controls (grid/list toggle with filter/sort placeholders) and the grid/list UI renders in unified mode too, fixing the shared-behavior gap for future updates.
 - [x] **Phase 5 – Task 8:** Added the view selector tabs for unified/assistant/library modes, introduced the library grid with cover tiles plus list/grid toggles and filter/sort stubs, and added UI coverage for view switching (bun run test -- --run App.test.tsx).
 - Added backend tests for cover downloads, verification helpers, and LLM error formatting plus improved fetch_cover coverage, and tightened the frontend verification polling interval and draft persistence/storage cleanup.
@@ -178,4 +182,3 @@
 - [x] Task 6: Verification flow + enrichment status messaging
 - [x] Task 7: Cover download pipeline + `/covers` static serving
 - [x] Task 8: UI view selector and library tiles
-

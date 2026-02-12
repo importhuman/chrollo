@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -11,6 +12,7 @@ from litellm import completion
 from backend.app import config
 from backend.app.middleware.security import DisallowedToolError
 from backend.app.schemas import Book
+from backend.app.services import tools
 from backend.app.services.conversations import (
     ConversationState,
     create_conversation,
@@ -71,13 +73,36 @@ def _detection_context(
     return context
 
 
-def _call_assistant_llm(messages: list[dict[str, str]]) -> str:
-    response = completion(
-        model=config.get_assistant_model(),
-        messages=messages,
-    )
+def _extract_tool_calls(assistant_message: object) -> list[dict[str, object]]:
+    tool_calls = getattr(assistant_message, "tool_calls", None)
+    if not isinstance(tool_calls, list):
+        return []
+    return [call for call in tool_calls if isinstance(call, dict)]
+
+
+def _call_assistant_llm(
+    messages: list[dict[str, str]],
+    *,
+    tool_definitions: list[dict[str, object]] | None = None,
+) -> tuple[str, list[dict[str, object]]]:
+    payload = {
+        "model": config.get_assistant_model(),
+        "messages": messages,
+    }
+    if tool_definitions:
+        payload["tools"] = tool_definitions
+        payload["tool_choice"] = "auto"
+    response = completion(**payload)
     assistant_message = response.choices[0].message
     content = assistant_message.content
+    tool_calls = _extract_tool_calls(assistant_message)
+    logger.debug(
+        "assistant completion model=%s tools=%s tool_calls=%s content_type=%s",
+        payload.get("model"),
+        len(tool_definitions or []),
+        len(tool_calls),
+        type(content).__name__,
+    )
     if not isinstance(content, str):
         logger.debug(
             (
@@ -88,7 +113,58 @@ def _call_assistant_llm(messages: list[dict[str, str]]) -> str:
             type(content).__name__,
             assistant_message,
         )
-    return _coerce_message_content(content)
+    return _coerce_message_content(content), tool_calls
+
+
+def _parse_tool_call(call: dict[str, object]) -> tuple[str | None, dict[str, object]]:
+    function = call.get("function") if isinstance(call, dict) else None
+    name = None
+    arguments = None
+    if isinstance(function, dict):
+        name = function.get("name")
+        arguments = function.get("arguments")
+    elif isinstance(call, dict):
+        name = call.get("name")
+        arguments = call.get("arguments")
+
+    if not isinstance(name, str):
+        return None, {}
+
+    if isinstance(arguments, dict):
+        return name, arguments
+    if isinstance(arguments, str):
+        try:
+            decoded = json.loads(arguments)
+        except json.JSONDecodeError:
+            decoded = {}
+        return name, decoded if isinstance(decoded, dict) else {}
+    return name, {}
+
+
+def _dispatch_tool_calls(
+    tool_calls: list[dict[str, object]],
+    *,
+    user_id: int,
+    allowed_tools: set[str],
+) -> tuple[list[dict[str, object]], list[dict[str, str]], list[Book]]:
+    tool_logs: list[dict[str, object]] = []
+    tool_messages: list[dict[str, str]] = []
+    tool_books: list[Book] = []
+    for call in tool_calls:
+        tool_name, payload = _parse_tool_call(call)
+        if not tool_name:
+            continue
+        if tool_name not in allowed_tools:
+            continue
+
+        execution = tools.dispatch_tool(tool_name, payload, user_id=user_id)
+        tool_logs.append(tools.tool_execution_log(execution))
+        tool_books.extend(execution.books)
+        tool_messages.append(
+            {"role": "assistant", "content": tools.tool_execution_summary(execution)}
+        )
+
+    return tool_logs, tool_messages, tool_books
 
 
 def run_assistant_turn(
@@ -98,6 +174,7 @@ def run_assistant_turn(
     message: str | None,
     image_paths: Iterable[Path],
     conversation_id: str | None = None,
+    user_id: int,
 ) -> tuple[ConversationState, Sequence[Book], list[dict[str, object]]]:
     payload = sanitize_message(message)
     if conversation_id:
@@ -165,11 +242,28 @@ def run_assistant_turn(
         {"role": "user", "content": user_prompt},
     ]
     try:
-        assistant_reply = _call_assistant_llm(llm_messages)
+        assistant_reply, tool_calls = _call_assistant_llm(
+            llm_messages,
+            tool_definitions=tools.tool_definitions(allowed_tools),
+        )
     except Exception as exc:  # pragma: no cover - happy path only
         logger.exception("assistant completion failed", exc_info=exc)
         error_text = format_llm_error(exc)
         assistant_reply = _compose_error_reply(error_text)
+        tool_calls = []
+
+    tool_logs, tool_call_messages, tool_call_books = _dispatch_tool_calls(
+        tool_calls,
+        user_id=user_id,
+        allowed_tools=allowed_tools,
+    )
+    if tool_logs:
+        state.tool_logs.extend(tool_logs)
+        new_tool_logs.extend(tool_logs)
+    if tool_call_messages:
+        tool_messages.extend(tool_call_messages)
+    if tool_call_books:
+        aggregated_books.extend(tool_call_books)
 
     state.latest_message = payload
     state.messages = previous_messages

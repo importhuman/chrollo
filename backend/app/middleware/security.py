@@ -39,6 +39,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             return response
 
         tool_logs = payload.get("tool_logs", [])
+        if not isinstance(tool_logs, list):
+            return JSONResponse({"detail": "Disallowed tool usage"}, status_code=403)
         for log in tool_logs:
             if log.get("tool") not in self.allowed_tools:
                 return JSONResponse(

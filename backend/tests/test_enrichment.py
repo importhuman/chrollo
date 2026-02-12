@@ -41,7 +41,13 @@ def test_draft_verification_endpoints(api_client, monkeypatch) -> None:
     fake_conversation_id = uuid.uuid4().hex
 
     def fake_run_assistant_turn(
-        conversations_dir_arg, ttl_seconds, *, message, image_paths, conversation_id
+        conversations_dir_arg,
+        ttl_seconds,
+        *,
+        message,
+        image_paths,
+        conversation_id,
+        user_id,
     ):
         now = datetime.now(timezone.utc)
         state = ConversationState(
