@@ -4,7 +4,7 @@ A local-first library organization application.
 
 ## General
 - For python, use uv to manage the project.
-- Use `agent-browser` CLI and skill for browser automation and checking the UI.
+- Use `agent-browser` CLI and skill for browser automation and checking the UI. Also use chrome devtools MCP if required.
 - Ensure the following Makefile targets always pass: `lint, format, test`.
 - Always use skills when applicable, especially superpowers.
 - Use Indian Standard Time (IST) for PROGRESS.md.
