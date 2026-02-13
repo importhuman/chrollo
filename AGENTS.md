@@ -4,8 +4,10 @@ A local-first library organization application.
 
 ## General
 - For python, use uv to manage the project.
+- For typescript and frontend, use bun for managing and running. Other tools like npm, yarn etc. are strictly forbidden.
+- Always work in git worktrees. Never work in main branch.
 - Use `agent-browser` CLI and skill for browser automation and checking the UI. Also use chrome devtools MCP if required.
-- Ensure the following Makefile targets always pass: `lint, format, test`.
+- Ensure the following Makefile targets always pass: `check`.
 - Always use skills when applicable, especially superpowers.
 - Use Indian Standard Time (IST) for PROGRESS.md.
     - Most recent dates first.

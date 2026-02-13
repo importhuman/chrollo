@@ -114,6 +114,6 @@ def get_secure_cookies() -> bool:
 
 
 def get_log_level() -> str:
-    raw = os.environ.get("CHROLLO_LOG_LEVEL", DEFAULT_LOG_LEVEL)
+    raw = os.environ.get("LOG_LEVEL", DEFAULT_LOG_LEVEL)
     normalized = raw.strip().upper()
     return normalized or DEFAULT_LOG_LEVEL

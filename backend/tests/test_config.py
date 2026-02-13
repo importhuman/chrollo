@@ -51,10 +51,10 @@ def test_config_overrides(monkeypatch):
 
 
 def test_log_level_default(monkeypatch):
-    monkeypatch.delenv("CHROLLO_LOG_LEVEL", raising=False)
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
     assert config.get_log_level() == "INFO"
 
 
 def test_log_level_override(monkeypatch):
-    monkeypatch.setenv("CHROLLO_LOG_LEVEL", "debug")
+    monkeypatch.setenv("LOG_LEVEL", "debug")
     assert config.get_log_level() == "DEBUG"

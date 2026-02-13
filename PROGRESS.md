@@ -6,6 +6,8 @@
 ---
 
 ## 📅 Log: 2026-02-13
+- [x] Added Docker-based dev/prod workflow (backend + frontend) with Bun-based frontend image, compose targets in Makefile, LOG_LEVEL config, and dev proxy fix for containerized Vite; logged prod compose proxy gap in tech debt.
+- [x] Implemented assistant tool loop with bounded iterations + list_books soft guard, and externalized/cached the system prompt in markdown with tests.
 - [x] **Phase 5 – Task 9:** Added `CHROLLO_API_KEY` (required for every LLM call) with a config helper, test fixture default, enforced passing the key to assistant and detection completions, and added a lifespan guard to fail fast when missing (uv run pytest backend/tests/test_config.py backend/tests/test_detection_service.py backend/tests/test_assistant_service.py backend/tests/test_main.py::test_lifespan_requires_llm_api_key).
 
 ## 📅 Log: 2026-02-12

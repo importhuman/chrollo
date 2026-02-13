@@ -1,6 +1,7 @@
 .PHONY: help install lint format test check type-check \
 	backend-install backend-lint backend-format backend-test backend-dev \
 	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-build frontend-prod frontend-typecheck \
+	compose-dev compose-prod \
 	backend-coverage frontend-coverage coverage coverage-baseline \
 	db-init clean
 
@@ -26,6 +27,8 @@ help:
 	@echo "  frontend-dev     Start Vite dev server"
 	@echo "  frontend-build   Build frontend production bundle"
 	@echo "  frontend-prod    Build and serve production bundle locally"
+	@echo "  compose-dev      Run backend + frontend in Docker (dev)"
+	@echo "  compose-prod     Run backend + frontend in Docker (prod)"
 	@echo "  db-init          Initialize the SQLite database"
 	@echo "  coverage         Run tests with coverage and compare to baseline"
 	@echo "  coverage-baseline Save current coverage as baseline"
@@ -101,7 +104,7 @@ frontend-typecheck:
 	fi
 
 backend-dev:
-	CHROLLO_LOG_LEVEL=DEBUG uv run uvicorn backend.app.main:app --reload --port 8000 --log-level debug
+	uv run uvicorn backend.app.main:app --reload --port 8000 --log-level $${LOG_LEVEL:-info}
 
 frontend-dev:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
@@ -123,6 +126,12 @@ frontend-prod:
 	else \
 		echo "Skipping frontend-prod: $(FRONTEND_DIR) directory does not exist."; \
 	fi
+
+compose-dev:
+	LOG_LEVEL=$${LOG_LEVEL:-info} docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+compose-prod:
+	LOG_LEVEL=$${LOG_LEVEL:-info} docker compose -f docker-compose.yml up --build
 
 # ── Coverage ──────────────────────────────────────────────────
 

@@ -11,6 +11,7 @@ from litellm.exceptions import ServiceUnavailableError
 
 from backend.app import config
 from backend.app.schemas import Book, DetectionResult
+from backend.app.services import assistant
 from backend.app.services.assistant import run_assistant_turn
 
 
@@ -336,10 +337,9 @@ def test_run_assistant_turn_executes_tool_calls(
 
     monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
     monkeypatch.setattr(config, "get_allowed_tools", lambda: {"add_books"})
-    monkeypatch.setattr(
-        "backend.app.services.assistant.completion",
-        lambda **kwargs: _FakeCompletionWithTools(
-            "Added book",
+    responses = [
+        _FakeCompletionWithTools(
+            None,
             [
                 {
                     "function": {
@@ -351,7 +351,13 @@ def test_run_assistant_turn_executes_tool_calls(
                 }
             ],
         ),
-    )
+        _FakeCompletionResponse("Added book"),
+    ]
+
+    def fake_completion(**kwargs):
+        return responses.pop(0)
+
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
 
     state, books, logs = run_assistant_turn(
         conversations_dir,
@@ -385,12 +391,117 @@ def test_run_assistant_turn_executes_tool_calls_from_object_response(
     )
 
     def fake_completion(**kwargs):
-        return SimpleNamespace(
+        return responses.pop(0)
+
+    responses = [
+        SimpleNamespace(
             choices=[
                 SimpleNamespace(
                     message=SimpleNamespace(content=None, tool_calls=[tool_call])
                 )
             ]
+        ),
+        _FakeCompletionResponse("Here are your books"),
+    ]
+
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
+
+    state, books, logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="List my books",
+        image_paths=[],
+        user_id=1,
+    )
+
+    assert state.messages[-1]["content"] == "Here are your books"
+    assert books == []
+    assert logs[0]["tool"] == "list_books"
+
+
+def test_run_assistant_turn_tool_loop_executes_then_replies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+        conn.commit()
+
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"add_books"})
+
+    responses = [
+        _FakeCompletionWithTools(
+            None,
+            [
+                {
+                    "function": {
+                        "name": "add_books",
+                        "arguments": {
+                            "books": [{"title": "Loop Book", "author": "Assistant"}]
+                        },
+                    }
+                }
+            ],
+        ),
+        _FakeCompletionResponse("Done!"),
+    ]
+
+    def fake_completion(**kwargs):
+        return responses.pop(0)
+
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
+
+    state, books, logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="Add a book",
+        image_paths=[],
+        user_id=1,
+    )
+
+    assert logs[0]["tool"] == "add_books"
+    assert books[0].title == "Loop Book"
+    assert state.messages[-1]["content"] == "Done!"
+
+
+def test_run_assistant_turn_tool_loop_caps_iterations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+        conn.commit()
+
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"list_books"})
+
+    def fake_completion(**kwargs):
+        return _FakeCompletionWithTools(
+            None,
+            [{"function": {"name": "list_books", "arguments": {}}}],
         )
 
     monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
@@ -403,9 +514,61 @@ def test_run_assistant_turn_executes_tool_calls_from_object_response(
         user_id=1,
     )
 
-    assert state.messages[-1]["content"] == ""
+    assert len(logs) == 1
+    assert state.messages[-1]["content"] == (
+        "I already listed your books. Ask for a refresh if needed."
+    )
+
+
+def test_run_assistant_turn_blocks_successive_list_books_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.execute(
+            (
+                "INSERT INTO users "
+                "(id, email, password_hash, password_salt, is_verified) "
+                "VALUES (?, ?, ?, ?, 1)"
+            ),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+        conn.commit()
+
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"list_books"})
+
+    responses = [
+        _FakeCompletionWithTools(
+            None,
+            [{"function": {"name": "list_books", "arguments": {}}}],
+        ),
+        _FakeCompletionWithTools(
+            None,
+            [{"function": {"name": "list_books", "arguments": {}}}],
+        ),
+    ]
+
+    def fake_completion(**kwargs):
+        return responses.pop(0)
+
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
+
+    state, books, logs = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="List my books",
+        image_paths=[],
+        user_id=1,
+    )
+
+    assert len(logs) == 1
     assert books == []
-    assert logs[0]["tool"] == "list_books"
+    assert "list" in state.messages[-1]["content"].lower()
 
 
 def test_run_assistant_turn_skips_tool_calls_with_string_arguments(
@@ -520,3 +683,18 @@ def test_run_assistant_turn_logs_tool_call_debug(
 
     assert "assistant completion" in caplog.text
     assert "tools=3" in caplog.text
+
+
+def test_load_system_prompt_caches_prompt(tmp_path: Path) -> None:
+    prompt_path = tmp_path / "assistant.md"
+    prompt_path.write_text("first", encoding="utf-8")
+
+    assistant._PROMPT_PATH = prompt_path
+    assistant._SYSTEM_PROMPT_CACHE = None
+
+    first = assistant._load_system_prompt()
+    prompt_path.write_text("second", encoding="utf-8")
+    second = assistant._load_system_prompt()
+
+    assert first == "first"
+    assert second == "first"
