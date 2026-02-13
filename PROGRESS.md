@@ -5,9 +5,11 @@
 
 ---
 
+## 📅 Log: 2026-02-13
+- [x] **Phase 5 – Task 9:** Added `CHROLLO_API_KEY` (required for every LLM call) with a config helper, test fixture default, enforced passing the key to assistant and detection completions, and added a lifespan guard to fail fast when missing (uv run pytest backend/tests/test_config.py backend/tests/test_detection_service.py backend/tests/test_assistant_service.py backend/tests/test_main.py::test_lifespan_requires_llm_api_key).
+
 ## 📅 Log: 2026-02-12
 - [x] **Phase 5 – Task 9:** Updated assistant tool call processing to trust the raw LiteLLM response, dispatching dict or object-based tool calls directly, added guards/logs for non-dict args, and covered object-style `list_books` calls with new tests (uv run pytest backend/tests/test_assistant_service.py).
-- [x] **Phase 5 – Task 9:** Added `CHROLLO_API_KEY` (required for every LLM call) with a config helper, test fixture default, and enforced passing the key to both assistant and detection completions (uv run pytest backend/tests/test_config.py backend/tests/test_detection_service.py backend/tests/test_assistant_service.py).
 - [x] **Phase 5 – Task 9 follow-up:** Removed single-book assistant tools; consolidated tests and tool registry around batch-only CRUD functions (make check).
 - [x] **Phase 5 – Task 9 follow-up:** Registered assistant CRUD/list/duplicate tools as LLM function definitions and verified the tool registry is passed to the LLM (make check).
 - [x] **Phase 5 – Task 9 follow-up:** Added batch assistant tools (`add_books`, `update_books`, `delete_books`) plus empty-title validation for add/update paths; updated allowlist defaults and tests (uv run pytest backend/tests/test_assistant_tools.py -v).

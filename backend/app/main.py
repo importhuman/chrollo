@@ -238,6 +238,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Validate required config before the app starts serving."""
     try:
         config.get_password_pepper()
+        config.get_llm_api_key()
     except RuntimeError as exc:
         _log.fatal("FATAL: %s", exc)
         # Suppress traceback so only the FATAL line is visible,

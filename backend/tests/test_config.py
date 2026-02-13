@@ -1,7 +1,5 @@
 import pytest
 
-import pytest
-
 from backend.app import config
 
 

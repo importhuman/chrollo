@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.app import main as main_module
@@ -113,3 +115,12 @@ def test_execute_verification_appends_failure_message(
 
     refreshed = load_conversation(conversations_dir, state.conversation_id, 60)
     assert "Verification failed: boom" in refreshed.messages[-1]["content"]
+
+
+@pytest.mark.anyio
+async def test_lifespan_requires_llm_api_key(monkeypatch) -> None:
+    monkeypatch.setenv("CHROLLO_PASSWORD_PEPPER", "pepper")
+    monkeypatch.delenv("CHROLLO_API_KEY", raising=False)
+    with pytest.raises(SystemExit):
+        async with main_module._lifespan(FastAPI()):
+            pass
