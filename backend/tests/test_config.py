@@ -1,5 +1,7 @@
 import pytest
 
+import pytest
+
 from backend.app import config
 
 
@@ -24,6 +26,12 @@ def test_password_pepper_raises_when_missing(monkeypatch):
     monkeypatch.delenv("CHROLLO_PASSWORD_PEPPER", raising=False)
     with pytest.raises(RuntimeError, match="CHROLLO_PASSWORD_PEPPER"):
         config.get_password_pepper()
+
+
+def test_llm_api_key_requires_env(monkeypatch):
+    monkeypatch.delenv("CHROLLO_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="CHROLLO_API_KEY"):
+        config.get_llm_api_key()
 
 
 def test_config_overrides(monkeypatch):

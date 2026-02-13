@@ -2,6 +2,7 @@ import base64
 
 from litellm import completion
 
+from backend.app import config
 from backend.app.schemas import DetectionResult
 
 SYSTEM_PROMPT = """
@@ -49,6 +50,7 @@ def detect_books(
             {"role": "user", "content": user_content},
         ],
         response_format={"type": "json_object"},
+        api_key=config.get_llm_api_key(),
     )
 
     content = response.choices[0].message.content

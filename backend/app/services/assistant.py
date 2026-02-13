@@ -81,6 +81,7 @@ def _call_assistant_llm(
         "model": config.get_assistant_model(),
         "messages": messages,
     }
+    payload["api_key"] = config.get_llm_api_key()
     if tool_definitions:
         payload["tools"] = tool_definitions
         payload["tool_choice"] = "auto"

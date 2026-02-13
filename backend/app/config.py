@@ -64,6 +64,13 @@ def get_password_pepper() -> str:
     return value
 
 
+def get_llm_api_key() -> str:
+    value = os.environ.get("CHROLLO_API_KEY", "")
+    if not value:
+        raise RuntimeError("CHROLLO_API_KEY must be set in the environment.")
+    return value
+
+
 def get_session_ttl_seconds() -> int:
     return _int_env("CHROLLO_SESSION_TTL_SECONDS", DEFAULT_SESSION_TTL_SECONDS)
 
