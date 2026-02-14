@@ -5,6 +5,17 @@
 
 ---
 
+## 📅 Log: 2026-02-14
+- [x] Removed list_books successive calls guard from assistant tool loop.
+- [x] Fixed cover loading issue - confirmed working (was browser cache issue, not code bug).
+- [x] Fixed tool_execution_result to pass actual book data to LLM via tool result messages instead of just summary, so LLM can synthesize responses properly.
+- [x] Fixed delete_books to accept string IDs (LLM passes strings) and updated tool schema to accept string array.
+- [x] Fixed tool logs not persisting across conversation turns - now returns state.tool_logs + new tool_logs.
+- [x] Fixed JSON string argument handling in _dispatch_tool_calls - LLM returns arguments as JSON string, not dict; added json.loads parsing.
+- [x] Updated system prompt to guide LLM to call delete_books when user asks to remove books.
+
+---
+
 ## 📅 Log: 2026-02-13
 - [x] Added Docker-based dev/prod workflow (backend + frontend) with Bun-based frontend image, compose targets in Makefile, LOG_LEVEL config, and dev proxy fix for containerized Vite; logged prod compose proxy gap in tech debt.
 - [x] Implemented assistant tool loop with bounded iterations + list_books soft guard, and externalized/cached the system prompt in markdown with tests.

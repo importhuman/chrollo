@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -25,7 +24,6 @@ from backend.app.services.llm_errors import format_llm_error
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_TURNS = 5
-WRITE_TOOLS = {"add_books", "update_books", "delete_books"}
 
 _PROMPT_PATH = Path("backend/app/prompts/assistant.md")
 _SYSTEM_PROMPT_CACHE: str | None = None
@@ -96,37 +94,6 @@ def _call_assistant_llm(
     return response
 
 
-def _latest_list_books_cache(
-    tool_logs: Sequence[dict[str, object]],
-) -> dict[str, object] | None:
-    for log in reversed(tool_logs):
-        tool = log.get("tool")
-        if tool in WRITE_TOOLS:
-            return None
-        if tool == "list_books":
-            return log
-    return None
-
-
-def _list_books_guard_prompt(tool_log: dict[str, object]) -> str:
-    count = None
-    raw_response = tool_log.get("raw_response")
-    if isinstance(raw_response, str):
-        try:
-            payload = json.loads(raw_response)
-        except json.JSONDecodeError:
-            payload = None
-        if isinstance(payload, dict):
-            value = payload.get("count")
-            if isinstance(value, int):
-                count = value
-    suffix = f" (last count: {count})" if count is not None else ""
-    return (
-        "You already have a recent list_books result"
-        f"{suffix}; avoid calling list_books unless the user requests a refresh."
-    )
-
-
 def _dispatch_tool_calls(
     tool_calls: list[object],
     *,
@@ -153,6 +120,18 @@ def _dispatch_tool_calls(
             continue
         if isinstance(arguments, dict):
             payload = arguments
+        elif isinstance(arguments, str):
+            try:
+                import json
+
+                payload = json.loads(arguments)
+            except json.JSONDecodeError:
+                logger.debug(
+                    "Skipping tool call with invalid JSON: tool=%s arguments=%r",
+                    tool_name,
+                    arguments,
+                )
+                continue
         elif tool_name in {"list_books", "find_duplicates"}:
             payload = {}
         else:
@@ -166,9 +145,33 @@ def _dispatch_tool_calls(
         execution = tools.dispatch_tool(tool_name, payload, user_id=user_id)
         tool_logs.append(tools.tool_execution_log(execution))
         tool_books.extend(execution.books)
-        tool_messages.append(
-            {"role": "assistant", "content": tools.tool_execution_summary(execution)}
-        )
+
+        tool_call_id = None
+        if isinstance(call, dict):
+            tc = call.get("tool_call_id") or call.get("id")
+            if tc:
+                tool_call_id = tc
+        else:
+            tc = getattr(call, "tool_call_id", None) or getattr(call, "id", None)
+            if tc:
+                tool_call_id = tc
+
+        if tool_call_id:
+            tool_result_content = tools.tool_execution_result(execution)
+            tool_messages.append(
+                {
+                    "role": "tool",
+                    "content": tool_result_content,
+                    "tool_call_id": tool_call_id,
+                }
+            )
+        else:
+            tool_messages.append(
+                {
+                    "role": "assistant",
+                    "content": tools.tool_execution_summary(execution),
+                }
+            )
 
     return tool_logs, tool_messages, tool_books
 
@@ -242,12 +245,7 @@ def run_assistant_turn(
     if not user_prompt:
         user_prompt = "The user is exploring their library."
 
-    list_books_cache = _latest_list_books_cache(state.tool_logs)
     llm_messages = [{"role": "system", "content": _load_system_prompt()}]
-    if list_books_cache:
-        llm_messages.append(
-            {"role": "system", "content": _list_books_guard_prompt(list_books_cache)}
-        )
     llm_messages.extend(previous_messages)
     llm_messages.append({"role": "user", "content": user_prompt})
 
@@ -256,7 +254,6 @@ def run_assistant_turn(
     iterations = 0
     tool_definitions = tools.tool_definitions(allowed_tools)
     tool_loop_exhausted = False
-    last_tool_name: str | None = None
     while True:
         try:
             response = _call_assistant_llm(
@@ -295,24 +292,6 @@ def run_assistant_turn(
         if not tool_calls:
             break
 
-        tool_names: list[str] = []
-        for call in tool_calls:
-            if isinstance(call, dict):
-                function = call.get("function")
-                name = function.get("name") if isinstance(function, dict) else None
-            else:
-                function = getattr(call, "function", None)
-                name = getattr(function, "name", None)
-            if isinstance(name, str):
-                tool_names.append(name)
-
-        if tool_names and all(name == "list_books" for name in tool_names):
-            if last_tool_name == "list_books":
-                assistant_reply = (
-                    "I already listed your books. Ask for a refresh if needed."
-                )
-                break
-
         tool_logs, tool_call_messages, tool_call_books = _dispatch_tool_calls(
             tool_calls,
             user_id=user_id,
@@ -328,9 +307,6 @@ def run_assistant_turn(
             llm_messages.extend(tool_call_messages)
         if tool_call_books:
             aggregated_books.extend(tool_call_books)
-
-        if tool_names:
-            last_tool_name = tool_names[-1]
 
         iterations += 1
         if iterations >= MAX_TOOL_TURNS:

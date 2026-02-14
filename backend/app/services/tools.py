@@ -52,6 +52,16 @@ def tool_execution_summary(execution: ToolExecution) -> str:
     return f"{execution.tool} completed."
 
 
+def tool_execution_result(execution: ToolExecution) -> str:
+    return json.dumps(
+        {
+            "tool": execution.tool,
+            "books": [book.model_dump() for book in execution.books],
+            "payload": execution.payload,
+        }
+    )
+
+
 def _tool_definition_registry() -> dict[str, dict[str, object]]:
     return {
         "add_books": {
@@ -145,7 +155,7 @@ def _tool_definition_registry() -> dict[str, dict[str, object]]:
                     "properties": {
                         "ids": {
                             "type": "array",
-                            "items": {"type": "integer"},
+                            "items": {"type": "string"},
                         }
                     },
                     "required": ["ids"],
@@ -393,26 +403,34 @@ def _delete_books(payload: dict[str, object], user_id: int) -> ToolExecution:
         return ToolExecution(
             tool="delete_books", books=[], payload={"status": "invalid"}
         )
-    if not all(isinstance(book_id, int) for book_id in ids):
+
+    valid_ids = []
+    for book_id in ids:
+        try:
+            valid_ids.append(int(book_id))
+        except ValueError, TypeError:
+            pass
+
+    if not valid_ids:
         return ToolExecution(
-            tool="delete_books", books=[], payload={"status": "invalid"}
+            tool="delete_books", books=[], payload={"status": "invalid_ids"}
         )
 
     db_path = config.get_db_path()
     with connect(db_path) as conn:
         conn.row_factory = sqlite3.Row
-        placeholders = ", ".join(["?"] * len(ids))
+        placeholders = ", ".join(["?"] * len(valid_ids))
         rows = conn.execute(
             (
                 "SELECT id, title, author, isbn, notes, metadata "
                 f"FROM books WHERE id IN ({placeholders}) AND user_id = ?"
             ),
-            (*ids, user_id),
+            (*valid_ids, user_id),
         ).fetchall()
         if rows:
             conn.execute(
                 f"DELETE FROM books WHERE id IN ({placeholders}) AND user_id = ?",
-                (*ids, user_id),
+                (*valid_ids, user_id),
             )
 
     books = [_row_to_book(row) for row in rows]

@@ -409,7 +409,7 @@ def create_app() -> FastAPI:
 
             response_state = state
             response_books = books
-            response_tool_logs = tool_logs
+            response_tool_logs = list(state.tool_logs) + tool_logs
 
             user_message = state.messages[-1]["content"] if state.messages else ""
             if temp_assets:
