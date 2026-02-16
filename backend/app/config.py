@@ -65,10 +65,13 @@ def get_password_pepper() -> str:
 
 
 def get_llm_api_key() -> str:
-    value = os.environ.get("CHROLLO_API_KEY", "")
-    if not value:
-        raise RuntimeError("CHROLLO_API_KEY must be set in the environment.")
-    return value
+    """Return the API key for hosted LLM."""
+    return os.environ.get("CHROLLO_API_KEY", "")
+
+
+def get_local_llm_url() -> str:
+    """Return the base URL for local LLM (e.g., http://localhost:11434)."""
+    return os.environ.get("LOCAL_LLM_URL", "").strip()
 
 
 def get_session_ttl_seconds() -> int:

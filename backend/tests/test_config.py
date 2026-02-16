@@ -26,10 +26,9 @@ def test_password_pepper_raises_when_missing(monkeypatch):
         config.get_password_pepper()
 
 
-def test_llm_api_key_requires_env(monkeypatch):
+def test_llm_api_key_returns_empty_when_not_set(monkeypatch):
     monkeypatch.delenv("CHROLLO_API_KEY", raising=False)
-    with pytest.raises(RuntimeError, match="CHROLLO_API_KEY"):
-        config.get_llm_api_key()
+    assert config.get_llm_api_key() == ""
 
 
 def test_config_overrides(monkeypatch):

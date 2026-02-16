@@ -43,15 +43,23 @@ def detect_books(
             }
         )
 
-    response = completion(
-        model=model,
-        messages=[
+    local_llm_url = config.get_local_llm_url()
+
+    completion_kwargs: dict[str, object] = {
+        "model": model,
+        "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_content},
         ],
-        response_format={"type": "json_object"},
-        api_key=config.get_llm_api_key(),
-    )
+        "response_format": {"type": "json_object"},
+    }
+
+    if local_llm_url:
+        completion_kwargs["base_url"] = local_llm_url
+    else:
+        completion_kwargs["api_key"] = config.get_llm_api_key()
+
+    response = completion(**completion_kwargs)
 
     content = response.choices[0].message.content
     return DetectionResult.model_validate_json(content), content

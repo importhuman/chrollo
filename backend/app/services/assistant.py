@@ -81,11 +81,19 @@ def _call_assistant_llm(
     *,
     tool_definitions: list[dict[str, object]] | None = None,
 ) -> object:
-    payload = {
-        "model": config.get_assistant_model(),
+    model = config.get_assistant_model()
+    local_llm_url = config.get_local_llm_url()
+
+    payload: dict[str, object] = {
+        "model": model,
         "messages": messages,
     }
-    payload["api_key"] = config.get_llm_api_key()
+
+    if local_llm_url:
+        payload["base_url"] = local_llm_url
+    else:
+        payload["api_key"] = config.get_llm_api_key()
+
     if tool_definitions:
         payload["tools"] = tool_definitions
         payload["tool_choice"] = "auto"
