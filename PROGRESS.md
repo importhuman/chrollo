@@ -10,8 +10,9 @@
 - [x] Refactored API key check to lifespan - now validates API key is required only when LOCAL_LLM_URL is not set, keeping config functions distinct (single responsibility).
 - [x] Removed find_duplicates tool - LLM handles duplicates via list_books.
 - [x] UI: Changed library panel breakpoint from lg (1024px) to md (768px) so library shows when DevTools/Network panel is open.
-- [x] UI: Auto-switch to assistant view on narrow screens (< 768px), save view preference to localStorage.
+- [x] UI: Auto-switch to assistant view on narrow screens (< 768px), unified button disabled on mobile, save view preference to localStorage.
 - [x] UI: Add color coding for reading status badges (read=green, to be read=blue, abandoned=red).
+- [x] UI: Change send message icon from plane to right arrow.
 
 ---
 

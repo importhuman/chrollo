@@ -146,8 +146,8 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
             const statusLabel = metadata.reading_status ?? undefined
             const tags = metadata.tags ?? []
             const genres = metadata.genres ?? []
-            // The covers sub-app serves a placeholder for missing ISBNs or 404s.
-            const coverSrc = book.isbn ? `/covers/${book.isbn}.jpg` : '/covers/placeholder'
+            const hasCover = !!book.isbn
+            const coverSrc = hasCover ? `/covers/${book.isbn}.jpg` : undefined
 
             return (
               <article
@@ -160,14 +160,25 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
               >
                 <div
                   className="relative aspect-[2/3] overflow-hidden rounded-xl border"
-                  style={{ borderColor: 'var(--border-strong)' }}
+                  style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--card-background)' }}
                 >
-                  <img
-                    src={coverSrc}
-                    alt={book.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                  />
+                  {hasCover ? (
+                    <img
+                      src={coverSrc}
+                      alt={book.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center">
+                      <span
+                        className="text-4xl font-bold opacity-30"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        📖
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div className="mt-3 space-y-1">
                   <h3
@@ -194,7 +205,20 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
                         {statusLabel}
                       </span>
                     )}
-                    {tags.length > 0 && (
+                    {genres.slice(0, 2).map((genre) => (
+                      <span
+                        key={genre}
+                        className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
+                        style={{
+                          borderColor: 'var(--border-strong)',
+                          color: 'var(--text-muted)',
+                          backgroundColor: 'var(--card-background)',
+                        }}
+                      >
+                        {genre}
+                      </span>
+                    ))}
+                    {genres.length > 2 && (
                       <span
                         className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
                         style={{
@@ -203,10 +227,23 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
                           backgroundColor: 'var(--card-background)',
                         }}
                       >
-                        {tags.length} tags
+                        +{genres.length - 2}
                       </span>
                     )}
-                    {genres.length > 0 && (
+                    {tags.slice(0, 2).map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
+                        style={{
+                          borderColor: 'var(--border-strong)',
+                          color: 'var(--text-muted)',
+                          backgroundColor: 'var(--card-background)',
+                        }}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                    {tags.length > 2 && (
                       <span
                         className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
                         style={{
@@ -215,7 +252,7 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
                           backgroundColor: 'var(--card-background)',
                         }}
                       >
-                        {genres.length} genres
+                        +{tags.length - 2}
                       </span>
                     )}
                   </div>

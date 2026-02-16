@@ -13,3 +13,5 @@
 ## P3
 - **Assistant export tool deferred** — Skip JSON export for now; define the export payload schema and add the export tool when the assistant tooling surface stabilizes.
 - **LiteLLM provider warning for OpenRouter models** — Using models without an explicit provider prefix (e.g., OpenRouter) triggers repeated debug warnings about missing provider metadata. Consider enforcing provider prefixes or setting `custom_llm_provider` to reduce log noise.
+- **Conversation preview text** — Generate a conversation summary based on the first message using the LLM. Show preview text instead of just conversation ID in the sidebar.
+- **Empty state design for library** — Add a proper empty state with call-to-action when library has no books.

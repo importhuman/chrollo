@@ -282,9 +282,7 @@ export default function UnifiedChat({
                 color: 'var(--hero-cta-text)',
               }}
             >
-              <span className="block transform rotate-[-45deg] translate-y-[-1px] translate-x-[1px]">
-                ✈️
-              </span>
+              →
             </button>
           </div>
         </form>

@@ -58,11 +58,14 @@ function App() {
   } = useMetadataVocabulary(auth.status === 'authenticated')
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
-  // View mode controls which panes are visible (chat, library, or both).
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     const saved = localStorage.getItem('chrollo-view-mode')
     if (saved === 'assistant' || saved === 'library') return saved
     return 'unified'
+  })
+
+  const [isMobile, setIsMobile] = useState(() => {
+    return typeof window !== 'undefined' && window.innerWidth < 768
   })
 
   useEffect(() => {
@@ -71,15 +74,11 @@ function App() {
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth < 768 && viewMode === 'unified') {
-        setViewMode('assistant')
-      }
+      setIsMobile(window.innerWidth < 768)
     }
     handleResize()
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
-    // Only run on mount and when viewMode changes from outside
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Library layout is scoped to the library view to switch between list and grid tiles.
   const [libraryLayout, setLibraryLayout] = useState<LibraryLayout>('grid')
@@ -322,6 +321,7 @@ function App() {
         onViewChange={setViewMode}
         isCollapsed={isSidebarCollapsed}
         onToggle={() => setIsSidebarCollapsed((prev) => !prev)}
+        disableUnified={isMobile}
       />
 
       <div className="flex flex-1 min-h-0" style={{ backgroundColor: 'var(--chat-background)' }}>

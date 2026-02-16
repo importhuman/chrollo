@@ -166,7 +166,9 @@ export default function LibraryList({ books, status, error, layout, onLayoutChan
                 {statusLabel && (
                   <span
                     className="mt-2 inline-block text-[10px] font-bold uppercase tracking-tighter"
-                    style={{ color: `var(--status-${statusLabel.toLowerCase().replace(/ /g, '-')})` }}
+                    style={{
+                      color: `var(--status-${statusLabel.toLowerCase().replace(/ /g, '-')})`,
+                    }}
                   >
                     {statusLabel}
                   </span>

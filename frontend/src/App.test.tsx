@@ -168,7 +168,8 @@ describe('App', () => {
     )
 
     renderApp()
-    expect(await screen.findByText('The Fellowship of the Ring')).toBeInTheDocument()
+    // Title appears once in the heading (placeholder covers no longer show title text)
+    expect(await screen.findAllByText('The Fellowship of the Ring')).toHaveLength(1)
   })
 
   it('switches between unified, assistant, and library views', async () => {

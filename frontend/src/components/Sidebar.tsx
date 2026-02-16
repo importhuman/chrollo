@@ -14,6 +14,7 @@ type Props = {
   onViewChange: (viewMode: ViewMode) => void
   isCollapsed: boolean
   onToggle: () => void
+  disableUnified?: boolean
 }
 
 type ViewMode = 'unified' | 'assistant' | 'library'
@@ -27,6 +28,7 @@ export default function Sidebar({
   onViewChange,
   isCollapsed,
   onToggle,
+  disableUnified = false,
 }: Props) {
   const { toggleTheme } = useTheme()
   const viewOptions: Array<{ id: ViewMode; label: string; icon: string }> = [
@@ -96,17 +98,19 @@ export default function Sidebar({
         <div className="space-y-1">
           {viewOptions.map((option) => {
             const isActive = viewMode === option.id
+            const isDisabled = option.id === 'unified' && disableUnified
 
             return (
               <button
                 type="button"
                 key={option.id}
-                onClick={() => onViewChange(option.id)}
+                onClick={() => !isDisabled && onViewChange(option.id)}
                 aria-label={`${option.label} view`}
                 aria-pressed={isActive}
+                aria-disabled={isDisabled}
                 className={`flex w-full items-center gap-3 rounded-xl p-3 text-left text-sm font-medium transition ${
                   isCollapsed ? 'justify-center' : ''
-                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`}
+                } ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`}
                 style={{
                   backgroundColor: isActive ? 'var(--user-message-background)' : 'transparent',
                   color: isActive ? 'var(--accent)' : 'var(--text-muted)',
