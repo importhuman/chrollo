@@ -11,6 +11,7 @@
 - [x] Removed find_duplicates tool - LLM handles duplicates via list_books.
 - [x] UI: Changed library panel breakpoint from lg (1024px) to md (768px) so library shows when DevTools/Network panel is open.
 - [x] UI: Auto-switch to assistant view on narrow screens (< 768px), save view preference to localStorage.
+- [x] UI: Add color coding for reading status badges (read=green, to be read=blue, abandoned=red).
 
 ---
 

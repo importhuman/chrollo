@@ -187,7 +187,7 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
                         className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
                         style={{
                           borderColor: 'var(--border-strong)',
-                          color: 'var(--accent)',
+                          color: `var(--status-${statusLabel.toLowerCase().replace(/ /g, '-')})`,
                           backgroundColor: 'var(--card-background)',
                         }}
                       >

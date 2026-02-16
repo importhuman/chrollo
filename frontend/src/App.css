@@ -81,6 +81,9 @@
   --text-muted: #57534e;
   --card-background: rgba(255, 255, 255, 0.98);
   --accent: #ea580c;
+  --status-read: #16a34a;
+  --status-to-be-read: #2563eb;
+  --status-abandoned: #dc2626;
   --button-bg: rgba(255, 255, 255, 0.95);
   --button-border: rgba(28, 25, 23, 0.15);
   --button-hover: rgba(234, 88, 12, 0.08);
@@ -115,6 +118,9 @@
   --text-muted: #b4bcd0;
   --card-background: rgba(24, 33, 54, 0.95);
   --accent: #60a5fa;
+  --status-read: #4ade80;
+  --status-to-be-read: #60a5fa;
+  --status-abandoned: #f87171;
   --button-bg: rgba(24, 33, 54, 0.9);
   --button-border: rgba(255, 255, 255, 0.25);
   --button-hover: rgba(96, 165, 250, 0.2);
