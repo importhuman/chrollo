@@ -288,7 +288,7 @@ function App() {
   const libraryPaneClasses =
     viewMode === 'library'
       ? 'flex flex-1 min-h-0 flex-col'
-      : 'hidden lg:flex w-[34%] flex-col border-l'
+      : 'hidden md:flex md:w-[34%] flex-col border-l'
 
   return (
     <div className="flex h-screen min-h-screen w-full overflow-hidden font-sans">
