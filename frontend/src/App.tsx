@@ -59,7 +59,28 @@ function App() {
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
   // View mode controls which panes are visible (chat, library, or both).
-  const [viewMode, setViewMode] = useState<ViewMode>('unified')
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    const saved = localStorage.getItem('chrollo-view-mode')
+    if (saved === 'assistant' || saved === 'library') return saved
+    return 'unified'
+  })
+
+  useEffect(() => {
+    localStorage.setItem('chrollo-view-mode', viewMode)
+  }, [viewMode])
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 768 && viewMode === 'unified') {
+        setViewMode('assistant')
+      }
+    }
+    handleResize()
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+    // Only run on mount and when viewMode changes from outside
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // Library layout is scoped to the library view to switch between list and grid tiles.
   const [libraryLayout, setLibraryLayout] = useState<LibraryLayout>('grid')
   const [currentPath, setCurrentPath] = useState(getInitialPath)

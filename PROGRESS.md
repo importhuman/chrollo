@@ -10,6 +10,7 @@
 - [x] Refactored API key check to lifespan - now validates API key is required only when LOCAL_LLM_URL is not set, keeping config functions distinct (single responsibility).
 - [x] Removed find_duplicates tool - LLM handles duplicates via list_books.
 - [x] UI: Changed library panel breakpoint from lg (1024px) to md (768px) so library shows when DevTools/Network panel is open.
+- [x] UI: Auto-switch to assistant view on narrow screens (< 768px), save view preference to localStorage.
 
 ---
 
