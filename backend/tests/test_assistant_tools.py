@@ -42,7 +42,6 @@ def test_default_allowed_tools_include_assistant_tools(monkeypatch):
         "update_books",
         "delete_books",
         "list_books",
-        "find_duplicates",
     }.issubset(allowed)
 
 
@@ -331,30 +330,3 @@ def test_dispatch_list_books_scoped_to_user(tmp_path, monkeypatch):
     result = dispatch_tool("list_books", {}, user_id=1)
     assert len(result.books) == 1
     assert result.books[0].title == "Mine"
-
-
-def test_dispatch_find_duplicates_matches_isbn_and_title_author(tmp_path, monkeypatch):
-    _init_db(tmp_path, monkeypatch)
-
-    dispatch_tool(
-        "add_books",
-        {
-            "books": [
-                {"title": "Dune", "author": "Frank Herbert", "isbn": "123"},
-                {
-                    "title": "Dune Messiah",
-                    "author": "Frank Herbert",
-                    "isbn": "123",
-                },
-                {"title": "Neuromancer", "author": "William Gibson"},
-                {"title": "neuromancer", "author": "WILLIAM GIBSON"},
-            ]
-        },
-        user_id=1,
-    )
-
-    result = dispatch_tool("find_duplicates", {}, user_id=1)
-    duplicate_reasons = {entry["reason"] for entry in result.payload["duplicates"]}
-    assert duplicate_reasons == {"isbn", "title_author"}
-    for entry in result.payload["duplicates"]:
-        assert len(entry["book_ids"]) == 2

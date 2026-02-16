@@ -46,9 +46,6 @@ def tool_execution_summary(execution: ToolExecution) -> str:
         return f"delete_books removed {len(execution.books)} book(s)."
     if execution.tool == "list_books":
         return f"list_books returned {len(execution.books)} book(s)."
-    if execution.tool == "find_duplicates":
-        count = len(execution.payload.get("duplicates", []))
-        return f"find_duplicates found {count} duplicate group(s)."
     return f"{execution.tool} completed."
 
 
@@ -170,14 +167,6 @@ def _tool_definition_registry() -> dict[str, dict[str, object]]:
                 "parameters": {"type": "object", "properties": {}},
             },
         },
-        "find_duplicates": {
-            "type": "function",
-            "function": {
-                "name": "find_duplicates",
-                "description": "Find duplicate books by ISBN or title/author.",
-                "parameters": {"type": "object", "properties": {}},
-            },
-        },
     }
 
 
@@ -197,7 +186,6 @@ def _tool_registry() -> dict[str, Callable[[dict[str, object], int], ToolExecuti
         "update_books": _update_books,
         "delete_books": _delete_books,
         "list_books": _list_books,
-        "find_duplicates": _find_duplicates,
     }
 
 
@@ -449,38 +437,4 @@ def _list_books(payload: dict[str, object], user_id: int) -> ToolExecution:
     return ToolExecution(tool="list_books", books=books, payload={"count": len(books)})
 
 
-def _find_duplicates(payload: dict[str, object], user_id: int) -> ToolExecution:
-    db_path = config.get_db_path()
-    with connect(db_path) as conn:
-        rows = list_books(conn, user_id=user_id)
-    books = [_row_to_book(row) for row in rows]
-
-    isbn_groups: dict[str, list[int]] = {}
-    title_author_groups: dict[str, list[int]] = {}
-    for book in books:
-        if book.isbn:
-            key = book.isbn.strip()
-            if key:
-                isbn_groups.setdefault(key, []).append(book.id or 0)
-        title_key = (
-            f"{book.title.strip().lower()}|{(book.author or '').strip().lower()}"
-        )
-        title_author_groups.setdefault(title_key, []).append(book.id or 0)
-
-    duplicates: list[dict[str, object]] = []
-    duplicate_ids: set[int] = set()
-    for key, ids in isbn_groups.items():
-        if len(ids) > 1:
-            duplicates.append({"reason": "isbn", "key": key, "book_ids": ids})
-            duplicate_ids.update(ids)
-    for key, ids in title_author_groups.items():
-        if len(ids) > 1:
-            duplicates.append({"reason": "title_author", "key": key, "book_ids": ids})
-            duplicate_ids.update(ids)
-
-    duplicate_books = [book for book in books if (book.id or 0) in duplicate_ids]
-    return ToolExecution(
-        tool="find_duplicates",
-        books=duplicate_books,
-        payload={"duplicates": duplicates},
-    )
+# End of tools.py

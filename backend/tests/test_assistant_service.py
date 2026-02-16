@@ -596,7 +596,7 @@ def test_run_assistant_turn_registers_tools_with_llm(
     monkeypatch.setattr(
         config,
         "get_allowed_tools",
-        lambda: {"add_books", "list_books", "find_duplicates"},
+        lambda: {"add_books", "list_books"},
     )
     monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
 
@@ -611,7 +611,7 @@ def test_run_assistant_turn_registers_tools_with_llm(
     tools_payload = captured.get("tools")
     assert isinstance(tools_payload, list)
     tool_names = {tool.get("function", {}).get("name") for tool in tools_payload}
-    assert {"add_books", "list_books", "find_duplicates"}.issubset(tool_names)
+    assert {"add_books", "list_books"}.issubset(tool_names)
     assert captured.get("tool_choice") == "auto"
 
 
@@ -624,7 +624,7 @@ def test_run_assistant_turn_logs_tool_call_debug(
     monkeypatch.setattr(
         config,
         "get_allowed_tools",
-        lambda: {"add_books", "list_books", "find_duplicates"},
+        lambda: {"add_books", "list_books"},
     )
     monkeypatch.setattr(
         "backend.app.services.assistant.completion",
@@ -641,7 +641,7 @@ def test_run_assistant_turn_logs_tool_call_debug(
         )
 
     assert "assistant completion" in caplog.text
-    assert "tools=3" in caplog.text
+    assert "tools=2" in caplog.text
 
 
 def test_load_system_prompt_caches_prompt(tmp_path: Path) -> None:

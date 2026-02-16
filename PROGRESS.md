@@ -8,6 +8,7 @@
 ## 📅 Log: 2026-02-16
 - [x] Added local LLM support via Ollama - new `LOCAL_LLM_URL` env var, config helper, and litellm base_url integration for both assistant and detection services.
 - [x] Refactored API key check to lifespan - now validates API key is required only when LOCAL_LLM_URL is not set, keeping config functions distinct (single responsibility).
+- [x] Removed find_duplicates tool - LLM handles duplicates via list_books.
 
 ---
 

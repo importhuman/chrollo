@@ -11,7 +11,6 @@ DEFAULT_ALLOWED_TOOLS = (
     "update_books",
     "delete_books",
     "list_books",
-    "find_duplicates",
 )
 DEFAULT_CONVERSATIONS_DIR = Path("data/conversations")
 DEFAULT_CONVERSATION_TTL_SECONDS = 24 * 60 * 60

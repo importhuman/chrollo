@@ -140,7 +140,7 @@ def _dispatch_tool_calls(
                     arguments,
                 )
                 continue
-        elif tool_name in {"list_books", "find_duplicates"}:
+        elif tool_name in {"list_books"}:
             payload = {}
         else:
             logger.debug(
