@@ -337,7 +337,8 @@ function App() {
           <div
             className="flex flex-col min-h-0"
             style={{
-              width: viewMode === 'unified' ? `${100 - splitPosition}%` : '100%',
+              flexBasis: viewMode === 'unified' ? `${100 - splitPosition}%` : '100%',
+              flexShrink: 0,
             }}
           >
             <UnifiedChat
@@ -359,7 +360,8 @@ function App() {
           <aside
             className="flex flex-col min-h-0 border-l"
             style={{
-              width: viewMode === 'unified' ? `${splitPosition}%` : '100%',
+              flexBasis: viewMode === 'unified' ? `${splitPosition}%` : '100%',
+              flexShrink: 0,
               borderColor: 'var(--border-strong)',
               backgroundColor: 'var(--card-background)',
             }}

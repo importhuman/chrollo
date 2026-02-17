@@ -821,6 +821,8 @@ Commit: `git commit -m "feat: add view selector and library grid"`
 - Create: `backend/app/services/tools.py`
 - Test: `backend/tests/test_assistant_tools.py`
 
+NOTE: Duplicates - abandoned. Export - deferred.
+
 **Step 1: Write failing tests for tool dispatch + security allowlist**
 
 ```python

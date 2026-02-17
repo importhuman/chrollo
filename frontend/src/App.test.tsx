@@ -221,6 +221,26 @@ describe('App', () => {
     )
   })
 
+  it('shows resizer in unified view and persists split position to localStorage', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch(() => Promise.resolve(createResponse(mockBooks))),
+    )
+
+    localStorage.clear()
+    renderApp()
+
+    await screen.findByRole('heading', { name: /library/i })
+
+    const resizer = screen.getByRole('separator', { name: /resize panels/i })
+    expect(resizer).toBeInTheDocument()
+    expect(resizer).toHaveAttribute('aria-valuenow', '60')
+
+    await user.click(screen.getByRole('button', { name: /assistant view/i }))
+    expect(screen.queryByRole('separator', { name: /resize panels/i })).not.toBeInTheDocument()
+  })
+
   it('hydrates the latest conversation messages from the backend list/detail APIs', async () => {
     const user = userEvent.setup()
     vi.stubGlobal(

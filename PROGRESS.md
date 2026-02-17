@@ -218,3 +218,5 @@
 - [x] Task 6: Verification flow + enrichment status messaging
 - [x] Task 7: Cover download pipeline + `/covers` static serving
 - [x] Task 8: UI view selector and library tiles
+- [x] Task 9: Assistant tool expansion (CRUD). Duplicates - abandoned. Export - deferred.
+- [x] Task 10: Resizable split view for unified view
