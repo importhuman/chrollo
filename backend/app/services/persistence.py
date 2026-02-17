@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sqlite3
+
 from backend.app import config
 from backend.app.database import (
     connect,
@@ -24,9 +26,7 @@ def persist_detection_success(
 
     with connect(db_path) as conn:
         image_id = insert_image(conn, stored_path, user_id=user_id)
-        detection_id = insert_detection(
-            conn, image_id, model, raw_json, user_id=user_id
-        )
+        detection_id = insert_detection(conn, image_id, model, raw_json, user_id=user_id)
         filtered_books = _filter_empty_books(result.books)
         insert_books(conn, detection_id, filtered_books, user_id=user_id)
         isbns = _collect_isbns(filtered_books)
@@ -40,3 +40,24 @@ def _filter_empty_books(books: list[Book]) -> list[Book]:
 
 def _collect_isbns(books: list[Book]) -> list[str]:
     return [isbn for book in books if (isbn := (book.isbn or "").strip())]
+
+
+def persist_book(book: Book, user_id: int) -> Book:
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        book_id = insert_books(conn, None, [book], user_id=user_id)
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT id, title, author, isbn, notes, metadata FROM books WHERE id = ?",
+            (book_id,),
+        ).fetchone()
+        if not row:
+            raise ValueError("Failed to create book")
+        return Book(
+            id=row["id"],
+            title=row["title"],
+            author=row["author"],
+            isbn=row["isbn"],
+            notes=row["notes"],
+            metadata=book.metadata,
+        )
