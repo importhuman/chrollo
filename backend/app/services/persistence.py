@@ -45,14 +45,15 @@ def _collect_isbns(books: list[Book]) -> list[str]:
 def persist_book(book: Book, user_id: int) -> Book:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        book_id = insert_books(conn, None, [book], user_id=user_id)
+        detection_id = _create_manual_detection(conn, user_id=user_id)
+        insert_books(conn, detection_id, [book], user_id=user_id)
         conn.row_factory = sqlite3.Row
         row = conn.execute(
             (
                 "SELECT id, title, author, isbn, notes, metadata FROM books "
-                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+                "WHERE detection_id = ? AND user_id = ? AND deleted_at IS NULL"
             ),
-            (book_id, user_id),
+            (detection_id, user_id),
         ).fetchone()
         if not row:
             raise ValueError("Failed to create book")
@@ -64,3 +65,8 @@ def persist_book(book: Book, user_id: int) -> Book:
             notes=row["notes"],
             metadata=book.metadata,
         )
+
+
+def _create_manual_detection(conn: sqlite3.Connection, *, user_id: int) -> int:
+    image_id = insert_image(conn, "assistant://manual", user_id=user_id)
+    return insert_detection(conn, image_id, "assistant", "{}", user_id=user_id)

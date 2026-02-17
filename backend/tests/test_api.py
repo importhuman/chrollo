@@ -80,6 +80,12 @@ def _create_and_verify_account(client):
     return email, password, token
 
 
+def _create_book(client, payload: dict) -> dict:
+    response = client.post("/api/books", json=payload)
+    assert response.status_code == 201
+    return response.json()
+
+
 def test_get_books_returns_rows(api_client):
     client, db_path, _, _ = api_client
     signup_response, email, _ = _signup_user(client)
@@ -120,6 +126,217 @@ def test_get_books_returns_rows(api_client):
         "tags": [],
         "genres": [],
     }
+
+
+def test_post_books_creates_book(api_client):
+    client, db_path, _, _ = api_client
+    _create_and_verify_account(client)
+
+    payload = {
+        "title": "New Book",
+        "author": "New Author",
+        "isbn": "1234567890",
+        "notes": "Keep this note",
+        "reading_status": "reading",
+        "tags": ["tag-1"],
+        "genres": ["genre-1"],
+    }
+    response = client.post("/api/books", json=payload)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["title"] == payload["title"]
+    assert body["author"] == payload["author"]
+    assert body["isbn"] == payload["isbn"]
+    assert body["notes"] == payload["notes"]
+    assert body["metadata"] == {
+        "reading_status": payload["reading_status"],
+        "tags": payload["tags"],
+        "genres": payload["genres"],
+    }
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        row = conn.execute("SELECT title, author, isbn, notes, metadata FROM books WHERE deleted_at IS NULL").fetchone()
+    assert row[0] == payload["title"]
+    assert row[1] == payload["author"]
+    assert row[2] == payload["isbn"]
+    assert row[3] == payload["notes"]
+    assert json.loads(row[4]) == {
+        "reading_status": payload["reading_status"],
+        "tags": payload["tags"],
+        "genres": payload["genres"],
+    }
+
+
+def test_put_books_updates_book(api_client):
+    client, db_path, _, _ = api_client
+    _create_and_verify_account(client)
+
+    created = _create_book(
+        client,
+        {
+            "title": "Original",
+            "author": "Author",
+            "isbn": "111",
+            "notes": "Original notes",
+            "reading_status": "planned",
+            "tags": ["t1"],
+            "genres": ["g1"],
+        },
+    )
+
+    payload = {
+        "title": "Updated",
+        "author": "Updated Author",
+        "isbn": "222",
+        "notes": "Updated notes",
+        "reading_status": "finished",
+        "tags": ["t2"],
+        "genres": ["g2"],
+    }
+    response = client.put(f"/api/books/{created['id']}", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == payload["title"]
+    assert body["author"] == payload["author"]
+    assert body["isbn"] == payload["isbn"]
+    assert body["notes"] == payload["notes"]
+    assert body["metadata"] == {
+        "reading_status": payload["reading_status"],
+        "tags": payload["tags"],
+        "genres": payload["genres"],
+    }
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        row = conn.execute(
+            "SELECT title, author, isbn, notes, metadata FROM books WHERE id = ?",
+            (created["id"],),
+        ).fetchone()
+    assert row[0] == payload["title"]
+    assert row[1] == payload["author"]
+    assert row[2] == payload["isbn"]
+    assert row[3] == payload["notes"]
+    assert json.loads(row[4]) == {
+        "reading_status": payload["reading_status"],
+        "tags": payload["tags"],
+        "genres": payload["genres"],
+    }
+
+
+def test_delete_book_soft_deletes(api_client):
+    client, db_path, _, _ = api_client
+    _create_and_verify_account(client)
+
+    created = _create_book(
+        client,
+        {
+            "title": "To Delete",
+            "author": "Author",
+            "isbn": "333",
+            "notes": "Notes",
+            "reading_status": "planned",
+            "tags": [],
+            "genres": [],
+        },
+    )
+
+    response = client.delete(f"/api/books/{created['id']}")
+
+    assert response.status_code == 204
+    assert client.get("/api/books").json() == []
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        deleted_at = conn.execute("SELECT deleted_at FROM books WHERE id = ?", (created["id"],)).fetchone()[0]
+    assert deleted_at is not None
+
+
+def test_delete_books_bulk_soft_deletes(api_client):
+    client, _, _, _ = api_client
+    _create_and_verify_account(client)
+
+    first = _create_book(
+        client,
+        {
+            "title": "Bulk 1",
+            "author": "Author",
+            "isbn": "444",
+            "notes": None,
+            "reading_status": None,
+            "tags": [],
+            "genres": [],
+        },
+    )
+    second = _create_book(
+        client,
+        {
+            "title": "Bulk 2",
+            "author": "Author",
+            "isbn": "555",
+            "notes": None,
+            "reading_status": None,
+            "tags": [],
+            "genres": [],
+        },
+    )
+
+    response = client.request("DELETE", "/api/books", json={"ids": [first["id"], second["id"]]})
+
+    assert response.status_code == 204
+    assert client.get("/api/books").json() == []
+
+
+def test_patch_books_bulk_metadata_updates_only_metadata(api_client):
+    client, _, _, _ = api_client
+    _create_and_verify_account(client)
+
+    first = _create_book(
+        client,
+        {
+            "title": "Stay Same",
+            "author": "Author",
+            "isbn": "666",
+            "notes": "Do not change",
+            "reading_status": "planned",
+            "tags": ["keep", "remove"],
+            "genres": ["g1", "g2"],
+        },
+    )
+    second = _create_book(
+        client,
+        {
+            "title": "Stay Same 2",
+            "author": "Author 2",
+            "isbn": "777",
+            "notes": "Keep this",
+            "reading_status": "planned",
+            "tags": ["keep"],
+            "genres": ["g2"],
+        },
+    )
+
+    payload = {
+        "book_ids": [first["id"], second["id"]],
+        "add_tags": ["added"],
+        "remove_tags": ["remove"],
+        "add_genres": ["g3"],
+        "remove_genres": ["g2"],
+        "set_status": "finished",
+    }
+    response = client.patch("/api/books/bulk-metadata", json=payload)
+
+    assert response.status_code == 200
+    data = {item["id"]: item for item in response.json()}
+    assert set(data.keys()) == {first["id"], second["id"]}
+
+    for book_id, original in [(first["id"], first), (second["id"], second)]:
+        updated = data[book_id]
+        assert updated["title"] == original["title"]
+        assert updated["author"] == original["author"]
+        assert updated["notes"] == original["notes"]
+        assert updated["metadata"]["reading_status"] == "finished"
+        assert set(updated["metadata"]["tags"]) == {"keep", "added"}
+        assert set(updated["metadata"]["genres"]) == {"g1", "g3"} if book_id == first["id"] else {"g3"}
 
 
 @patch("backend.app.main.detect_books")
