@@ -336,7 +336,7 @@ def create_app() -> FastAPI:
         book_id: int,
         user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> None:
-        deleted = library_delete_book(book_id)
+        deleted = library_delete_book(book_id, user_id=user.user_id)
         if deleted == 0:
             raise HTTPException(status_code=404, detail="Book not found")
 
@@ -346,7 +346,7 @@ def create_app() -> FastAPI:
         user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> None:
         for book_id in request.ids:
-            library_delete_book(book_id)
+            library_delete_book(book_id, user_id=user.user_id)
 
     @app.patch("/api/books/bulk-metadata", response_model=list[Book])
     def bulk_update_metadata(

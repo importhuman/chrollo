@@ -257,8 +257,11 @@ def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
         insert_books(conn, detection_id, books_to_insert, user_id=user_id)
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
-            ("SELECT id, title, author, isbn, notes, metadata FROM books WHERE detection_id = ? ORDER BY id"),
-            (detection_id,),
+            (
+                "SELECT id, title, author, isbn, notes, metadata FROM books "
+                "WHERE detection_id = ? AND user_id = ? AND deleted_at IS NULL ORDER BY id"
+            ),
+            (detection_id, user_id),
         ).fetchall()
 
     books = [_row_to_book(row) for row in rows]
@@ -385,13 +388,16 @@ def _delete_books(payload: dict[str, object], user_id: int) -> ToolExecution:
         rows = conn.execute(
             (
                 "SELECT id, title, author, isbn, notes, metadata "
-                f"FROM books WHERE id IN ({placeholders}) AND user_id = ?"
+                f"FROM books WHERE id IN ({placeholders}) AND user_id = ? AND deleted_at IS NULL"
             ),
             (*valid_ids, user_id),
         ).fetchall()
         if rows:
             conn.execute(
-                f"DELETE FROM books WHERE id IN ({placeholders}) AND user_id = ?",
+                (
+                    "UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+                    f"WHERE id IN ({placeholders}) AND user_id = ? AND deleted_at IS NULL"
+                ),
                 (*valid_ids, user_id),
             )
 

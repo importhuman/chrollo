@@ -129,17 +129,15 @@ def insert_books(
     )
 
 
-def list_books(conn: sqlite3.Connection, user_id: int | None = None) -> list[sqlite3.Row]:
+def list_books(conn: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
     previous_row_factory = conn.row_factory
     try:
         conn.row_factory = sqlite3.Row
-        query = "SELECT id, title, author, isbn, notes, metadata FROM books WHERE deleted_at IS NULL"
-        params: list[object] = []
-        if user_id is not None:
-            query += " AND user_id = ?"
-            params.append(user_id)
-        query += " ORDER BY id DESC"
-        cursor = conn.execute(query, tuple(params))
+        query = (
+            "SELECT id, title, author, isbn, notes, metadata FROM books "
+            "WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC"
+        )
+        cursor = conn.execute(query, (user_id,))
         return cursor.fetchall()
     finally:
         conn.row_factory = previous_row_factory

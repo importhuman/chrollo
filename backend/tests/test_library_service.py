@@ -90,7 +90,7 @@ def test_delete_book_removes_record(tmp_path, monkeypatch):
 
     db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Disposable")
 
-    deleted = delete_book(book_id)
+    deleted = delete_book(book_id, user_id=1)
     assert deleted == 1
 
     with closing(sqlite3.connect(db_path)) as conn:
@@ -103,7 +103,7 @@ def test_delete_book_removes_record(tmp_path, monkeypatch):
 def test_update_book_ignores_deleted_rows(tmp_path, monkeypatch):
     db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Archived")
 
-    deleted = delete_book(book_id)
+    deleted = delete_book(book_id, user_id=1)
     assert deleted == 1
 
     updated = update_book(
@@ -126,14 +126,28 @@ def test_update_book_ignores_deleted_rows(tmp_path, monkeypatch):
 def test_delete_book_ignores_already_deleted_rows(tmp_path, monkeypatch):
     db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Disposable")
 
-    deleted = delete_book(book_id)
+    deleted = delete_book(book_id, user_id=1)
     assert deleted == 1
 
-    deleted_again = delete_book(book_id)
+    deleted_again = delete_book(book_id, user_id=1)
     assert deleted_again == 0
 
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("SELECT deleted_at FROM books WHERE id = ?", (book_id,)).fetchone()[0] is not None
+
+
+def test_delete_book_scoped_to_user(tmp_path, monkeypatch):
+    db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Scoped")
+
+    deleted = delete_book(book_id, user_id=2)
+    assert deleted == 0
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        row = conn.execute(
+            "SELECT deleted_at FROM books WHERE id = ? AND user_id = ?",
+            (book_id, 1),
+        ).fetchone()
+    assert row[0] is None
 
 
 def test_update_book_scoped_to_user(tmp_path, monkeypatch):

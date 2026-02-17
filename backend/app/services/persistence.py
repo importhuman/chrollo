@@ -48,8 +48,11 @@ def persist_book(book: Book, user_id: int) -> Book:
         book_id = insert_books(conn, None, [book], user_id=user_id)
         conn.row_factory = sqlite3.Row
         row = conn.execute(
-            "SELECT id, title, author, isbn, notes, metadata FROM books WHERE id = ?",
-            (book_id,),
+            (
+                "SELECT id, title, author, isbn, notes, metadata FROM books "
+                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+            ),
+            (book_id, user_id),
         ).fetchone()
         if not row:
             raise ValueError("Failed to create book")

@@ -117,11 +117,14 @@ def update_book(
         return _row_to_book(updated_row)
 
 
-def delete_book(book_id: int) -> int:
+def delete_book(book_id: int, *, user_id: int) -> int:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
         cursor = conn.execute(
-            ("UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND deleted_at IS NULL"),
-            (book_id,),
+            (
+                "UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+            ),
+            (book_id, user_id),
         )
         return cursor.rowcount

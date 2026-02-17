@@ -271,8 +271,11 @@ def test_dispatch_delete_books_scoped_to_user(tmp_path, monkeypatch):
     assert result.books == []
 
     with closing(sqlite3.connect(db_path)) as conn:
-        remaining = conn.execute("SELECT COUNT(*) FROM books").fetchone()[0]
-    assert remaining == 1
+        row = conn.execute(
+            "SELECT deleted_at FROM books WHERE id = ? AND user_id = ?",
+            (book_id, 2),
+        ).fetchone()
+    assert row[0] is None
 
 
 def test_dispatch_delete_books_removes_multiple(tmp_path, monkeypatch):
@@ -297,8 +300,12 @@ def test_dispatch_delete_books_removes_multiple(tmp_path, monkeypatch):
 
     assert result.payload["count"] == 2
     with closing(sqlite3.connect(db_path)) as conn:
-        remaining = conn.execute("SELECT COUNT(*) FROM books").fetchone()[0]
-    assert remaining == 0
+        rows = conn.execute(
+            "SELECT deleted_at FROM books WHERE user_id = ? ORDER BY id",
+            (1,),
+        ).fetchall()
+    assert len(rows) == 2
+    assert all(row[0] is not None for row in rows)
 
 
 def test_dispatch_list_books_scoped_to_user(tmp_path, monkeypatch):
