@@ -92,7 +92,7 @@ export async function deleteBook(bookId: number): Promise<void> {
   }
 }
 
-export async function deleteBooks(bookIds: number[]): Promise<void> {
+export async function deleteBooks(bookIds: number[]): Promise<number> {
   const response = await fetchWithCredentials('/api/books', {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
@@ -101,6 +101,8 @@ export async function deleteBooks(bookIds: number[]): Promise<void> {
   if (!response.ok) {
     throw new Error('Failed to delete books')
   }
+  const payload = (await response.json()) as { deleted?: number }
+  return payload.deleted ?? 0
 }
 
 export async function updateBooksMetadata(

@@ -78,7 +78,7 @@ describe('api', () => {
       const { deleteBooks } = await import('./api')
       vi.mocked(fetch).mockResolvedValue(createResponse({ deleted: 2 }))
 
-      await deleteBooks([1, 2])
+      const deletedCount = await deleteBooks([1, 2])
 
       expect(fetch).toHaveBeenCalledWith(
         '/api/books',
@@ -87,6 +87,8 @@ describe('api', () => {
           body: JSON.stringify({ ids: [1, 2] }),
         }),
       )
+
+      expect(deletedCount).toBe(2)
     })
   })
 
