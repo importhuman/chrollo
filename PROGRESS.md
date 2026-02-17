@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-17
+- [x] **Phase 5 - Task 11 (Library Edit Mode):** Re-implemented and fixed subtasks 11.1-11.7 across backend/frontend, including soft delete scoping, API contract alignment, edit-mode UI controls, inline editing, and test coverage updates.
 - [x] **Phase 5 - Task 11 (Library Edit Mode):** Implemented subtasks 11.1-11.7:
   - 11.7: Created EditBookModal.tsx, added checkbox selection and delete button to LibraryGrid
   - 11.6: Added Edit Library button in Sidebar with Cancel/Delete controls

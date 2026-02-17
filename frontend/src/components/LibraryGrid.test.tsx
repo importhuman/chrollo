@@ -1,7 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import LibraryGrid from './LibraryGrid'
 import type { BookRow } from '../api'
+
+vi.mock('../api', () => ({
+  deleteBook: vi.fn(),
+  updateBook: vi.fn().mockResolvedValue({}),
+}))
 
 const mockBooks: BookRow[] = [
   {
@@ -87,8 +93,35 @@ describe('LibraryGrid', () => {
       })
 
       // First book should be highlighted (selected)
-      const firstBook = screen.getByText('Book One').closest('article')
+      const firstTitleInput = screen.getAllByLabelText(/title/i)[0]
+      const firstBook = firstTitleInput.closest('article')
       expect(firstBook).toHaveStyle({ borderColor: expect.any(String) })
+    })
+
+    it('renders inline title and author inputs when editing', async () => {
+      renderGrid({ isEditing: true })
+
+      expect(await screen.findAllByLabelText(/title/i)).toHaveLength(2)
+      expect(screen.getAllByLabelText(/author/i)).toHaveLength(2)
+    })
+
+    it('saves inline title edits on blur', async () => {
+      const user = userEvent.setup()
+      const { updateBook } = await import('../api')
+
+      renderGrid({ isEditing: true, onReloadBooks: vi.fn() })
+
+      const titleInput = (await screen.findAllByLabelText(/title/i))[0]
+      await user.clear(titleInput)
+      await user.type(titleInput, 'Updated Title')
+      fireEvent.blur(titleInput)
+
+      await waitFor(() => {
+        expect(updateBook).toHaveBeenCalledWith(
+          1,
+          expect.objectContaining({ title: 'Updated Title' }),
+        )
+      })
     })
   })
 

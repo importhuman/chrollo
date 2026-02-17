@@ -221,6 +221,28 @@ describe('App', () => {
     )
   })
 
+  it('shows edit controls in the library header and reports selected count', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch(() => Promise.resolve(createResponse(mockBooks))),
+    )
+
+    renderApp()
+
+    await screen.findByRole('heading', { name: /library/i })
+
+    const editToggle = screen.getByRole('button', { name: /edit library/i })
+    await user.click(editToggle)
+
+    expect(screen.getByRole('button', { name: /add book/i })).toBeInTheDocument()
+
+    const selectionCheckbox = await screen.findByRole('checkbox', { name: /select book/i })
+    await user.click(selectionCheckbox)
+
+    expect(screen.getByRole('button', { name: /delete selected \(1\)/i })).toBeInTheDocument()
+  })
+
   it('shows resizer in unified view and persists split position to localStorage', async () => {
     const user = userEvent.setup()
     vi.stubGlobal(

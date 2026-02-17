@@ -1,5 +1,7 @@
+import { useEffect, useMemo, useState } from 'react'
 import type { BookRow } from '../api'
 import type { BookMetadata, LoadStatus } from '../types'
+import { deleteBook, updateBook } from '../api'
 
 type LibraryLayout = 'grid' | 'list'
 
@@ -9,11 +11,131 @@ type Props = {
   error: string | null
   layout: LibraryLayout
   onLayoutChange: (layout: LibraryLayout) => void
+  isEditing?: boolean
+  onEditingChange?: (editing: boolean) => void
+  onDirtyChange?: (dirty: boolean) => void
+  selectedCount?: number
+  onDeleteSelected?: () => void
+  onAddBook?: () => void
+  selectedBookIds?: Set<number>
+  onSelectionChange?: (ids: Set<number>) => void
+  onReloadBooks?: () => void
 }
 
-export default function LibraryList({ books, status, error, layout, onLayoutChange }: Props) {
+export default function LibraryList({
+  books,
+  status,
+  error,
+  layout,
+  onLayoutChange,
+  isEditing = false,
+  onEditingChange,
+  onDirtyChange,
+  selectedCount = 0,
+  onDeleteSelected,
+  onAddBook,
+  selectedBookIds = new Set(),
+  onSelectionChange,
+  onReloadBooks,
+}: Props) {
   // Library controls stay visible in unified and dedicated library views.
   const resolvedLayout = layout
+  const canEdit = Boolean(onEditingChange)
+  const showBulkDelete = isEditing && selectedCount > 0 && Boolean(onDeleteSelected)
+  const [draftEdits, setDraftEdits] = useState<
+    Record<number, { title: string; author: string; notes: string }>
+  >({})
+  const [expandedNotes, setExpandedNotes] = useState<Set<number>>(new Set())
+
+  useEffect(() => {
+    if (!isEditing) {
+      setDraftEdits({})
+      setExpandedNotes(new Set())
+      onDirtyChange?.(false)
+    }
+  }, [isEditing, onDirtyChange])
+
+  const isDirty = useMemo(() => Object.keys(draftEdits).length > 0, [draftEdits])
+  useEffect(() => {
+    if (isEditing) {
+      onDirtyChange?.(isDirty)
+    }
+  }, [isDirty, isEditing, onDirtyChange])
+
+  const handleSelect = (bookId: number) => {
+    const newSelection = new Set(selectedBookIds)
+    if (newSelection.has(bookId)) {
+      newSelection.delete(bookId)
+    } else {
+      newSelection.add(bookId)
+    }
+    onSelectionChange?.(newSelection)
+  }
+
+  const handleDelete = async (bookId: number) => {
+    if (confirm('Delete this book?')) {
+      await deleteBook(bookId)
+      onReloadBooks?.()
+    }
+  }
+
+  const handleDraftChange = (book: BookRow, field: 'title' | 'author' | 'notes', value: string) => {
+    if (!book.id) return
+    setDraftEdits((prev) => ({
+      ...prev,
+      [book.id!]: {
+        title: prev[book.id!]?.title ?? book.title,
+        author: prev[book.id!]?.author ?? book.author,
+        notes: prev[book.id!]?.notes ?? (book.notes || ''),
+        [field]: value,
+      },
+    }))
+  }
+
+  const handleCommit = async (book: BookRow) => {
+    if (!book.id) return
+    const draft = draftEdits[book.id]
+    if (!draft) return
+
+    const currentTitle = draft.title.trim() || book.title
+    const currentAuthor = draft.author.trim()
+    const currentNotes = draft.notes
+    const originalNotes = book.notes || ''
+
+    if (
+      currentTitle === book.title &&
+      currentAuthor === book.author &&
+      currentNotes === originalNotes
+    ) {
+      setDraftEdits((prev) => {
+        const next = { ...prev }
+        delete next[book.id!]
+        return next
+      })
+      return
+    }
+
+    const metadata: BookMetadata = book.metadata ?? {
+      reading_status: null,
+      tags: [],
+      genres: [],
+    }
+
+    await updateBook(book.id, {
+      ...book,
+      title: currentTitle,
+      author: currentAuthor,
+      notes: currentNotes || undefined,
+      metadata,
+    })
+
+    setDraftEdits((prev) => {
+      const next = { ...prev }
+      delete next[book.id!]
+      return next
+    })
+    onReloadBooks?.()
+  }
 
   return (
     <section
@@ -39,6 +161,55 @@ export default function LibraryList({ books, status, error, layout, onLayoutChan
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/*
+            Edit-mode controls live beside the layout toggle so the user can
+            switch modes and manage bulk actions without leaving the library.
+          */}
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => onEditingChange?.(!isEditing)}
+              aria-label="Edit library"
+              className="rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide"
+              style={{
+                borderColor: 'var(--border-strong)',
+                color: isEditing ? 'var(--accent)' : 'var(--text-muted)',
+                backgroundColor: isEditing ? 'var(--user-message-background)' : 'transparent',
+              }}
+            >
+              {isEditing ? 'Done' : 'Edit'}
+            </button>
+          )}
+          {isEditing && (
+            <button
+              type="button"
+              onClick={() => onAddBook?.()}
+              aria-label="Add book"
+              className="rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide"
+              style={{
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-primary)',
+                backgroundColor: 'var(--message-background)',
+              }}
+            >
+              + Add
+            </button>
+          )}
+          {showBulkDelete && (
+            <button
+              type="button"
+              onClick={() => onDeleteSelected?.()}
+              aria-label={`Delete selected (${selectedCount})`}
+              className="rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide"
+              style={{
+                borderColor: 'var(--danger-border)',
+                color: 'var(--danger-text)',
+                backgroundColor: 'var(--danger-background)',
+              }}
+            >
+              Delete Selected ({selectedCount})
+            </button>
+          )}
           <div
             className="flex rounded-full border p-1"
             style={{
@@ -144,25 +315,135 @@ export default function LibraryList({ books, status, error, layout, onLayoutChan
             }
             const statusLabel = metadata.reading_status ?? undefined
             const tags = metadata.tags ?? []
+            const bookId = book.id ?? idx
+            const isSelected = selectedBookIds.has(bookId)
+            const draft = book.id ? draftEdits[book.id] : undefined
+            const draftTitle = draft?.title ?? book.title
+            const draftAuthor = draft?.author ?? book.author
+            const draftNotes = draft?.notes ?? (book.notes || '')
+            const isNotesOpen = book.id ? expandedNotes.has(book.id) : false
 
             return (
               <div
                 key={book.id || idx}
                 className="group rounded-2xl border p-4 transition"
                 style={{
-                  backgroundColor: 'var(--message-background)',
-                  borderColor: 'var(--border-strong)',
+                  backgroundColor: isSelected
+                    ? 'var(--user-message-background)'
+                    : 'var(--message-background)',
+                  borderColor: isSelected ? 'var(--accent)' : 'var(--border-strong)',
+                }}
+                onClick={() => {
+                  if (isEditing && onSelectionChange && book.id !== undefined) {
+                    handleSelect(book.id)
+                  }
                 }}
               >
-                <h3
-                  className="line-clamp-1 text-sm font-medium"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {book.title}
-                </h3>
-                <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {book.author}
-                </p>
+                {isEditing && onSelectionChange && book.id !== undefined && (
+                  <div className="mb-3 flex items-center justify-between">
+                    <input
+                      type="checkbox"
+                      aria-label="Select book"
+                      checked={isSelected}
+                      onChange={() => handleSelect(book.id!)}
+                      onClick={(event) => event.stopPropagation()}
+                      className="h-4 w-4 rounded border-gray-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        handleDelete(book.id!)
+                      }}
+                      className="text-xs font-semibold uppercase tracking-wide"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                )}
+                {isEditing ? (
+                  <div className="space-y-2">
+                    <label className="sr-only" htmlFor={`title-${bookId}`}>
+                      Title
+                    </label>
+                    <input
+                      id={`title-${bookId}`}
+                      aria-label="Title"
+                      value={draftTitle}
+                      onChange={(event) => handleDraftChange(book, 'title', event.target.value)}
+                      onBlur={() => handleCommit(book)}
+                      className="w-full rounded-lg border px-2 py-1 text-sm"
+                      style={{
+                        borderColor: 'var(--border-strong)',
+                        backgroundColor: 'var(--card-background)',
+                        color: 'var(--text-primary)',
+                      }}
+                    />
+                    <label className="sr-only" htmlFor={`author-${bookId}`}>
+                      Author
+                    </label>
+                    <input
+                      id={`author-${bookId}`}
+                      aria-label="Author"
+                      value={draftAuthor}
+                      onChange={(event) => handleDraftChange(book, 'author', event.target.value)}
+                      onBlur={() => handleCommit(book)}
+                      className="w-full rounded-lg border px-2 py-1 text-xs"
+                      style={{
+                        borderColor: 'var(--border-strong)',
+                        backgroundColor: 'var(--card-background)',
+                        color: 'var(--text-muted)',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        book.id &&
+                        setExpandedNotes((prev) => {
+                          const next = new Set(prev)
+                          if (next.has(book.id!)) {
+                            next.delete(book.id!)
+                          } else {
+                            next.add(book.id!)
+                          }
+                          return next
+                        })
+                      }
+                      className="text-[11px] font-semibold uppercase tracking-wider"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {isNotesOpen ? 'Hide Notes' : 'Notes'}
+                    </button>
+                    {isNotesOpen && (
+                      <textarea
+                        aria-label="Notes"
+                        value={draftNotes}
+                        onChange={(event) => handleDraftChange(book, 'notes', event.target.value)}
+                        onBlur={() => handleCommit(book)}
+                        rows={3}
+                        className="w-full rounded-lg border px-2 py-1 text-xs"
+                        style={{
+                          borderColor: 'var(--border-strong)',
+                          backgroundColor: 'var(--card-background)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <h3
+                      className="line-clamp-1 text-sm font-medium"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {book.title}
+                    </h3>
+                    <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+                      {book.author}
+                    </p>
+                  </>
+                )}
                 {statusLabel && (
                   <span
                     className="mt-2 inline-block text-[10px] font-bold uppercase tracking-tighter"

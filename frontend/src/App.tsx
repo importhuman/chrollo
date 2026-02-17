@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar'
 import UnifiedChat from './components/UnifiedChat'
 import LibraryGrid from './components/LibraryGrid'
+import LibraryList from './components/LibraryList'
+import EditBookModal from './components/EditBookModal'
 import SplitResizer from './components/SplitResizer'
 import EditDraftModal from './components/EditDraftModal'
 import AuthPageLayout from './components/auth/AuthPageLayout'
@@ -92,9 +94,13 @@ function App() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
   // Library layout is scoped to the library view to switch between list and grid tiles.
+  // Library UI state: layout choice, edit mode, and bulk selection tracking.
   const [libraryLayout, setLibraryLayout] = useState<LibraryLayout>('grid')
   const [isLibraryEditing, setIsLibraryEditing] = useState(false)
   const [selectedBookIds, setSelectedBookIds] = useState<Set<number>>(new Set())
+  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false)
+  // Add-book modal state for manual library entries.
+  const [isAddBookOpen, setIsAddBookOpen] = useState(false)
   const [currentPath, setCurrentPath] = useState(getInitialPath)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
@@ -210,6 +216,48 @@ function App() {
       setAuthError(result.message ?? 'Unable to update password')
     },
     [auth, submitAuthForm],
+  )
+
+  // Toggle edit mode and reset selections when leaving edit mode.
+  const handleLibraryEditingChange = useCallback(
+    (editing: boolean) => {
+      if (!editing && hasUnsavedEdits) {
+        const confirmed = confirm('You have unsaved changes. Discard them?')
+        if (!confirmed) return
+        setHasUnsavedEdits(false)
+      }
+      setIsLibraryEditing(editing)
+      if (!editing) {
+        // Clear selection when exiting edit mode to avoid accidental bulk deletes.
+        setSelectedBookIds(new Set())
+      }
+    },
+    [hasUnsavedEdits],
+  )
+
+  // Delete selected books in bulk and refresh the library list.
+  const handleDeleteSelected = useCallback(() => {
+    const ids = Array.from(selectedBookIds)
+    if (ids.length === 0) return
+    if (confirm(`Delete ${ids.length} book(s)?`)) {
+      import('./api').then(({ deleteBooks }) => {
+        deleteBooks(ids).then(() => {
+          setSelectedBookIds(new Set())
+          reload()
+        })
+      })
+    }
+  }, [reload, selectedBookIds])
+
+  // Create a new book via API then refresh the library list.
+  const handleAddBook = useCallback(
+    async (book: Parameters<(typeof import('./api'))['createBook']>[0]) => {
+      const { createBook } = await import('./api')
+      await createBook(book)
+      setIsAddBookOpen(false)
+      reload()
+    },
+    [reload],
   )
 
   const pathSegments = currentPath.replace(/^\//, '').split('/')
@@ -331,20 +379,6 @@ function App() {
         isCollapsed={isSidebarCollapsed}
         onToggle={() => setIsSidebarCollapsed((prev) => !prev)}
         disableUnified={isMobile}
-        isLibraryEditing={isLibraryEditing}
-        onLibraryEditingChange={setIsLibraryEditing}
-        selectedBookCount={selectedBookIds.size}
-        onDeleteSelected={() => {
-          const ids = Array.from(selectedBookIds)
-          if (confirm(`Delete ${ids.length} book(s)?`)) {
-            import('./api').then(({ deleteBooks }) => {
-              deleteBooks(ids).then(() => {
-                setSelectedBookIds(new Set())
-                reload()
-              })
-            })
-          }
-        }}
       />
 
       <div className="flex flex-1 min-h-0" style={{ backgroundColor: 'var(--chat-background)' }}>
@@ -389,20 +423,31 @@ function App() {
                 layout={libraryLayout}
                 onLayoutChange={setLibraryLayout}
                 isEditing={isLibraryEditing}
+                onEditingChange={handleLibraryEditingChange}
+                onDirtyChange={setHasUnsavedEdits}
                 selectedBookIds={selectedBookIds}
                 onSelectionChange={setSelectedBookIds}
+                selectedCount={selectedBookIds.size}
+                onDeleteSelected={handleDeleteSelected}
+                onAddBook={() => setIsAddBookOpen(true)}
                 onReloadBooks={reload}
               />
             ) : (
-              <LibraryGrid
+              <LibraryList
                 books={books}
                 status={status}
                 error={error ?? null}
                 layout={libraryLayout}
                 onLayoutChange={setLibraryLayout}
                 isEditing={isLibraryEditing}
+                onEditingChange={handleLibraryEditingChange}
+                onDirtyChange={setHasUnsavedEdits}
                 selectedBookIds={selectedBookIds}
                 onSelectionChange={setSelectedBookIds}
+                selectedCount={selectedBookIds.size}
+                onDeleteSelected={handleDeleteSelected}
+                onAddBook={() => setIsAddBookOpen(true)}
+                onReloadBooks={reload}
               />
             )}
           </aside>
@@ -422,6 +467,11 @@ function App() {
         metadataVocabulary={vocabulary}
         metadataLoading={metadataLoading}
         metadataError={metadataError ?? null}
+      />
+      <EditBookModal
+        isOpen={isAddBookOpen}
+        onSave={handleAddBook}
+        onClose={() => setIsAddBookOpen(false)}
       />
       {import.meta.env.DEV && <Agentation />}
     </div>
