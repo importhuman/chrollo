@@ -13,19 +13,11 @@ def _init_db(tmp_path, monkeypatch):
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (2, "other@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -80,9 +72,7 @@ def test_dispatch_add_books_creates_single(tmp_path, monkeypatch):
     assert result.books[0].title == "Dune"
 
     with closing(sqlite3.connect(db_path)) as conn:
-        row = conn.execute(
-            "SELECT title, author, isbn, notes, metadata, user_id FROM books"
-        ).fetchone()
+        row = conn.execute("SELECT title, author, isbn, notes, metadata, user_id FROM books").fetchone()
     metadata = json.loads(row[4])
     assert row[0] == "Dune"
     assert row[1] == "Frank Herbert"
@@ -209,9 +199,7 @@ def test_dispatch_update_books_rejects_empty_title_single(tmp_path, monkeypatch)
     assert result.payload["status"] == "invalid"
 
     with closing(sqlite3.connect(db_path)) as conn:
-        title = conn.execute(
-            "SELECT title FROM books WHERE id = ?", (book_id,)
-        ).fetchone()[0]
+        title = conn.execute("SELECT title FROM books WHERE id = ?", (book_id,)).fetchone()[0]
     assert title == "Original"
 
 

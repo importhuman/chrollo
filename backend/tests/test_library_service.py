@@ -4,7 +4,7 @@ from contextlib import closing
 from pathlib import Path
 
 from backend.app.schemas import DetectionResult
-from backend.app.services.library import delete_book, list_books, update_book_metadata
+from backend.app.services.library import delete_book, list_books, update_book
 from backend.app.services.persistence import persist_detection_success
 
 
@@ -14,11 +14,7 @@ def _seed_library(tmp_path, monkeypatch, title="Persisted"):
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -29,9 +25,7 @@ def _seed_library(tmp_path, monkeypatch, title="Persisted"):
 
     image_path = tmp_path / "book.jpg"
     image_path.write_bytes(b"fake image")
-    detection_result = DetectionResult.model_validate(
-        {"books": [{"title": title, "author": "Author"}]}
-    )
+    detection_result = DetectionResult.model_validate({"books": [{"title": title, "author": "Author"}]})
     _, _ = persist_detection_success(
         str(image_path),
         "gemini/gemini-3-flash-preview",
@@ -49,8 +43,9 @@ def _seed_library(tmp_path, monkeypatch, title="Persisted"):
 def test_library_list_filters_by_status(tmp_path, monkeypatch):
     db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Filtered")
 
-    update_book_metadata(
+    update_book(
         book_id,
+        title="Filtered",
         reading_status="reading",
         tags=["fiction"],
         notes="Note",
@@ -65,33 +60,35 @@ def test_library_list_filters_by_status(tmp_path, monkeypatch):
     assert book.notes == "Note"
 
 
-def test_update_book_metadata_updates_columns(tmp_path, monkeypatch):
+def test_update_book_updates_columns(tmp_path, monkeypatch):
     db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Updatable")
 
-    updated = update_book_metadata(
+    updated = update_book(
         book_id,
+        title="Updatable",
         isbn="9780345391803",
         reading_status="completed",
         notes="Updated notes",
         tags=["favorite", "sci-fi"],
     )
-    assert updated == 1
-
-    with closing(sqlite3.connect(db_path)) as conn:
-        row = conn.execute("SELECT isbn, notes, metadata FROM books").fetchone()
-    metadata = json.loads(row[2])
-    assert row[0] == "9780345391803"
-    assert row[1] == "Updated notes"
-    assert metadata["reading_status"] == "completed"
-    assert metadata["tags"] == ["favorite", "sci-fi"]
-    assert metadata.get("genres") == []
+    assert updated is not None
+    assert updated.isbn == "9780345391803"
+    assert updated.notes == "Updated notes"
+    assert updated.metadata.reading_status == "completed"
+    assert updated.metadata.tags == ["favorite", "sci-fi"]
+    assert updated.metadata.genres == []
 
 
 def test_delete_book_removes_record(tmp_path, monkeypatch):
+    from backend.app.services.library import list_books
+
     db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Disposable")
 
     deleted = delete_book(book_id)
     assert deleted == 1
 
     with closing(sqlite3.connect(db_path)) as conn:
-        assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 0
+        assert conn.execute("SELECT deleted_at FROM books WHERE id = ?", (book_id,)).fetchone()[0] is not None
+
+    books = list_books(user_id=1)
+    assert len(books) == 0

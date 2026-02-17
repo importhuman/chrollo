@@ -54,11 +54,7 @@ def test_cli_persists_detection(mock_detect, tmp_path, monkeypatch):
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema.read_text(encoding="utf-8"))
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "cli@example.com", "hash", "salt"),
         )
         conn.commit()

@@ -19,9 +19,7 @@ from backend.app.services.metadata import (
 
 class TestSanitizeMetadata:
     def test_strips_unknown_keys(self):
-        result = sanitize_metadata(
-            {"reading_status": "reading", "extra": "drop", "foo": 123}
-        )
+        result = sanitize_metadata({"reading_status": "reading", "extra": "drop", "foo": 123})
         assert set(result.keys()) == {"reading_status", "tags", "genres"}
         assert "extra" not in result
         assert "foo" not in result
@@ -139,9 +137,7 @@ class TestParseMetadata:
 
 class TestMetadataJson:
     def test_roundtrip(self):
-        original = sanitize_metadata(
-            {"reading_status": "reading", "tags": ["a", "b"], "genres": ["fiction"]}
-        )
+        original = sanitize_metadata({"reading_status": "reading", "tags": ["a", "b"], "genres": ["fiction"]})
         encoded = metadata_json(original)
         decoded = json.loads(encoded)
         assert decoded == original
@@ -175,17 +171,13 @@ class TestGetUserMetadataVocabulary:
     @staticmethod
     def _insert_book(conn: sqlite3.Connection, metadata: dict) -> None:
         """Insert a minimal book row with given metadata for user 1."""
-        image_id = conn.execute(
-            "INSERT INTO images (stored_path, user_id) VALUES ('img.jpg', 1)"
-        ).lastrowid
+        image_id = conn.execute("INSERT INTO images (stored_path, user_id) VALUES ('img.jpg', 1)").lastrowid
         detection_id = conn.execute(
-            "INSERT INTO detections (image_id, model, raw_json, user_id) "
-            "VALUES (?, 'model', '{}', 1)",
+            "INSERT INTO detections (image_id, model, raw_json, user_id) VALUES (?, 'model', '{}', 1)",
             (image_id,),
         ).lastrowid
         conn.execute(
-            "INSERT INTO books (detection_id, title, author, metadata, user_id) "
-            "VALUES (?, 'Title', 'Author', ?, 1)",
+            "INSERT INTO books (detection_id, title, author, metadata, user_id) VALUES (?, 'Title', 'Author', ?, 1)",
             (detection_id, json.dumps(metadata)),
         )
         conn.commit()
@@ -248,12 +240,9 @@ class TestGetUserMetadataVocabulary:
             )
             conn.commit()
             # Insert book for user 2 with custom genre
-            image_id = conn.execute(
-                "INSERT INTO images (stored_path, user_id) VALUES ('img2.jpg', 2)"
-            ).lastrowid
+            image_id = conn.execute("INSERT INTO images (stored_path, user_id) VALUES ('img2.jpg', 2)").lastrowid
             detection_id = conn.execute(
-                "INSERT INTO detections (image_id, model, raw_json, user_id) "
-                "VALUES (?, 'model', '{}', 2)",
+                "INSERT INTO detections (image_id, model, raw_json, user_id) VALUES (?, 'model', '{}', 2)",
                 (image_id,),
             ).lastrowid
             conn.execute(

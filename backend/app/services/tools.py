@@ -170,9 +170,7 @@ def _tool_definition_registry() -> dict[str, dict[str, object]]:
     }
 
 
-def dispatch_tool(
-    tool: str, payload: dict[str, object], *, user_id: int
-) -> ToolExecution:
+def dispatch_tool(tool: str, payload: dict[str, object], *, user_id: int) -> ToolExecution:
     registry = _tool_registry()
     handler = registry.get(tool)
     if not handler:
@@ -230,14 +228,10 @@ def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
     books_to_insert: list[Book] = []
     for entry in raw_books:
         if not isinstance(entry, dict):
-            return ToolExecution(
-                tool="add_books", books=[], payload={"status": "invalid"}
-            )
+            return ToolExecution(tool="add_books", books=[], payload={"status": "invalid"})
         title = _normalize_title(entry.get("title"))
         if title is None:
-            return ToolExecution(
-                tool="add_books", books=[], payload={"status": "invalid"}
-            )
+            return ToolExecution(tool="add_books", books=[], payload={"status": "invalid"})
         author = entry.get("author") if isinstance(entry.get("author"), str) else None
         isbn = entry.get("isbn") if isinstance(entry.get("isbn"), str) else None
         notes = entry.get("notes") if isinstance(entry.get("notes"), str) else None
@@ -261,10 +255,7 @@ def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
         insert_books(conn, detection_id, books_to_insert, user_id=user_id)
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
-            (
-                "SELECT id, title, author, isbn, notes, metadata "
-                "FROM books WHERE detection_id = ? ORDER BY id"
-            ),
+            ("SELECT id, title, author, isbn, notes, metadata FROM books WHERE detection_id = ? ORDER BY id"),
             (detection_id,),
         ).fetchall()
 
@@ -279,22 +270,16 @@ def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
 def _update_books(payload: dict[str, object], user_id: int) -> ToolExecution:
     raw_books = payload.get("books")
     if not isinstance(raw_books, list) or not raw_books:
-        return ToolExecution(
-            tool="update_books", books=[], payload={"status": "invalid"}
-        )
+        return ToolExecution(tool="update_books", books=[], payload={"status": "invalid"})
 
     for entry in raw_books:
         if not isinstance(entry, dict):
-            return ToolExecution(
-                tool="update_books", books=[], payload={"status": "invalid"}
-            )
+            return ToolExecution(tool="update_books", books=[], payload={"status": "invalid"})
         if not _validate_update_title(entry):
-            return ToolExecution(
-                tool="update_books", books=[], payload={"status": "invalid"}
-            )
+            return ToolExecution(tool="update_books", books=[], payload={"status": "invalid"})
 
-    db_path = config.get_db_path()
     updated_books: list[Book] = []
+    db_path = config.get_db_path()
     with connect(db_path) as conn:
         conn.row_factory = sqlite3.Row
         for entry in raw_books:
@@ -305,45 +290,46 @@ def _update_books(payload: dict[str, object], user_id: int) -> ToolExecution:
             row = conn.execute(
                 (
                     "SELECT id, title, author, isbn, notes, metadata "
-                    "FROM books WHERE id = ? AND user_id = ?"
+                    "FROM books WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
                 ),
                 (book_id, user_id),
             ).fetchone()
             if not row:
                 continue
 
+            current_title = row["title"]
+            current_author = row["author"]
+            current_isbn = row["isbn"]
+            current_notes = row["notes"]
             current_metadata = metadata_service.parse_metadata(row["metadata"])
-            title = row["title"]
-            author = row["author"]
-            isbn = row["isbn"]
-            notes = row["notes"]
 
-            if "title" in entry and entry.get("title") is not None:
-                normalized = _normalize_title(entry.get("title"))
-                if normalized is not None:
-                    title = normalized
-            if "author" in entry:
-                if entry.get("author") is None:
-                    author = ""
-                elif isinstance(entry.get("author"), str):
-                    author = entry["author"]
-            if "isbn" in entry:
-                if entry.get("isbn") is None:
-                    isbn = None
-                elif isinstance(entry.get("isbn"), str):
-                    isbn = entry["isbn"]
-            if "notes" in entry and entry.get("notes") is not None:
-                if isinstance(entry.get("notes"), str):
-                    notes = entry["notes"]
+            new_title = entry.get("title")
+            if new_title is not None:
+                normalized = _normalize_title(new_title)
+                current_title = normalized if normalized else current_title
 
-            metadata_payload = entry.get("metadata")
+            new_author = entry.get("author")
+            if new_author is not None:
+                current_author = new_author if isinstance(new_author, str) else ""
+            elif new_author is None and "author" in entry:
+                current_author = ""
+
+            new_isbn = entry.get("isbn")
+            if new_isbn is None and "isbn" in entry:
+                current_isbn = None
+            elif new_isbn is not None:
+                current_isbn = new_isbn if isinstance(new_isbn, str) else None
+
+            new_notes = entry.get("notes")
+            if new_notes is not None:
+                current_notes = new_notes if isinstance(new_notes, str) else None
+
+            metadata_payload = entry.get("metadata", {})
             if isinstance(metadata_payload, dict):
                 if "reading_status" in metadata_payload:
                     value = metadata_payload.get("reading_status")
                     if value is not None:
-                        sanitized = metadata_service.sanitize_metadata(
-                            {"reading_status": value}
-                        )
+                        sanitized = metadata_service.sanitize_metadata({"reading_status": value})
                         current_metadata["reading_status"] = sanitized["reading_status"]
                 if "tags" in metadata_payload:
                     value = metadata_payload.get("tags")
@@ -353,30 +339,31 @@ def _update_books(payload: dict[str, object], user_id: int) -> ToolExecution:
                 if "genres" in metadata_payload:
                     value = metadata_payload.get("genres")
                     if value is not None:
-                        sanitized = metadata_service.sanitize_metadata(
-                            {"genres": value}
-                        )
+                        sanitized = metadata_service.sanitize_metadata({"genres": value})
                         current_metadata["genres"] = sanitized["genres"]
 
-            metadata_json = metadata_service.metadata_json(
-                metadata_service.sanitize_metadata(current_metadata)
-            )
+            metadata_json = metadata_service.metadata_json(metadata_service.sanitize_metadata(current_metadata))
+
             conn.execute(
                 (
                     "UPDATE books SET title = ?, author = ?, isbn = ?, notes = ?, "
-                    "metadata = ? WHERE id = ? AND user_id = ?"
+                    "metadata = ?, deleted_at = NULL WHERE id = ? AND user_id = ?"
                 ),
-                (title, author, isbn, notes, metadata_json, book_id, user_id),
-            )
-            updated = conn.execute(
                 (
-                    "SELECT id, title, author, isbn, notes, metadata "
-                    "FROM books WHERE id = ?"
+                    current_title,
+                    current_author,
+                    current_isbn,
+                    current_notes,
+                    metadata_json,
+                    book_id,
+                    user_id,
                 ),
-                (book_id,),
-            ).fetchone()
-            if updated:
-                updated_books.append(_row_to_book(updated))
+            )
+
+            s = "SELECT id, title, author, isbn, notes, metadata FROM books WHERE id = ?"
+            r = conn.execute(s, (book_id,)).fetchone()
+            if r:
+                updated_books.append(_row_to_book(r))
 
     return ToolExecution(
         tool="update_books",
@@ -388,9 +375,7 @@ def _update_books(payload: dict[str, object], user_id: int) -> ToolExecution:
 def _delete_books(payload: dict[str, object], user_id: int) -> ToolExecution:
     ids = payload.get("ids")
     if not isinstance(ids, list) or not ids:
-        return ToolExecution(
-            tool="delete_books", books=[], payload={"status": "invalid"}
-        )
+        return ToolExecution(tool="delete_books", books=[], payload={"status": "invalid"})
 
     valid_ids = []
     for book_id in ids:
@@ -400,9 +385,7 @@ def _delete_books(payload: dict[str, object], user_id: int) -> ToolExecution:
             pass
 
     if not valid_ids:
-        return ToolExecution(
-            tool="delete_books", books=[], payload={"status": "invalid_ids"}
-        )
+        return ToolExecution(tool="delete_books", books=[], payload={"status": "invalid_ids"})
 
     db_path = config.get_db_path()
     with connect(db_path) as conn:

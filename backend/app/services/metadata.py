@@ -112,9 +112,7 @@ def _collect_metadata_from_row(
     )
 
 
-def get_user_metadata_vocabulary(
-    conn: sqlite3.Connection, *, user_id: int
-) -> dict[str, list[str]]:
+def get_user_metadata_vocabulary(conn: sqlite3.Connection, *, user_id: int) -> dict[str, list[str]]:
     cursor = conn.execute("SELECT metadata FROM books WHERE user_id = ?", (user_id,))
     reading_statuses: list[str] = []
     genres: list[str] = []

@@ -29,17 +29,13 @@ def _parse_iso(value: str) -> datetime:
     return datetime.fromisoformat(value)
 
 
-def _fetch_rows(
-    conn: sqlite3.Connection, query: str, params: Iterable[object]
-) -> list[sqlite3.Row]:
+def _fetch_rows(conn: sqlite3.Connection, query: str, params: Iterable[object]) -> list[sqlite3.Row]:
     with _row_factory(conn):
         cursor = conn.execute(query, tuple(params))
         return cursor.fetchall()
 
 
-def _fetch_row(
-    conn: sqlite3.Connection, query: str, params: Iterable[object]
-) -> Optional[sqlite3.Row]:
+def _fetch_row(conn: sqlite3.Connection, query: str, params: Iterable[object]) -> Optional[sqlite3.Row]:
     with _row_factory(conn):
         cursor = conn.execute(query, tuple(params))
         return cursor.fetchone()
@@ -100,10 +96,7 @@ def get_user_by_id(conn: sqlite3.Connection, user_id: int) -> Optional[sqlite3.R
 def _active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session]:
     rows = _fetch_rows(
         conn,
-        (
-            "SELECT user_id, session_token, expires_at, created_at "
-            "FROM sessions WHERE user_id = ?"
-        ),
+        ("SELECT user_id, session_token, expires_at, created_at FROM sessions WHERE user_id = ?"),
         [str(user_id)],
     )
     now = _now()
@@ -126,21 +119,14 @@ def list_active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session
     return _active_sessions(conn, user_id)
 
 
-def create_session(
-    conn: sqlite3.Connection, *, user_id: int, token: str, expires_at: str
-) -> Session:
+def create_session(conn: sqlite3.Connection, *, user_id: int, token: str, expires_at: str) -> Session:
     active = _active_sessions(conn, user_id)
     if len(active) >= _SESSION_LIMIT:
-        raise SessionLimitError(
-            f"User {user_id} already has {_SESSION_LIMIT} active sessions"
-        )
+        raise SessionLimitError(f"User {user_id} already has {_SESSION_LIMIT} active sessions")
 
     created_at = _now().isoformat()
     conn.execute(
-        (
-            "INSERT INTO sessions "
-            "(user_id, session_token, expires_at, created_at) VALUES (?, ?, ?, ?)"
-        ),
+        ("INSERT INTO sessions (user_id, session_token, expires_at, created_at) VALUES (?, ?, ?, ?)"),
         (user_id, token, expires_at, created_at),
     )
     return Session(
@@ -154,10 +140,7 @@ def create_session(
 def get_session_by_token(conn: sqlite3.Connection, token: str) -> Optional[Session]:
     row = _fetch_row(
         conn,
-        (
-            "SELECT user_id, session_token, expires_at, created_at "
-            "FROM sessions WHERE session_token = ?"
-        ),
+        ("SELECT user_id, session_token, expires_at, created_at FROM sessions WHERE session_token = ?"),
         [token],
     )
     if row is None:
@@ -180,10 +163,7 @@ def delete_session(conn: sqlite3.Connection, token: str) -> None:
 def revoke_oldest_session(conn: sqlite3.Connection, user_id: int) -> bool:
     row = _fetch_row(
         conn,
-        (
-            "SELECT session_token FROM sessions "
-            "WHERE user_id = ? ORDER BY created_at ASC LIMIT 1"
-        ),
+        ("SELECT session_token FROM sessions WHERE user_id = ? ORDER BY created_at ASC LIMIT 1"),
         [user_id],
     )
     if row is None:
@@ -214,9 +194,7 @@ def _insert_token(
     )
 
 
-def _get_token(
-    conn: sqlite3.Connection, table_key: str, token_hash: str
-) -> Optional[TokenRecord]:
+def _get_token(conn: sqlite3.Connection, table_key: str, token_hash: str) -> Optional[TokenRecord]:
     table = _TOKEN_TABLES[table_key]
     row = _fetch_row(
         conn,
@@ -236,9 +214,7 @@ def _delete_token(conn: sqlite3.Connection, table_key: str, token_hash: str) -> 
     )
 
 
-def _delete_tokens_for_user(
-    conn: sqlite3.Connection, table_key: str, user_id: int
-) -> None:
+def _delete_tokens_for_user(conn: sqlite3.Connection, table_key: str, user_id: int) -> None:
     table = _TOKEN_TABLES[table_key]
     conn.execute(
         f"DELETE FROM {table} WHERE user_id = ?",
@@ -246,16 +222,11 @@ def _delete_tokens_for_user(
     )
 
 
-def _get_active_token_for_user(
-    conn: sqlite3.Connection, table_key: str, user_id: int
-) -> Optional[TokenRecord]:
+def _get_active_token_for_user(conn: sqlite3.Connection, table_key: str, user_id: int) -> Optional[TokenRecord]:
     table = _TOKEN_TABLES[table_key]
     row = _fetch_row(
         conn,
-        (
-            f"SELECT user_id, token_hash, expires_at FROM {table} "
-            "WHERE user_id = ? ORDER BY expires_at DESC LIMIT 1"
-        ),
+        (f"SELECT user_id, token_hash, expires_at FROM {table} WHERE user_id = ? ORDER BY expires_at DESC LIMIT 1"),
         [user_id],
     )
     if row is None:
@@ -266,15 +237,11 @@ def _get_active_token_for_user(
     return TokenRecord(row["user_id"], row["token_hash"], row["expires_at"])
 
 
-def get_active_email_verification_token(
-    conn: sqlite3.Connection, user_id: int
-) -> Optional[TokenRecord]:
+def get_active_email_verification_token(conn: sqlite3.Connection, user_id: int) -> Optional[TokenRecord]:
     return _get_active_token_for_user(conn, "email", user_id)
 
 
-def get_active_password_reset_token(
-    conn: sqlite3.Connection, user_id: int
-) -> Optional[TokenRecord]:
+def get_active_password_reset_token(conn: sqlite3.Connection, user_id: int) -> Optional[TokenRecord]:
     return _get_active_token_for_user(conn, "reset", user_id)
 
 
@@ -285,9 +252,7 @@ def mark_user_verified(conn: sqlite3.Connection, user_id: int) -> None:
     )
 
 
-def update_user_password(
-    conn: sqlite3.Connection, user_id: int, password_hash: str, password_salt: str
-) -> None:
+def update_user_password(conn: sqlite3.Connection, user_id: int, password_hash: str, password_salt: str) -> None:
     conn.execute(
         "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?",
         (password_hash, password_salt, user_id),
@@ -298,14 +263,10 @@ def create_email_verification_token(
     conn: sqlite3.Connection, *, user_id: int, token_hash: str, expires_at: str
 ) -> None:
     _delete_tokens_for_user(conn, "email", user_id)
-    _insert_token(
-        conn, "email", user_id=user_id, token_hash=token_hash, expires_at=expires_at
-    )
+    _insert_token(conn, "email", user_id=user_id, token_hash=token_hash, expires_at=expires_at)
 
 
-def get_email_verification_token(
-    conn: sqlite3.Connection, token_hash: str
-) -> Optional[TokenRecord]:
+def get_email_verification_token(conn: sqlite3.Connection, token_hash: str) -> Optional[TokenRecord]:
     return _get_token(conn, "email", token_hash)
 
 
@@ -313,24 +274,16 @@ def delete_email_verification_token(conn: sqlite3.Connection, token_hash: str) -
     _delete_token(conn, "email", token_hash)
 
 
-def delete_email_verification_tokens_for_user(
-    conn: sqlite3.Connection, user_id: int
-) -> None:
+def delete_email_verification_tokens_for_user(conn: sqlite3.Connection, user_id: int) -> None:
     _delete_tokens_for_user(conn, "email", user_id)
 
 
-def create_password_reset_token(
-    conn: sqlite3.Connection, *, user_id: int, token_hash: str, expires_at: str
-) -> None:
+def create_password_reset_token(conn: sqlite3.Connection, *, user_id: int, token_hash: str, expires_at: str) -> None:
     _delete_tokens_for_user(conn, "reset", user_id)
-    _insert_token(
-        conn, "reset", user_id=user_id, token_hash=token_hash, expires_at=expires_at
-    )
+    _insert_token(conn, "reset", user_id=user_id, token_hash=token_hash, expires_at=expires_at)
 
 
-def get_password_reset_token(
-    conn: sqlite3.Connection, token_hash: str
-) -> Optional[TokenRecord]:
+def get_password_reset_token(conn: sqlite3.Connection, token_hash: str) -> Optional[TokenRecord]:
     return _get_token(conn, "reset", token_hash)
 
 
@@ -338,7 +291,5 @@ def delete_password_reset_token(conn: sqlite3.Connection, token_hash: str) -> No
     _delete_token(conn, "reset", token_hash)
 
 
-def delete_password_reset_tokens_for_user(
-    conn: sqlite3.Connection, user_id: int
-) -> None:
+def delete_password_reset_tokens_for_user(conn: sqlite3.Connection, user_id: int) -> None:
     _delete_tokens_for_user(conn, "reset", user_id)

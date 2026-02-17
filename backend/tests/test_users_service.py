@@ -108,9 +108,7 @@ def test_token_lifecycle(tmp_path):
 
         verification_hash = "verify"
         expires = _future_iso()
-        create_email_verification_token(
-            conn, user_id=user_id, token_hash=verification_hash, expires_at=expires
-        )
+        create_email_verification_token(conn, user_id=user_id, token_hash=verification_hash, expires_at=expires)
         token_record = get_email_verification_token(conn, verification_hash)
         assert token_record is not None
         assert token_record.user_id == user_id
@@ -118,9 +116,7 @@ def test_token_lifecycle(tmp_path):
         assert get_email_verification_token(conn, verification_hash) is None
 
         reset_hash = "reset"
-        create_password_reset_token(
-            conn, user_id=user_id, token_hash=reset_hash, expires_at=expires
-        )
+        create_password_reset_token(conn, user_id=user_id, token_hash=reset_hash, expires_at=expires)
         reset_record = get_password_reset_token(conn, reset_hash)
         assert reset_record is not None
         assert reset_record.user_id == user_id

@@ -32,12 +32,8 @@ def main() -> None:
 
     try:
         print(f"Analyzing {image_path}...")
-        result, raw_json = detect_books(
-            image_path, user_message="Please identify the books in this image."
-        )
-        _, _ = persist_detection_success(
-            image_path, "gemini/gemini-3-flash-preview", raw_json, result, user_id=1
-        )
+        result, raw_json = detect_books(image_path, user_message="Please identify the books in this image.")
+        _, _ = persist_detection_success(image_path, "gemini/gemini-3-flash-preview", raw_json, result, user_id=1)
 
         print("\nDetected Books:")
         for book in result.books:

@@ -50,9 +50,7 @@ def _random_email() -> str:
 
 def _signup_user(client, email: str | None = None, password: str = "password123"):
     email = email or _random_email()
-    response = client.post(
-        "/api/auth/signup", json={"email": email, "password": password}
-    )
+    response = client.post("/api/auth/signup", json={"email": email, "password": password})
     return response, email, password
 
 

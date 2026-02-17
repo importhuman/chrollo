@@ -87,9 +87,7 @@ def test_draft_verification_endpoints(api_client, monkeypatch) -> None:
     monkeypatch.setattr("backend.app.services.enrichment.enrich_books", custom_enrich)
     monkeypatch.setattr("backend.app.main.enrich_books", custom_enrich)
 
-    start_response = client.post(
-        f"/api/drafts/{draft_id}/verify", json={"conversation_id": conversation_id}
-    )
+    start_response = client.post(f"/api/drafts/{draft_id}/verify", json={"conversation_id": conversation_id})
     assert start_response.status_code == 200
     assert start_response.json()["status"] == "pending"
 
@@ -101,17 +99,12 @@ def test_draft_verification_endpoints(api_client, monkeypatch) -> None:
     assert payload["books"]
 
     with closing(sqlite3.connect(db_path)) as conn:
-        user_id = conn.execute(
-            "SELECT id FROM users WHERE email = ?", (email,)
-        ).fetchone()[0]
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
     user_conversations_dir = main_module.USER_DATA_ROOT / str(user_id) / "conversations"
     conversation_file = user_conversations_dir / f"{conversation_id}.json"
     assert conversation_file.exists()
     transcript = json.loads(conversation_file.read_text(encoding="utf-8"))
     messages = transcript.get("messages", [])
-    assert any(
-        "detect_books tool detected" in message.get("content", "")
-        for message in messages
-    )
+    assert any("detect_books tool detected" in message.get("content", "") for message in messages)
     assert messages[-2]["content"] == "2 ISBN matches"
     assert messages[-1]["content"] == "Review or Save?"

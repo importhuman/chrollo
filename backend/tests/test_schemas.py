@@ -41,9 +41,7 @@ def test_draft_response_schema():
 
 
 def test_persist_draft_request_schema():
-    payload = {
-        "books": [{"title": "T1", "author": "A1"}, {"title": "T2", "author": "A2"}]
-    }
+    payload = {"books": [{"title": "T1", "author": "A1"}, {"title": "T2", "author": "A2"}]}
     request = PersistDraftRequest.model_validate(payload)
     assert len(request.books) == 2
 

@@ -50,17 +50,13 @@ def _coerce_message_content(value: object) -> str:
 def _normalize_messages(messages: Sequence[dict[str, object]]) -> list[dict[str, str]]:
     normalized: list[dict[str, str]] = []
     for message in messages:
-        role = (
-            message.get("role") if isinstance(message.get("role"), str) else "assistant"
-        )
+        role = message.get("role") if isinstance(message.get("role"), str) else "assistant"
         content = _coerce_message_content(message.get("content"))
         normalized.append({"role": role, "content": content})
     return normalized
 
 
-def _detection_context(
-    aggregated_books: list[Book], image_paths: list[Path]
-) -> list[str]:
+def _detection_context(aggregated_books: list[Book], image_paths: list[Path]) -> list[str]:
     context: list[str] = []
     if image_paths:
         context.append(f"Images provided: {len(image_paths)}")
@@ -115,9 +111,7 @@ def _dispatch_tool_calls(
         if isinstance(call, dict):
             function = call.get("function")
             tool_name = function.get("name") if isinstance(function, dict) else None
-            arguments = (
-                function.get("arguments") if isinstance(function, dict) else None
-            )
+            arguments = function.get("arguments") if isinstance(function, dict) else None
         else:
             function = getattr(call, "function", None)
             tool_name = getattr(function, "name", None)
@@ -208,9 +202,7 @@ def run_assistant_turn(
     image_list = list(image_paths)
     if image_list:
         try:
-            detection_result, raw_json = detect_books(
-                [str(image_path) for image_path in image_list], payload
-            )
+            detection_result, raw_json = detect_books([str(image_path) for image_path in image_list], payload)
         except Exception as exc:  # pragma: no cover - happy path only
             logger.exception("detect_books failed", exc_info=exc)
             error_text = format_llm_error(exc)
@@ -235,10 +227,7 @@ def run_assistant_turn(
         state.tool_logs.append(tool_log)
         new_tool_logs.append(tool_log)
         if book_objs:
-            titles = ", ".join(
-                f"{book.title or 'Untitled'} by {book.author or 'Unknown'}"
-                for book in book_objs
-            )
+            titles = ", ".join(f"{book.title or 'Untitled'} by {book.author or 'Unknown'}" for book in book_objs)
             summary = f"detect_books tool detected {len(book_objs)} book(s): {titles}."
         else:
             summary = "detect_books tool detected no books."

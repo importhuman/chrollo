@@ -61,18 +61,14 @@ class ConversationState:
         )
 
 
-def _write_state(
-    conversations_dir: Path, state: ConversationState
-) -> ConversationState:
+def _write_state(conversations_dir: Path, state: ConversationState) -> ConversationState:
     conversations_dir.mkdir(parents=True, exist_ok=True)
     target = _conversation_file(conversations_dir, state.conversation_id)
     target.write_text(json.dumps(state.to_dict()), encoding="utf-8")
     return state
 
 
-def persist_conversation(
-    conversations_dir: Path, state: ConversationState
-) -> ConversationState:
+def persist_conversation(conversations_dir: Path, state: ConversationState) -> ConversationState:
     return _write_state(conversations_dir, state)
 
 
@@ -196,9 +192,7 @@ def list_conversations(
         summaries.append(
             {
                 "id": state.conversation_id,
-                "last_active": datetime.fromtimestamp(
-                    path.stat().st_mtime, tz=timezone.utc
-                ).isoformat(),
+                "last_active": datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat(),
             }
         )
 

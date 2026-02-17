@@ -31,16 +31,10 @@ class _FakeCompletionResponse:
 
 class _FakeCompletionWithTools:
     def __init__(self, content: str, tool_calls: list[dict[str, object]]) -> None:
-        self.choices = [
-            SimpleNamespace(
-                message=SimpleNamespace(content=content, tool_calls=tool_calls)
-            )
-        ]
+        self.choices = [SimpleNamespace(message=SimpleNamespace(content=content, tool_calls=tool_calls))]
 
 
-def test_run_assistant_turn_persists_serializable_tool_logs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_persists_serializable_tool_logs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
 
@@ -75,9 +69,7 @@ def test_run_assistant_turn_persists_serializable_tool_logs(
     assert payload["messages"][-1]["content"] == "Detection summary"
 
 
-def test_run_assistant_turn_handles_text_only_prompt(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_handles_text_only_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
 
@@ -135,9 +127,7 @@ def test_run_assistant_turn_batches_images_into_single_detection_call(
     captured_messages: list[list[dict[str, str]]] = []
 
     monkeypatch.setattr(config, "get_allowed_tools", lambda: {"detect_books"})
-    monkeypatch.setattr(
-        "backend.app.services.assistant.detect_books", fake_detect_books
-    )
+    monkeypatch.setattr("backend.app.services.assistant.detect_books", fake_detect_books)
 
     def fake_completion(**kwargs):
         captured_messages.append(kwargs["messages"])
@@ -161,15 +151,10 @@ def test_run_assistant_turn_batches_images_into_single_detection_call(
     assert captured_paths == [str(image_path_one), str(image_path_two)]
     assert len(new_logs) == 1
     assert new_logs[0]["image"] is None
-    assert (
-        "Detected books:\n- Book A by Author A\n- Book B by Author B"
-        in captured_messages[0][-1]["content"]
-    )
+    assert "Detected books:\n- Book A by Author A\n- Book B by Author B" in captured_messages[0][-1]["content"]
 
 
-def test_run_assistant_turn_coerces_none_assistant_content(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_coerces_none_assistant_content(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
 
@@ -193,9 +178,7 @@ def test_run_assistant_turn_coerces_none_assistant_content(
     assert state.messages[-1]["content"] == ""
 
 
-def test_run_assistant_turn_normalizes_loaded_message_content(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_normalizes_loaded_message_content(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
 
@@ -249,9 +232,7 @@ def test_run_assistant_turn_logs_debug_for_non_text_provider_reply(
                 SimpleNamespace(
                     message=SimpleNamespace(
                         content=None,
-                        tool_calls=[
-                            {"type": "function", "function": {"name": "save_book"}}
-                        ],
+                        tool_calls=[{"type": "function", "function": {"name": "save_book"}}],
                     )
                 )
             ]
@@ -268,16 +249,12 @@ def test_run_assistant_turn_logs_debug_for_non_text_provider_reply(
             user_id=1,
         )
 
-    assert any(
-        "Non-text assistant reply" in record.message for record in caplog.records
-    )
+    assert any("Non-text assistant reply" in record.message for record in caplog.records)
     assert any("assistant_message=" in record.message for record in caplog.records)
     assert any("save_book" in record.message for record in caplog.records)
 
 
-def test_run_assistant_turn_handles_llm_failure_gracefully(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_handles_llm_failure_gracefully(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
 
@@ -316,9 +293,7 @@ def test_run_assistant_turn_handles_llm_failure_gracefully(
     assert "High demand" in assistant_message
 
 
-def test_run_assistant_turn_executes_tool_calls(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_executes_tool_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
     db_path = tmp_path / "library.db"
@@ -326,11 +301,7 @@ def test_run_assistant_turn_executes_tool_calls(
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -344,9 +315,7 @@ def test_run_assistant_turn_executes_tool_calls(
                 {
                     "function": {
                         "name": "add_books",
-                        "arguments": {
-                            "books": [{"title": "Tool Book", "author": "Assistant"}]
-                        },
+                        "arguments": {"books": [{"title": "Tool Book", "author": "Assistant"}]},
                     }
                 }
             ],
@@ -386,21 +355,13 @@ def test_run_assistant_turn_executes_tool_calls_from_object_response(
     monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
     monkeypatch.setattr(config, "get_allowed_tools", lambda: {"list_books"})
 
-    tool_call = SimpleNamespace(
-        function=SimpleNamespace(name="list_books", arguments="{}")
-    )
+    tool_call = SimpleNamespace(function=SimpleNamespace(name="list_books", arguments="{}"))
 
     def fake_completion(**kwargs):
         return responses.pop(0)
 
     responses = [
-        SimpleNamespace(
-            choices=[
-                SimpleNamespace(
-                    message=SimpleNamespace(content=None, tool_calls=[tool_call])
-                )
-            ]
-        ),
+        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=None, tool_calls=[tool_call]))]),
         _FakeCompletionResponse("Here are your books"),
     ]
 
@@ -419,9 +380,7 @@ def test_run_assistant_turn_executes_tool_calls_from_object_response(
     assert logs[0]["tool"] == "list_books"
 
 
-def test_run_assistant_turn_tool_loop_executes_then_replies(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_tool_loop_executes_then_replies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
     db_path = tmp_path / "library.db"
@@ -429,11 +388,7 @@ def test_run_assistant_turn_tool_loop_executes_then_replies(
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -448,9 +403,7 @@ def test_run_assistant_turn_tool_loop_executes_then_replies(
                 {
                     "function": {
                         "name": "add_books",
-                        "arguments": {
-                            "books": [{"title": "Loop Book", "author": "Assistant"}]
-                        },
+                        "arguments": {"books": [{"title": "Loop Book", "author": "Assistant"}]},
                     }
                 }
             ],
@@ -476,9 +429,7 @@ def test_run_assistant_turn_tool_loop_executes_then_replies(
     assert state.messages[-1]["content"] == "Done!"
 
 
-def test_run_assistant_turn_tool_loop_caps_iterations(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_tool_loop_caps_iterations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
     db_path = tmp_path / "library.db"
@@ -486,11 +437,7 @@ def test_run_assistant_turn_tool_loop_caps_iterations(
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -534,11 +481,7 @@ def test_run_assistant_turn_executes_tool_calls_with_json_string_arguments(
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -553,9 +496,7 @@ def test_run_assistant_turn_executes_tool_calls_with_json_string_arguments(
                 {
                     "function": {
                         "name": "add_books",
-                        "arguments": json.dumps(
-                            {"books": [{"title": "Tool Book", "author": "Assistant"}]}
-                        ),
+                        "arguments": json.dumps({"books": [{"title": "Tool Book", "author": "Assistant"}]}),
                     }
                 }
             ],
@@ -581,9 +522,7 @@ def test_run_assistant_turn_executes_tool_calls_with_json_string_arguments(
     assert state.messages[-1]["content"] == "Added book"
 
 
-def test_run_assistant_turn_registers_tools_with_llm(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_run_assistant_turn_registers_tools_with_llm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
 

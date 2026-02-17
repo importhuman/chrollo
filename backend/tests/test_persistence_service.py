@@ -23,11 +23,7 @@ def test_persistence_success(tmp_path, monkeypatch):
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -60,9 +56,7 @@ def test_persistence_success(tmp_path, monkeypatch):
         assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 1
-        notes_value, metadata_value = conn.execute(
-            "SELECT notes, metadata FROM books"
-        ).fetchone()
+        notes_value, metadata_value = conn.execute("SELECT notes, metadata FROM books").fetchone()
         assert notes_value is None
         assert json.loads(metadata_value) == {
             "reading_status": None,
@@ -71,12 +65,7 @@ def test_persistence_success(tmp_path, monkeypatch):
         }
 
         assert isinstance(detection_id, int)
-        assert (
-            conn.execute(
-                "SELECT COUNT(*) FROM detections WHERE id = ?", (detection_id,)
-            ).fetchone()[0]
-            == 1
-        )
+        assert conn.execute("SELECT COUNT(*) FROM detections WHERE id = ?", (detection_id,)).fetchone()[0] == 1
 
 
 def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
@@ -85,11 +74,7 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -109,10 +94,7 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
             ]
         }
     )
-    raw_json = (
-        '{"books": [{"title": "", "author": ""}, '
-        '{"title": "Non-empty", "author": "Author"}]}'
-    )
+    raw_json = '{"books": [{"title": "", "author": ""}, {"title": "Non-empty", "author": "Author"}]}'
 
     _, _ = persist_detection_success(
         str(image_path),
@@ -133,11 +115,7 @@ def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()

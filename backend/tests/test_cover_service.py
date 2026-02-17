@@ -100,9 +100,7 @@ async def test_fetch_cover_handles_httpx_error(tmp_path: Path, monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             return None
 
-    monkeypatch.setattr(
-        enrichment.httpx, "AsyncClient", lambda *args, **kwargs: _ErrorClient()
-    )
+    monkeypatch.setattr(enrichment.httpx, "AsyncClient", lambda *args, **kwargs: _ErrorClient())
 
     result = await enrichment.fetch_cover(isbn, str(tmp_path))
 

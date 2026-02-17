@@ -55,16 +55,12 @@ def _match_score(preferred: str | None, candidate: str) -> float:
     return 0.0
 
 
-def enrich_book(
-    title: str | None = None, author: str | None = None
-) -> EnrichmentResult:
+def enrich_book(title: str | None = None, author: str | None = None) -> EnrichmentResult:
     preferred_title = _normalize_text(title)
     preferred_author = _normalize_text(author)
 
     if not preferred_title:
-        return EnrichmentResult(
-            title="", author=preferred_author, isbn=None, confidence=0.0
-        )
+        return EnrichmentResult(title="", author=preferred_author, isbn=None, confidence=0.0)
 
     query_parts: list[str] = []
     if preferred_title:
@@ -104,9 +100,7 @@ def enrich_book(
     doc = docs[0]
     candidate_title = _normalize_text(doc.get("title")) or preferred_title
     candidate_authors = doc.get("author_name") or []
-    candidate_author = (
-        _normalize_text(candidate_authors[0]) if candidate_authors else preferred_author
-    )
+    candidate_author = _normalize_text(candidate_authors[0]) if candidate_authors else preferred_author
     isbn = _pick_isbn(doc.get("isbn", []))
 
     confidence = 0.5
@@ -141,10 +135,7 @@ def enrich_books(books: list[Book]) -> dict[str, object]:
             isbn_updates += 1
 
     if isbn_updates:
-        summary = (
-            f"Verification complete — {isbn_updates} ISBN change"
-            f"{'s' if isbn_updates != 1 else ''} detected."
-        )
+        summary = f"Verification complete — {isbn_updates} ISBN change{'s' if isbn_updates != 1 else ''} detected."
     else:
         summary = "Verification complete — no ISBN changes detected."
 
@@ -166,9 +157,7 @@ async def fetch_cover(isbn: str, covers_dir: str) -> str | None:
 
     url = f"https://covers.openlibrary.org/b/isbn/{sanitized}-L.jpg?default=false"
     try:
-        async with httpx.AsyncClient(
-            timeout=DEFAULT_TIMEOUT_SECONDS, follow_redirects=True
-        ) as client:
+        async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT_SECONDS, follow_redirects=True) as client:
             response = await client.get(url)
     except httpx.HTTPError as exc:
         response = getattr(exc, "response", None)
@@ -224,14 +213,10 @@ _VERIFICATION_LOCK = Lock()
 
 def mark_verification_pending(key: str) -> None:
     with _VERIFICATION_LOCK:
-        _VERIFICATION_STORE[key] = VerificationRecord(
-            status="pending", summary=None, books=[]
-        )
+        _VERIFICATION_STORE[key] = VerificationRecord(status="pending", summary=None, books=[])
 
 
-def mark_verification_complete(
-    key: str, books: list[Book], summary: str | None
-) -> None:
+def mark_verification_complete(key: str, books: list[Book], summary: str | None) -> None:
     copied_books = [book.model_copy(deep=True) for book in books]
     with _VERIFICATION_LOCK:
         _VERIFICATION_STORE[key] = VerificationRecord(
@@ -243,9 +228,7 @@ def mark_verification_complete(
 
 def mark_verification_failed(key: str, summary: str | None) -> None:
     with _VERIFICATION_LOCK:
-        _VERIFICATION_STORE[key] = VerificationRecord(
-            status="failed", summary=summary, books=[]
-        )
+        _VERIFICATION_STORE[key] = VerificationRecord(status="failed", summary=summary, books=[])
 
 
 def get_verification_record(key: str) -> VerificationRecord | None:

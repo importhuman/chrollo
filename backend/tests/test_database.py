@@ -9,10 +9,7 @@ from backend.app.schemas import Book
 
 def _insert_user(conn: sqlite3.Connection, user_id: int) -> None:
     conn.execute(
-        (
-            "INSERT INTO users "
-            "(id, email, password_hash, password_salt) VALUES (?, ?, ?, ?)"
-        ),
+        ("INSERT INTO users (id, email, password_hash, password_salt) VALUES (?, ?, ?, ?)"),
         (user_id, f"user{user_id}@example.com", "hash", "salt"),
     )
 

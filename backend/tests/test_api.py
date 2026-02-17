@@ -49,11 +49,7 @@ def api_client(tmp_path, monkeypatch):
     monkeypatch.setattr("backend.app.main.USER_DATA_ROOT", user_data_root)
     with database.connect(str(db_path)) as conn:
         conn.execute(
-            (
-                "INSERT INTO users "
-                "(id, email, password_hash, password_salt, is_verified) "
-                "VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "direct@example.com", "hash", "salt"),
         )
 
@@ -68,9 +64,7 @@ def _random_email() -> str:
 
 def _signup_user(client, email: str | None = None, password: str = "password123"):
     email = email or _random_email()
-    response = client.post(
-        "/api/auth/signup", json={"email": email, "password": password}
-    )
+    response = client.post("/api/auth/signup", json={"email": email, "password": password})
     return response, email, password
 
 
@@ -90,9 +84,7 @@ def test_get_books_returns_rows(api_client):
     client, db_path, _, _ = api_client
     signup_response, email, _ = _signup_user(client)
     with closing(sqlite3.connect(db_path)) as conn:
-        user_id = conn.execute(
-            "SELECT id FROM users WHERE email = ?", (email,)
-        ).fetchone()[0]
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
 
     with database.connect(str(db_path)) as conn:
         image_id = database.insert_image(conn, "data/uploads/test.jpg", user_id=user_id)
@@ -121,9 +113,7 @@ def test_get_books_returns_rows(api_client):
     assert data[0]["notes"] is None
     assert data[0]["metadata"] == {"reading_status": None, "tags": [], "genres": []}
     with closing(sqlite3.connect(db_path)) as conn:
-        notes_value, metadata_value = conn.execute(
-            "SELECT notes, metadata FROM books"
-        ).fetchone()
+        notes_value, metadata_value = conn.execute("SELECT notes, metadata FROM books").fetchone()
     assert notes_value is None
     assert json.loads(metadata_value) == {
         "reading_status": None,
@@ -136,9 +126,7 @@ def test_get_books_returns_rows(api_client):
 def test_post_chat_creates_draft(mock_detect, api_client):
     client, db_path, drafts_dir, conversations_dir = api_client
     email, _, _ = _create_and_verify_account(client)
-    detection_result = DetectionResult.model_validate(
-        {"books": [{"title": "Found", "author": "Lens"}]}
-    )
+    detection_result = DetectionResult.model_validate({"books": [{"title": "Found", "author": "Lens"}]})
     mock_detect.return_value = (detection_result, '{"books": []}')
 
     files = {"image": ("shelf.jpg", b"fake-image", "image/jpeg")}
@@ -148,13 +136,9 @@ def test_post_chat_creates_draft(mock_detect, api_client):
     body = response.json()
     assert body["books"][0]["title"] == "Found"
     with closing(sqlite3.connect(db_path)) as conn:
-        user_id = conn.execute(
-            "SELECT id FROM users WHERE email = ?", (email,)
-        ).fetchone()[0]
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
     user_data_root = main_module.USER_DATA_ROOT
-    metadata_path = (
-        user_data_root / str(user_id) / "drafts" / f"{body['draft_id']}.json"
-    )
+    metadata_path = user_data_root / str(user_id) / "drafts" / f"{body['draft_id']}.json"
     assert metadata_path.exists()
 
     with closing(sqlite3.connect(db_path)) as conn:
@@ -165,9 +149,7 @@ def test_post_chat_creates_draft(mock_detect, api_client):
 def test_persist_draft_creates_books(mock_detect, api_client):
     client, db_path, drafts_dir, _ = api_client
     _create_and_verify_account(client)
-    detection_result = DetectionResult.model_validate(
-        {"books": [{"title": "Detected", "author": "AI"}]}
-    )
+    detection_result = DetectionResult.model_validate({"books": [{"title": "Detected", "author": "AI"}]})
     mock_detect.return_value = (detection_result, '{"books": []}')
 
     files = {"image": ("shelf.jpg", b"fake-image", "image/jpeg")}
@@ -306,17 +288,13 @@ def test_get_conversations_lists_persisted_items(api_client):
     client, db_path, _, conversations_dir = api_client
     email, _, _ = _create_and_verify_account(client)
     with closing(sqlite3.connect(db_path)) as conn:
-        user_id = conn.execute(
-            "SELECT id FROM users WHERE email = ?", (email,)
-        ).fetchone()[0]
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
     user_conversations_dir = main_module.USER_DATA_ROOT / str(user_id) / "conversations"
     user_conversations_dir.mkdir(parents=True, exist_ok=True)
 
     state = create_conversation(user_conversations_dir, ttl_seconds=86400)
     state.messages = [{"role": "user", "content": "hello"}]
-    (user_conversations_dir / f"{state.conversation_id}.json").write_text(
-        json.dumps(state.to_dict()), encoding="utf-8"
-    )
+    (user_conversations_dir / f"{state.conversation_id}.json").write_text(json.dumps(state.to_dict()), encoding="utf-8")
 
     response = client.get("/api/conversations")
 
@@ -330,9 +308,7 @@ def test_get_conversation_returns_messages_for_existing_id(api_client):
     client, db_path, _, conversations_dir = api_client
     email, _, _ = _create_and_verify_account(client)
     with closing(sqlite3.connect(db_path)) as conn:
-        user_id = conn.execute(
-            "SELECT id FROM users WHERE email = ?", (email,)
-        ).fetchone()[0]
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
     user_conversations_dir = main_module.USER_DATA_ROOT / str(user_id) / "conversations"
     user_conversations_dir.mkdir(parents=True, exist_ok=True)
 
@@ -341,12 +317,8 @@ def test_get_conversation_returns_messages_for_existing_id(api_client):
         {"role": "user", "content": "hello"},
         {"role": "assistant", "content": "world"},
     ]
-    state.tool_logs = [
-        {"tool": "detect_books", "image": None, "books": [], "raw_response": "{}"}
-    ]
-    (user_conversations_dir / f"{state.conversation_id}.json").write_text(
-        json.dumps(state.to_dict()), encoding="utf-8"
-    )
+    state.tool_logs = [{"tool": "detect_books", "image": None, "books": [], "raw_response": "{}"}]
+    (user_conversations_dir / f"{state.conversation_id}.json").write_text(json.dumps(state.to_dict()), encoding="utf-8")
 
     response = client.get(f"/api/conversations/{state.conversation_id}")
 
@@ -363,9 +335,7 @@ def test_post_assistant_handles_none_assistant_content(api_client, monkeypatch):
 
     monkeypatch.setattr(
         "backend.app.services.assistant.completion",
-        lambda **kwargs: SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content=None))]
-        ),
+        lambda **kwargs: SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=None))]),
     )
 
     response = client.post(
@@ -389,9 +359,7 @@ def test_signup_requires_verification(api_client):
     assert "/auth/verify?token=" in body["verification_url"]
 
     with closing(sqlite3.connect(db_path)) as conn:
-        row = conn.execute(
-            "SELECT id, is_verified FROM users WHERE email = ?", (email,)
-        ).fetchone()
+        row = conn.execute("SELECT id, is_verified FROM users WHERE email = ?", (email,)).fetchone()
         assert row is not None
         user_id, is_verified = row
         assert is_verified == 0
@@ -412,15 +380,10 @@ def test_verify_creates_session_and_marks_user(api_client):
     assert verify_response.cookies.get("chrollo_session")
 
     with closing(sqlite3.connect(db_path)) as conn:
-        verified = conn.execute(
-            "SELECT is_verified FROM users WHERE email = ?", (email,)
-        ).fetchone()[0]
+        verified = conn.execute("SELECT is_verified FROM users WHERE email = ?", (email,)).fetchone()[0]
         assert verified == 1
         session_count = conn.execute(
-            (
-                "SELECT COUNT(*) FROM sessions "
-                "WHERE user_id = (SELECT id FROM users WHERE email = ?)"
-            ),
+            ("SELECT COUNT(*) FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)"),
             (email,),
         ).fetchone()[0]
         assert session_count == 1
@@ -429,9 +392,7 @@ def test_verify_creates_session_and_marks_user(api_client):
 def test_unverified_login_requires_email(api_client):
     client, _, _, _ = api_client
     signup_response, email, password = _signup_user(client)
-    login_response = client.post(
-        "/api/auth/login", json={"email": email, "password": password}
-    )
+    login_response = client.post("/api/auth/login", json={"email": email, "password": password})
 
     assert login_response.json()["status"] == "check_email"
     assert login_response.cookies.get("chrollo_session") is None
@@ -440,9 +401,7 @@ def test_unverified_login_requires_email(api_client):
 def test_login_sets_cookie_after_verification(api_client):
     client, _, _, _ = api_client
     email, password, _ = _create_and_verify_account(client)
-    login_response = client.post(
-        "/api/auth/login", json={"email": email, "password": password}
-    )
+    login_response = client.post("/api/auth/login", json={"email": email, "password": password})
 
     assert login_response.json()["status"] == "authenticated"
     assert login_response.cookies.get("chrollo_session")
@@ -455,16 +414,12 @@ def test_session_limit_returns_revoke_token(api_client):
     for _ in range(3):
         client.post("/api/auth/login", json={"email": email, "password": password})
 
-    limit_response = client.post(
-        "/api/auth/login", json={"email": email, "password": password}
-    )
+    limit_response = client.post("/api/auth/login", json={"email": email, "password": password})
     data = limit_response.json()
     assert data["status"] == "max_sessions"
     assert data.get("revoke_token")
 
-    revoke_response = client.post(
-        "/api/auth/sessions/revoke-oldest", json={"revoke_token": data["revoke_token"]}
-    )
+    revoke_response = client.post("/api/auth/sessions/revoke-oldest", json={"revoke_token": data["revoke_token"]})
     assert revoke_response.status_code == 200
     assert revoke_response.json()["status"] == "verified"
 
@@ -501,9 +456,7 @@ def test_metadata_vocabulary_returns_defaults_and_custom(api_client):
     client, db_path, _, _ = api_client
     email, _, _ = _create_and_verify_account(client)
     with closing(sqlite3.connect(db_path)) as conn:
-        user_id = conn.execute(
-            "SELECT id FROM users WHERE email = ?", (email,)
-        ).fetchone()[0]
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
 
     with database.connect(str(db_path)) as conn:
         image_id = database.insert_image(conn, "data/uploads/test.jpg", user_id=user_id)
