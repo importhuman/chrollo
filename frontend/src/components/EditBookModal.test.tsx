@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import EditBookModal from './EditBookModal'
 
@@ -36,11 +36,9 @@ describe('EditBookModal', () => {
   it('shows validation error when title is empty', async () => {
     renderModal()
 
-    const titleInput = screen.getByLabelText('Title *')
-    await fireEvent.change(titleInput, { target: { value: '' } })
-
+    const user = userEvent.setup()
     const saveButton = screen.getByRole('button', { name: /add book/i })
-    await fireEvent.click(saveButton)
+    await user.click(saveButton)
 
     expect(await screen.findByText('Title is required')).toBeInTheDocument()
     expect(mockOnSave).not.toHaveBeenCalled()
@@ -50,15 +48,16 @@ describe('EditBookModal', () => {
     mockOnSave.mockResolvedValue(undefined)
     renderModal()
 
-    await userEvent.type(screen.getByLabelText('Title *'), 'New Book')
-    await userEvent.type(screen.getByLabelText('Author'), 'John Doe')
-    await userEvent.type(screen.getByLabelText('ISBN'), '978-0-123456-78-9')
-    await userEvent.selectOptions(screen.getByLabelText('Reading Status'), 'reading')
-    await userEvent.type(screen.getByLabelText('Tags (comma separated)'), 'favorite, sci-fi')
-    await userEvent.type(screen.getByLabelText('Genres (comma separated)'), 'fiction, adventure')
-    await userEvent.type(screen.getByLabelText('Notes'), 'Great read!')
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Title *'), 'New Book')
+    await user.type(screen.getByLabelText('Author'), 'John Doe')
+    await user.type(screen.getByLabelText('ISBN'), '978-0-123456-78-9')
+    await user.selectOptions(screen.getByLabelText('Reading Status'), 'reading')
+    await user.type(screen.getByLabelText('Tags (comma separated)'), 'favorite, sci-fi')
+    await user.type(screen.getByLabelText('Genres (comma separated)'), 'fiction, adventure')
+    await user.type(screen.getByLabelText('Notes'), 'Great read!')
 
-    await fireEvent.click(screen.getByRole('button', { name: /add book/i }))
+    await user.click(screen.getByRole('button', { name: /add book/i }))
 
     await waitFor(() => {
       expect(mockOnSave).toHaveBeenCalledWith({
@@ -78,7 +77,8 @@ describe('EditBookModal', () => {
   it('calls onClose when cancel is clicked', async () => {
     renderModal()
 
-    await fireEvent.click(screen.getByRole('button', { name: /cancel/i }))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /cancel/i }))
 
     expect(mockOnClose).toHaveBeenCalled()
   })
@@ -87,8 +87,9 @@ describe('EditBookModal', () => {
     mockOnSave.mockResolvedValue(undefined)
     renderModal()
 
-    await userEvent.type(screen.getByLabelText('Title *'), 'New Book')
-    await fireEvent.click(screen.getByRole('button', { name: /add book/i }))
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Title *'), 'New Book')
+    await user.click(screen.getByRole('button', { name: /add book/i }))
 
     await waitFor(() => {
       expect(screen.getByLabelText('Title *')).toHaveValue('')
