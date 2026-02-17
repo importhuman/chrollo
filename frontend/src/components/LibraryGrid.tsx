@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { BookRow } from '../api'
 import type { BookMetadata, LoadStatus } from '../types'
+import { deleteBook } from '../api'
 
 type LibraryLayout = 'grid' | 'list'
 
@@ -10,13 +11,44 @@ type Props = {
   error: string | null
   layout: LibraryLayout
   onLayoutChange: (layout: LibraryLayout) => void
+  isEditing?: boolean
+  selectedBookIds?: Set<number>
+  onSelectionChange?: (ids: Set<number>) => void
+  onReloadBooks?: () => void
 }
 
-export default function LibraryGrid({ books, status, error, layout, onLayoutChange }: Props) {
+export default function LibraryGrid({
+  books,
+  status,
+  error,
+  layout,
+  onLayoutChange,
+  isEditing = false,
+  selectedBookIds = new Set(),
+  onSelectionChange,
+  onReloadBooks,
+}: Props) {
   const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set())
 
   const handleCoverError = (isbn: string) => {
     setFailedCovers((prev) => new Set(prev).add(isbn))
+  }
+
+  const handleSelect = (bookId: number) => {
+    const newSelection = new Set(selectedBookIds)
+    if (newSelection.has(bookId)) {
+      newSelection.delete(bookId)
+    } else {
+      newSelection.add(bookId)
+    }
+    onSelectionChange?.(newSelection)
+  }
+
+  const handleDelete = async (bookId: number) => {
+    if (confirm('Delete this book?')) {
+      await deleteBook(bookId)
+      onReloadBooks?.()
+    }
   }
 
   return (
@@ -155,16 +187,38 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
             const genres = metadata.genres ?? []
             const hasCover = !!book.isbn && !failedCovers.has(book.isbn)
             const coverSrc = hasCover ? `/covers/${book.isbn}.jpg` : undefined
+            const bookId = book.id ?? idx
+            const isSelected = selectedBookIds.has(bookId)
 
             return (
               <article
                 key={book.id || idx}
-                className="group rounded-2xl border p-3 transition"
+                className={`group rounded-2xl border p-3 transition ${
+                  isEditing && onSelectionChange ? 'cursor-pointer' : ''
+                }`}
                 style={{
-                  borderColor: 'var(--border-strong)',
-                  backgroundColor: 'var(--message-background)',
+                  borderColor: isSelected ? 'var(--accent)' : 'var(--border-strong)',
+                  backgroundColor: isSelected
+                    ? 'var(--user-message-background)'
+                    : 'var(--message-background)',
+                }}
+                onClick={() => {
+                  if (isEditing && onSelectionChange && book.id !== undefined) {
+                    handleSelect(book.id)
+                  }
                 }}
               >
+                {isEditing && onSelectionChange && book.id !== undefined && (
+                  <div className="mb-2 flex items-center justify-end">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => handleSelect(book.id!)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="h-4 w-4 rounded border-gray-300"
+                    />
+                  </div>
+                )}
                 <div
                   className="relative aspect-[2/3] overflow-hidden rounded-xl border"
                   style={{
@@ -267,6 +321,22 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
                       </span>
                     )}
                   </div>
+                )}
+                {isEditing && book.id !== undefined && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleDelete(book.id!)
+                    }}
+                    className="mt-3 w-full rounded-lg py-2 text-xs font-medium transition"
+                    style={{
+                      backgroundColor: 'var(--danger-background)',
+                      color: 'var(--danger-text)',
+                    }}
+                  >
+                    Delete
+                  </button>
                 )}
               </article>
             )

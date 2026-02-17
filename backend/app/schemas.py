@@ -121,3 +121,36 @@ class MetadataVocabularyEntry(BaseModel):
 class MetadataVocabularyResponse(BaseModel):
     reading_statuses: MetadataVocabularyEntry
     genres: MetadataVocabularyEntry
+
+
+class UpdateBookRequest(BaseModel):
+    title: str
+    author: str | None = None
+    isbn: str | None = None
+    notes: str | None = None
+    reading_status: str | None = None
+    tags: list[str] = []
+    genres: list[str] = []
+
+
+class BulkMetadataRequest(BaseModel):
+    book_ids: list[int]
+    add_tags: list[str] = []
+    remove_tags: list[str] = []
+    add_genres: list[str] = []
+    remove_genres: list[str] = []
+    set_status: str | None = None
+
+
+class BulkDeleteRequest(BaseModel):
+    ids: list[int]
+
+
+class CreateBookRequest(BaseModel):
+    title: str
+    author: str | None = None
+    isbn: str | None = None
+    notes: str | None = None
+    reading_status: str | None = None
+    tags: list[str] = []
+    genres: list[str] = []

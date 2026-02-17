@@ -38,6 +38,9 @@ from backend.app.schemas import (
     AssistantResponse,
     AuthStatusResponse,
     Book,
+    BulkDeleteRequest,
+    BulkMetadataRequest,
+    CreateBookRequest,
     DetectionResult,
     DraftResponse,
     DraftVerificationRequest,
@@ -52,6 +55,7 @@ from backend.app.schemas import (
     PersistDraftResponse,
     RevokeSessionRequest,
     SignupRequest,
+    UpdateBookRequest,
     VerifyRequest,
 )
 from backend.app.services import auth as auth_service
@@ -78,14 +82,20 @@ from backend.app.services.enrichment import (
     mark_verification_failed,
     mark_verification_pending,
 )
-from backend.app.services.library import list_books as list_library_books
+from backend.app.services.library import (
+    delete_book as library_delete_book,
+)
+from backend.app.services.library import (
+    list_books as list_library_books,
+)
+from backend.app.services.library import (
+    update_book as library_update_book,
+)
 from backend.app.services.persistence import persist_detection_success
 
 ALLOWED_ORIGINS = ["http://localhost:5173"]
 USER_DATA_ROOT = Path(config.get_conversations_dir()).parent / "users"
-COVERS_PLACEHOLDER_PATH = (
-    Path(__file__).resolve().parent / "static" / "placeholder-cover.jpg"
-)
+COVERS_PLACEHOLDER_PATH = Path(__file__).resolve().parent / "static" / "placeholder-cover.jpg"
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
 CHAT_IMAGE_DEP = File(...)
 ASSISTANT_IMAGES_DEP = File(default=None)
@@ -106,9 +116,7 @@ def _user_conversations_directory(user_id: int) -> Path:
     return path
 
 
-def _append_conversation_message(
-    user_id: int, conversation_id: str, message: dict[str, str]
-) -> None:
+def _append_conversation_message(user_id: int, conversation_id: str, message: dict[str, str]) -> None:
     if not conversation_id:
         return
     try:
@@ -189,9 +197,7 @@ def _user_id_from_key(storage_key: str) -> int | None:
         return None
 
 
-def _execute_verification(
-    storage_key: str, books: list[Book], conversation_id: str
-) -> None:
+def _execute_verification(storage_key: str, books: list[Book], conversation_id: str) -> None:
     user_id = _user_id_from_key(storage_key)
     try:
         outcome = enrich_books(books)
@@ -301,15 +307,119 @@ def create_app() -> FastAPI:
     ) -> list[Book]:
         return list_library_books(status=status, tag=tag, user_id=user.user_id)
 
+    @app.put("/api/books/{book_id}", response_model=Book)
+    def update_book(
+        book_id: int,
+        request: UpdateBookRequest,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> Book:
+        book = library_update_book(
+            book_id,
+            title=request.title,
+            author=request.author,
+            isbn=request.isbn,
+            notes=request.notes,
+            reading_status=request.reading_status,
+            tags=request.tags or None,
+            genres=request.genres or None,
+        )
+        if book is None:
+            raise HTTPException(status_code=404, detail="Book not found")
+        return book
+
+    @app.delete("/api/books/{book_id}", status_code=204)
+    def delete_book(
+        book_id: int,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> None:
+        deleted = library_delete_book(book_id)
+        if deleted == 0:
+            raise HTTPException(status_code=404, detail="Book not found")
+
+    @app.delete("/api/books", status_code=204)
+    def delete_books(
+        request: BulkDeleteRequest,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> None:
+        for book_id in request.ids:
+            library_delete_book(book_id)
+
+    @app.patch("/api/books/bulk-metadata", response_model=list[Book])
+    def bulk_update_metadata(
+        request: BulkMetadataRequest,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> list[Book]:
+        updated_books = []
+        for book_id in request.book_ids:
+            current = library_update_book(
+                book_id,
+                title="",  # Required but not changing
+                reading_status=request.set_status,
+            )
+            if current is None:
+                continue
+
+            # Handle tags
+            current_tags = list(current.metadata.tags)
+            if request.remove_tags:
+                current_tags = [t for t in current_tags if t not in request.remove_tags]
+            if request.add_tags:
+                current_tags = list(set(current_tags + request.add_tags))
+
+            # Handle genres
+            current_genres = list(current.metadata.genres)
+            if request.remove_genres:
+                current_genres = [g for g in current_genres if g not in request.remove_genres]
+            if request.add_genres:
+                current_genres = list(set(current_genres + request.add_genres))
+
+            updated = library_update_book(
+                book_id,
+                title=current.title,
+                author=current.author,
+                isbn=current.isbn,
+                notes=current.notes,
+                reading_status=current.metadata.reading_status,
+                tags=current_tags or None,
+                genres=current_genres or None,
+            )
+            if updated:
+                updated_books.append(updated)
+
+        return updated_books
+
+    @app.post("/api/books", response_model=Book, status_code=201)
+    def create_book(
+        request: CreateBookRequest,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> Book:
+        # Create book via persistence service
+        from backend.app.schemas import Book as BookSchema
+        from backend.app.schemas import DetectionResult
+        from backend.app.services.persistence import persist_book
+
+        book = BookSchema(
+            title=request.title,
+            author=request.author,
+            isbn=request.isbn,
+            notes=request.notes,
+            metadata={
+                "reading_status": request.reading_status,
+                "tags": request.tags,
+                "genres": request.genres,
+            },
+        )
+        result = DetectionResult(books=[book])
+        created = persist_book(result.books[0], user.user_id)
+        return created
+
     @app.get("/api/metadata/vocabulary", response_model=MetadataVocabularyResponse)
     def get_metadata_vocabulary(
         user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> MetadataVocabularyResponse:
         db_path = config.get_db_path()
         with connect(db_path) as conn:
-            vocabulary = metadata_service.get_user_metadata_vocabulary(
-                conn, user_id=user.user_id
-            )
+            vocabulary = metadata_service.get_user_metadata_vocabulary(conn, user_id=user.user_id)
         return MetadataVocabularyResponse(
             reading_statuses=MetadataVocabularyEntry(
                 defaults=metadata_service.DEFAULT_READING_STATUSES,
@@ -343,9 +453,7 @@ def create_app() -> FastAPI:
                 refresh=False,
             )
         except ConversationNotFoundError as err:
-            raise HTTPException(
-                status_code=404, detail="Conversation not found"
-            ) from err
+            raise HTTPException(status_code=404, detail="Conversation not found") from err
         except ConversationExpiredError as err:
             raise HTTPException(status_code=410, detail="Conversation expired") from err
 
@@ -381,9 +489,7 @@ def create_app() -> FastAPI:
                 if not contents:
                     continue
                 suffix = Path(upload.filename).suffix or ".jpg"
-                with tempfile.NamedTemporaryFile(
-                    suffix=suffix, delete=False
-                ) as temp_file:
+                with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temp_file:
                     temp_file.write(contents)
                     temp_assets.append(
                         {
@@ -406,13 +512,9 @@ def create_app() -> FastAPI:
                     user_id=user.user_id,
                 )
             except ConversationNotFoundError as err:
-                raise HTTPException(
-                    status_code=404, detail="Conversation not found"
-                ) from err
+                raise HTTPException(status_code=404, detail="Conversation not found") from err
             except ConversationExpiredError as err:
-                raise HTTPException(
-                    status_code=410, detail="Conversation expired"
-                ) from err
+                raise HTTPException(status_code=410, detail="Conversation expired") from err
 
             response_state = state
             response_books = books
@@ -470,9 +572,7 @@ def create_app() -> FastAPI:
             temp_path = Path(temp_file.name)
 
         try:
-            detection_result, raw_json = detect_books(
-                str(temp_path), user_message=user_message
-            )
+            detection_result, raw_json = detect_books(str(temp_path), user_message=user_message)
         finally:
             temp_path.unlink(missing_ok=True)
 
@@ -540,9 +640,7 @@ def create_app() -> FastAPI:
             draft.books,
             payload.conversation_id,
         )
-        return DraftVerificationResponse(
-            status="pending", summary="Verification queued"
-        )
+        return DraftVerificationResponse(status="pending", summary="Verification queued")
 
     @app.get(
         "/api/drafts/{draft_id}/verify",
@@ -569,9 +667,7 @@ def create_app() -> FastAPI:
     @app.post("/api/auth/signup", response_model=AuthStatusResponse)
     def signup(payload: SignupRequest) -> AuthStatusResponse:
         if len(payload.password) < 8:
-            raise HTTPException(
-                status_code=400, detail="Password must be at least 8 characters"
-            )
+            raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
         salt = auth_service.generate_salt()
         password_hash = auth_service.hash_password(payload.password, salt=salt)
@@ -592,13 +688,9 @@ def create_app() -> FastAPI:
                     expires_at=_future_iso(config.get_verification_ttl_seconds()),
                 )
         except sqlite3.IntegrityError as exc:
-            raise HTTPException(
-                status_code=400, detail="Email already registered"
-            ) from exc
+            raise HTTPException(status_code=400, detail="Email already registered") from exc
 
-        verification_url = (
-            f"{config.get_frontend_base_url()}/auth/verify?token={verification_token}"
-        )
+        verification_url = f"{config.get_frontend_base_url()}/auth/verify?token={verification_token}"
         return AuthStatusResponse(
             status="pending_verification",
             message="Check your email for the verification link.",
@@ -613,9 +705,7 @@ def create_app() -> FastAPI:
             user = users.get_user_by_email(conn, payload.email)
             if user is None:
                 return _invalid_credentials_response()
-            if not auth_service.verify_password(
-                payload.password, user["password_hash"], salt=user["password_salt"]
-            ):
+            if not auth_service.verify_password(payload.password, user["password_hash"], salt=user["password_salt"]):
                 return _invalid_credentials_response()
             if not user["is_verified"]:
                 return AuthStatusResponse(
@@ -626,9 +716,7 @@ def create_app() -> FastAPI:
             token = auth_service.generate_token()
             expires_at = _future_iso(config.get_session_ttl_seconds())
             try:
-                users.create_session(
-                    conn, user_id=user["id"], token=token, expires_at=expires_at
-                )
+                users.create_session(conn, user_id=user["id"], token=token, expires_at=expires_at)
             except users.SessionLimitError as exc:
                 revoke_token = _store_revoke_token(user["id"])
                 return AuthStatusResponse(
@@ -641,9 +729,7 @@ def create_app() -> FastAPI:
         return AuthStatusResponse(status="authenticated", message="Logged in")
 
     @app.post("/api/auth/logout", response_model=AuthStatusResponse)
-    def logout(
-        response: Response, user: AuthenticatedUser = REQUIRE_USER_DEP
-    ) -> AuthStatusResponse:
+    def logout(response: Response, user: AuthenticatedUser = REQUIRE_USER_DEP) -> AuthStatusResponse:
         db_path = config.get_db_path()
         with connect(db_path) as conn:
             users.delete_session(conn, user.token)
@@ -669,17 +755,13 @@ def create_app() -> FastAPI:
             )
 
         _set_session_cookie(response, session_token)
-        return AuthStatusResponse(
-            status="authenticated", message="Email verified and signed in"
-        )
+        return AuthStatusResponse(status="authenticated", message="Email verified and signed in")
 
     @app.post("/api/auth/sessions/revoke-oldest", response_model=AuthStatusResponse)
     def revoke_oldest(payload: RevokeSessionRequest) -> AuthStatusResponse:
         user_id = _consume_revoke_token(payload.revoke_token)
         if user_id is None:
-            raise HTTPException(
-                status_code=401, detail="Invalid or expired revoke token"
-            )
+            raise HTTPException(status_code=401, detail="Invalid or expired revoke token")
 
         db_path = config.get_db_path()
         with connect(db_path) as conn:
@@ -711,9 +793,7 @@ def create_app() -> FastAPI:
                 expires_at=_future_iso(config.get_reset_ttl_seconds()),
             )
 
-        reset_url = (
-            f"{config.get_frontend_base_url()}/auth/reset/confirm?token={reset_token}"
-        )
+        reset_url = f"{config.get_frontend_base_url()}/auth/reset/confirm?token={reset_token}"
         return AuthStatusResponse(
             status="check_email",
             message="If the account exists, check your email for the reset link.",
@@ -722,15 +802,11 @@ def create_app() -> FastAPI:
         )
 
     @app.post("/api/auth/password-reset/confirm", response_model=AuthStatusResponse)
-    def confirm_password_reset(
-        payload: PasswordResetConfirmRequest, response: Response
-    ) -> AuthStatusResponse:
+    def confirm_password_reset(payload: PasswordResetConfirmRequest, response: Response) -> AuthStatusResponse:
         if payload.password != payload.confirm_password:
             raise HTTPException(status_code=400, detail="Passwords must match")
         if len(payload.password) < 8:
-            raise HTTPException(
-                status_code=400, detail="Password must be at least 8 characters"
-            )
+            raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
         token_hash = auth_service.hash_token(payload.token)
         db_path = config.get_db_path()
@@ -762,9 +838,7 @@ def create_app() -> FastAPI:
         if payload.new_password != payload.confirm_password:
             raise HTTPException(status_code=400, detail="Passwords must match")
         if len(payload.new_password) < 8:
-            raise HTTPException(
-                status_code=400, detail="Password must be at least 8 characters"
-            )
+            raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
         db_path = config.get_db_path()
         with connect(db_path) as conn:

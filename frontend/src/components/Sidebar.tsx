@@ -15,6 +15,10 @@ type Props = {
   isCollapsed: boolean
   onToggle: () => void
   disableUnified?: boolean
+  isLibraryEditing?: boolean
+  onLibraryEditingChange?: (editing: boolean) => void
+  selectedBookCount?: number
+  onDeleteSelected?: () => void
 }
 
 type ViewMode = 'unified' | 'assistant' | 'library'
@@ -29,6 +33,10 @@ export default function Sidebar({
   isCollapsed,
   onToggle,
   disableUnified = false,
+  isLibraryEditing = false,
+  onLibraryEditingChange,
+  selectedBookCount = 0,
+  onDeleteSelected,
 }: Props) {
   const { toggleTheme } = useTheme()
   const viewOptions: Array<{ id: ViewMode; label: string; icon: string }> = [
@@ -36,6 +44,8 @@ export default function Sidebar({
     { id: 'assistant', label: 'Assistant', icon: '✨' },
     { id: 'library', label: 'Library', icon: '📚' },
   ]
+
+  const showLibraryControls = viewMode === 'library' || viewMode === 'unified'
 
   return (
     <aside
@@ -123,6 +133,74 @@ export default function Sidebar({
           })}
         </div>
       </div>
+
+      {showLibraryControls && onLibraryEditingChange && (
+        <div className="mt-4 px-2">
+          {!isCollapsed && (
+            <h3 className="mb-3 px-2 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+              Library
+            </h3>
+          )}
+          {isLibraryEditing ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-2">
+                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {selectedBookCount} selected
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onLibraryEditingChange(false)
+                  }}
+                  className="flex-1 rounded-lg px-3 py-2 text-xs font-medium transition"
+                  style={{
+                    backgroundColor: 'var(--message-background)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onDeleteSelected?.()
+                  }}
+                  disabled={selectedBookCount === 0}
+                  className="flex-1 rounded-lg px-3 py-2 text-xs font-medium transition disabled:opacity-50"
+                  style={{
+                    backgroundColor: 'var(--danger-background)',
+                    color: 'var(--danger-text)',
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation()
+                onLibraryEditingChange(true)
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl p-3 text-sm font-medium transition ${
+                isCollapsed ? 'justify-center' : ''
+              }`}
+              style={{
+                backgroundColor: 'var(--message-background)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <span>✏️</span>
+              {!isCollapsed && <span>Edit Library</span>}
+            </button>
+          )}
+        </div>
+      )}
 
       <nav className="mt-8 flex-1 overflow-y-auto px-2 no-scrollbar">
         {!isCollapsed && (

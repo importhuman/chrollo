@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar'
 import UnifiedChat from './components/UnifiedChat'
-import LibraryList from './components/LibraryList'
 import LibraryGrid from './components/LibraryGrid'
 import SplitResizer from './components/SplitResizer'
 import EditDraftModal from './components/EditDraftModal'
@@ -94,6 +93,8 @@ function App() {
   }, [])
   // Library layout is scoped to the library view to switch between list and grid tiles.
   const [libraryLayout, setLibraryLayout] = useState<LibraryLayout>('grid')
+  const [isLibraryEditing, setIsLibraryEditing] = useState(false)
+  const [selectedBookIds, setSelectedBookIds] = useState<Set<number>>(new Set())
   const [currentPath, setCurrentPath] = useState(getInitialPath)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
@@ -330,6 +331,20 @@ function App() {
         isCollapsed={isSidebarCollapsed}
         onToggle={() => setIsSidebarCollapsed((prev) => !prev)}
         disableUnified={isMobile}
+        isLibraryEditing={isLibraryEditing}
+        onLibraryEditingChange={setIsLibraryEditing}
+        selectedBookCount={selectedBookIds.size}
+        onDeleteSelected={() => {
+          const ids = Array.from(selectedBookIds)
+          if (confirm(`Delete ${ids.length} book(s)?`)) {
+            import('./api').then(({ deleteBooks }) => {
+              deleteBooks(ids).then(() => {
+                setSelectedBookIds(new Set())
+                reload()
+              })
+            })
+          }
+        }}
       />
 
       <div className="flex flex-1 min-h-0" style={{ backgroundColor: 'var(--chat-background)' }}>
@@ -373,14 +388,21 @@ function App() {
                 error={error ?? null}
                 layout={libraryLayout}
                 onLayoutChange={setLibraryLayout}
+                isEditing={isLibraryEditing}
+                selectedBookIds={selectedBookIds}
+                onSelectionChange={setSelectedBookIds}
+                onReloadBooks={reload}
               />
             ) : (
-              <LibraryList
+              <LibraryGrid
                 books={books}
                 status={status}
                 error={error ?? null}
                 layout={libraryLayout}
                 onLayoutChange={setLibraryLayout}
+                isEditing={isLibraryEditing}
+                selectedBookIds={selectedBookIds}
+                onSelectionChange={setSelectedBookIds}
               />
             )}
           </aside>

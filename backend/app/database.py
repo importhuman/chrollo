@@ -79,10 +79,7 @@ def insert_detection(
     user_id: int,
 ) -> int:
     cursor = conn.execute(
-        (
-            "INSERT INTO detections "
-            "(image_id, model, raw_json, user_id) VALUES (?, ?, ?, ?)"
-        ),
+        ("INSERT INTO detections (image_id, model, raw_json, user_id) VALUES (?, ?, ?, ?)"),
         (image_id, model, raw_json, user_id),
     )
     return cursor.lastrowid
@@ -110,9 +107,7 @@ def insert_books(
             }
         else:
             payload = {"reading_status": None, "tags": [], "genres": []}
-        return metadata_service.metadata_json(
-            metadata_service.sanitize_metadata(payload)
-        )
+        return metadata_service.metadata_json(metadata_service.sanitize_metadata(payload))
 
     conn.executemany(
         (
@@ -134,16 +129,14 @@ def insert_books(
     )
 
 
-def list_books(
-    conn: sqlite3.Connection, user_id: int | None = None
-) -> list[sqlite3.Row]:
+def list_books(conn: sqlite3.Connection, user_id: int | None = None) -> list[sqlite3.Row]:
     previous_row_factory = conn.row_factory
     try:
         conn.row_factory = sqlite3.Row
-        query = "SELECT id, title, author, isbn, notes, metadata FROM books"
+        query = "SELECT id, title, author, isbn, notes, metadata FROM books WHERE deleted_at IS NULL"
         params: list[object] = []
         if user_id is not None:
-            query += " WHERE user_id = ?"
+            query += " AND user_id = ?"
             params.append(user_id)
         query += " ORDER BY id DESC"
         cursor = conn.execute(query, tuple(params))

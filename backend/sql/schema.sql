@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS books (
   notes TEXT,
   metadata TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  deleted_at TEXT,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (detection_id) REFERENCES detections(id) ON DELETE CASCADE
 );

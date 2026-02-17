@@ -6,8 +6,16 @@
 ---
 
 ## 📅 Log: 2026-02-17
-- [x] UI: Fixed placeholder covers - backend returns 404 for missing cover files, frontend shows emoji when 404
+- [x] **Phase 5 - Task 11 (Library Edit Mode):** Implemented subtasks 11.1-11.7:
+  - 11.7: Created EditBookModal.tsx, added checkbox selection and delete button to LibraryGrid
+  - 11.6: Added Edit Library button in Sidebar with Cancel/Delete controls
+  - 11.5: Added edit mode state in App.tsx (isLibraryEditing, selectedBookIds)
+  - 11.4: Added frontend API functions (updateBook, deleteBook, deleteBooks, updateBooksMetadata, createBook)
+  - 11.3: Added API endpoints (PUT/DELETE/PATCH/POST /api/books), request schemas
+  - 11.2: Created `update_book()` function in library.py, refactored tools.py
+  - 11.1: Added `deleted_at` column for soft delete in schema, updated list_books filter
 - [x] UI: Added resizable split view for unified view - draggable divider between chat and library panes, persists to localStorage, bounds 30%-70%
+- [x] UI: Fixed placeholder covers - backend returns 404 for missing cover files, frontend shows emoji when 404
 
 ---
 

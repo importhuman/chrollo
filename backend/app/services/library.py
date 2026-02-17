@@ -38,9 +38,7 @@ def _metadata_json(
     return metadata_service.metadata_json(payload)
 
 
-def list_books(
-    status: str | None = None, tag: str | None = None, *, user_id: int
-) -> list[Book]:
+def list_books(status: str | None = None, tag: str | None = None, *, user_id: int) -> list[Book]:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
         rows = db_list_books(conn, user_id=user_id)
@@ -53,6 +51,87 @@ def list_books(
                 continue
             books.append(book)
         return books
+
+
+def get_book(book_id: int, user_id: int) -> Book | None:
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            (
+                "SELECT id, title, author, isbn, notes, metadata FROM books "
+                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+            ),
+            (book_id, user_id),
+        ).fetchone()
+        if not row:
+            return None
+        return _row_to_book(row)
+
+
+def update_book(
+    book_id: int,
+    *,
+    title: str,
+    author: str | None = None,
+    isbn: str | None = None,
+    notes: str | None = None,
+    reading_status: str | None = None,
+    tags: list[str] | None = None,
+    genres: list[str] | None = None,
+) -> Book | None:
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        cursor = conn.execute("SELECT metadata FROM books WHERE id = ?", (book_id,))
+        row = cursor.fetchone()
+        if not row:
+            return None
+
+        metadata = _parse_metadata(row[0])
+        if reading_status is not None:
+            metadata["reading_status"] = reading_status
+        if tags is not None:
+            metadata["tags"] = tags
+        if genres is not None:
+            metadata["genres"] = genres
+
+        conn.execute(
+            (
+                "UPDATE books SET title = ?, author = ?, isbn = ?, notes = ?, "
+                "metadata = ?, deleted_at = NULL WHERE id = ?"
+            ),
+            (
+                title,
+                author,
+                isbn,
+                notes,
+                _metadata_json(
+                    metadata.get("reading_status"),
+                    metadata.get("tags"),
+                    metadata.get("genres"),
+                ),
+                book_id,
+            ),
+        )
+
+        conn.row_factory = sqlite3.Row
+        updated_row = conn.execute(
+            "SELECT id, title, author, isbn, notes, metadata FROM books WHERE id = ?",
+            (book_id,),
+        ).fetchone()
+        if not updated_row:
+            return None
+        return _row_to_book(updated_row)
+
+
+def delete_book(book_id: int) -> int:
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        cursor = conn.execute(
+            "UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+            (book_id,),
+        )
+        return cursor.rowcount
 
 
 def update_book_metadata(
@@ -95,14 +174,5 @@ def update_book_metadata(
             params.append(isbn)
         params.append(book_id)
 
-        cursor = conn.execute(
-            f"UPDATE books SET {', '.join(updates)} WHERE id = ?", params
-        )
-        return cursor.rowcount
-
-
-def delete_book(book_id: int) -> int:
-    db_path = config.get_db_path()
-    with connect(db_path) as conn:
-        cursor = conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+        cursor = conn.execute(f"UPDATE books SET {', '.join(updates)} WHERE id = ?", params)
         return cursor.rowcount
