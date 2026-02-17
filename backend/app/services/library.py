@@ -6,7 +6,6 @@ import sqlite3
 
 from backend.app import config
 from backend.app.database import connect
-from backend.app.database import list_books as db_list_books
 from backend.app.schemas import Book
 from backend.app.services import metadata as metadata_service
 
@@ -41,7 +40,18 @@ def _metadata_json(
 def list_books(status: str | None = None, tag: str | None = None, *, user_id: int) -> list[Book]:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        rows = db_list_books(conn, user_id=user_id)
+        previous_row_factory = conn.row_factory
+        try:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                (
+                    "SELECT id, title, author, isbn, notes, metadata FROM books "
+                    "WHERE user_id = ? AND deleted_at IS NULL ORDER BY id DESC"
+                ),
+                (user_id,),
+            ).fetchall()
+        finally:
+            conn.row_factory = previous_row_factory
         books: list[Book] = []
         for row in rows:
             book = _row_to_book(row)
