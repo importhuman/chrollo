@@ -82,7 +82,10 @@ def update_book(
 ) -> Book | None:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        cursor = conn.execute("SELECT metadata FROM books WHERE id = ?", (book_id,))
+        cursor = conn.execute(
+            "SELECT metadata FROM books WHERE id = ? AND deleted_at IS NULL",
+            (book_id,),
+        )
         row = cursor.fetchone()
         if not row:
             return None
@@ -98,7 +101,7 @@ def update_book(
         conn.execute(
             (
                 "UPDATE books SET title = ?, author = ?, isbn = ?, notes = ?, "
-                "metadata = ?, deleted_at = NULL WHERE id = ?"
+                "metadata = ? WHERE id = ? AND deleted_at IS NULL"
             ),
             (
                 title,
@@ -116,7 +119,7 @@ def update_book(
 
         conn.row_factory = sqlite3.Row
         updated_row = conn.execute(
-            "SELECT id, title, author, isbn, notes, metadata FROM books WHERE id = ?",
+            ("SELECT id, title, author, isbn, notes, metadata FROM books WHERE id = ? AND deleted_at IS NULL"),
             (book_id,),
         ).fetchone()
         if not updated_row:
@@ -128,7 +131,7 @@ def delete_book(book_id: int) -> int:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
         cursor = conn.execute(
-            "UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+            ("UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND deleted_at IS NULL"),
             (book_id,),
         )
         return cursor.rowcount
@@ -145,7 +148,10 @@ def update_book_metadata(
 ) -> int:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        cursor = conn.execute("SELECT metadata FROM books WHERE id = ?", (book_id,))
+        cursor = conn.execute(
+            "SELECT metadata FROM books WHERE id = ? AND deleted_at IS NULL",
+            (book_id,),
+        )
         row = cursor.fetchone()
         if not row:
             return 0
@@ -174,5 +180,8 @@ def update_book_metadata(
             params.append(isbn)
         params.append(book_id)
 
-        cursor = conn.execute(f"UPDATE books SET {', '.join(updates)} WHERE id = ?", params)
+        cursor = conn.execute(
+            f"UPDATE books SET {', '.join(updates)} WHERE id = ? AND deleted_at IS NULL",
+            params,
+        )
         return cursor.rowcount

@@ -92,3 +92,36 @@ def test_delete_book_removes_record(tmp_path, monkeypatch):
 
     books = list_books(user_id=1)
     assert len(books) == 0
+
+
+def test_update_book_ignores_deleted_rows(tmp_path, monkeypatch):
+    db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Archived")
+
+    deleted = delete_book(book_id)
+    assert deleted == 1
+
+    updated = update_book(
+        book_id,
+        title="Archived",
+        isbn="9780345391803",
+        reading_status="completed",
+        notes="Updated notes",
+        tags=["favorite", "sci-fi"],
+    )
+    assert updated is None
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        assert conn.execute("SELECT deleted_at FROM books WHERE id = ?", (book_id,)).fetchone()[0] is not None
+
+
+def test_delete_book_ignores_already_deleted_rows(tmp_path, monkeypatch):
+    db_path, book_id = _seed_library(tmp_path, monkeypatch, title="Disposable")
+
+    deleted = delete_book(book_id)
+    assert deleted == 1
+
+    deleted_again = delete_book(book_id)
+    assert deleted_again == 0
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        assert conn.execute("SELECT deleted_at FROM books WHERE id = ?", (book_id,)).fetchone()[0] is not None
