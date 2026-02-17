@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar'
 import UnifiedChat from './components/UnifiedChat'
 import LibraryList from './components/LibraryList'
 import LibraryGrid from './components/LibraryGrid'
+import SplitResizer from './components/SplitResizer'
 import EditDraftModal from './components/EditDraftModal'
 import AuthPageLayout from './components/auth/AuthPageLayout'
 import LoginScreen from './components/auth/LoginScreen'
@@ -64,6 +65,13 @@ function App() {
     return 'unified'
   })
 
+  const [splitPosition, setSplitPosition] = useState<number>(() => {
+    const saved = localStorage.getItem('chrollo-split-position')
+    const parsed = saved ? parseInt(saved, 10) : 60
+    if (parsed >= 30 && parsed <= 70) return parsed
+    return 60
+  })
+
   const [isMobile, setIsMobile] = useState(() => {
     return typeof window !== 'undefined' && window.innerWidth < 768
   })
@@ -71,6 +79,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem('chrollo-view-mode', viewMode)
   }, [viewMode])
+
+  useEffect(() => {
+    localStorage.setItem('chrollo-split-position', String(splitPosition))
+  }, [splitPosition])
 
   useEffect(() => {
     const handleResize = () => {
@@ -305,10 +317,6 @@ function App() {
   // Toggle panes based on the active view so we can focus on chat, library, or both.
   const showChatPane = viewMode !== 'library'
   const showLibraryPane = viewMode !== 'assistant'
-  const libraryPaneClasses =
-    viewMode === 'library'
-      ? 'flex flex-1 min-h-0 flex-col'
-      : 'hidden md:flex md:w-[34%] flex-col border-l'
 
   return (
     <div className="flex h-screen min-h-screen w-full overflow-hidden font-sans">
@@ -326,20 +334,32 @@ function App() {
 
       <div className="flex flex-1 min-h-0" style={{ backgroundColor: 'var(--chat-background)' }}>
         {showChatPane && (
-          <UnifiedChat
-            messages={assistantMessages}
-            onScan={handleScan}
-            isScanning={isScanning}
-            scanError={scanError}
-            pendingDraft={pendingDraft}
-            onOpenEdits={() => setIsModalOpen(true)}
-          />
+          <div
+            className="flex flex-col min-h-0"
+            style={{
+              width: viewMode === 'unified' ? `${100 - splitPosition}%` : '100%',
+            }}
+          >
+            <UnifiedChat
+              messages={assistantMessages}
+              onScan={handleScan}
+              isScanning={isScanning}
+              scanError={scanError}
+              pendingDraft={pendingDraft}
+              onOpenEdits={() => setIsModalOpen(true)}
+            />
+          </div>
+        )}
+
+        {viewMode === 'unified' && (
+          <SplitResizer position={splitPosition} onPositionChange={setSplitPosition} />
         )}
 
         {showLibraryPane && (
           <aside
-            className={libraryPaneClasses}
+            className="flex flex-col min-h-0 border-l"
             style={{
+              width: viewMode === 'unified' ? `${splitPosition}%` : '100%',
               borderColor: 'var(--border-strong)',
               backgroundColor: 'var(--card-background)',
             }}

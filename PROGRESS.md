@@ -7,7 +7,7 @@
 
 ## 📅 Log: 2026-02-17
 - [x] UI: Fixed placeholder covers - backend returns 404 for missing cover files, frontend shows emoji when 404
-
+- [x] UI: Added resizable split view for unified view - draggable divider between chat and library panes, persists to localStorage, bounds 30%-70%
 
 ---
 
