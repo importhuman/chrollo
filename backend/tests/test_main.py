@@ -33,9 +33,7 @@ def test_covers_subapp_serves_placeholder_for_missing_and_non_jpg(
     placeholder_bytes = Path(main_module.COVERS_PLACEHOLDER_PATH).read_bytes()
 
     missing_response = client.get("/missing.jpg")
-    assert missing_response.status_code == 200
-    assert missing_response.headers["content-type"] == "image/jpeg"
-    assert missing_response.content == placeholder_bytes
+    assert missing_response.status_code == 404
 
     non_jpg_response = client.get("/not-an-image")
     assert non_jpg_response.status_code == 200

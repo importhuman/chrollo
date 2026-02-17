@@ -167,7 +167,10 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
               >
                 <div
                   className="relative aspect-[2/3] overflow-hidden rounded-xl border"
-                  style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--card-background)' }}
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    backgroundColor: 'var(--card-background)',
+                  }}
                 >
                   {hasCover ? (
                     <img
