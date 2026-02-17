@@ -220,3 +220,4 @@
 - [x] Task 8: UI view selector and library tiles
 - [x] Task 9: Assistant tool expansion (CRUD). Duplicates - abandoned. Export - deferred.
 - [x] Task 10: Resizable split view for unified view
+- [ ] Task 11: Library Edit Mode (inline editing, bulk operations, add/delete)

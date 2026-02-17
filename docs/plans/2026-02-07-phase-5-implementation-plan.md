@@ -905,6 +905,214 @@ Create `frontend/src/components/SplitResizer.tsx`:
 
 ---
 
+### Task 11: Library Edit Mode (inline editing, bulk operations, add/delete)
+
+**Goal:** Allow users to edit books directly from library view without using the Assistant. Add inline editing, bulk operations (edit metadata, delete), and add new books.
+
+**Files:**
+- Modify: `backend/sql/schema.sql`
+- Modify: `backend/app/services/library.py`
+- Modify: `backend/app/services/tools.py`
+- Modify: `backend/app/schemas.py`
+- Modify: `backend/app/main.py`
+- Modify: `frontend/src/api.ts`
+- Modify: `frontend/src/App.tsx`
+- Modify: `frontend/src/components/Sidebar.tsx`
+- Create: `frontend/src/components/EditBookModal.tsx`
+- Modify: `frontend/src/components/LibraryGrid.tsx`
+- Modify: `frontend/src/components/LibraryList.tsx`
+- Test: `backend/tests/test_library_service.py`
+- Test: `backend/tests/test_api.py`
+- Test: `frontend/src/App.test.tsx`
+
+---
+
+### Task 11.1: Database Schema - Soft Delete
+
+**Step 1: Add soft delete column**
+
+Add `deleted_at TEXT` column to books table in `backend/sql/schema.sql` (same type as `created_at`: `TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))` but nullable - no default).
+
+**Step 2: Update list_books filter**
+
+In `backend/app/services/library.py`, update `list_books()` to filter `WHERE deleted_at IS NULL`.
+
+**Step 3: Update all queries**
+
+In `backend/app/services/library.py`, ensure ALL queries that fetch books include `WHERE deleted_at IS NULL`:
+- `list_books()`
+- `get_book()` (if exists)
+- `update_book()` (if exists)
+- `delete_book()` (if exists)
+
+**Step 4: Run tests**
+
+Run: `uv run pytest backend/tests/test_library_service.py -v`
+Expected: PASS (may need to update existing tests)
+
+---
+
+### Task 11.2: Backend - Update Book Function
+
+**Step 1: Replace update_book_metadata**
+
+In `backend/app/services/library.py`:
+- Remove `update_book_metadata()` function
+- Create new `update_book(book_id, title, author, isbn, notes, reading_status, tags, genres)` function
+- Performs full update (all fields required)
+- Returns updated Book object
+
+**Step 2: Refactor tools to use update_book**
+
+In `backend/app/services/tools.py`:
+- Import `update_book` from library.py
+- Remove duplicate `_update_books` logic
+- Have tool call `update_book()` for each entry
+
+**Step 3: Run tests**
+
+Run: `uv run pytest backend/tests/test_library_service.py backend/tests/test_assistant_tools.py -v`
+Expected: PASS
+
+---
+
+### Task 11.3: Backend - API Endpoints
+
+**Step 1: Add request schemas**
+
+In `backend/app/schemas.py`, add:
+```python
+class UpdateBookRequest(BaseModel):
+    title: str
+    author: str | None = None
+    isbn: str | None = None
+    notes: str | None = None
+    reading_status: str | None = None
+    tags: list[str] = []
+    genres: list[str] = []
+
+class BulkMetadataRequest(BaseModel):
+    book_ids: list[int]
+    add_tags: list[str] = []
+    remove_tags: list[str] = []
+    add_genres: list[str] = []
+    remove_genres: list[str] = []
+    set_status: str | None = None
+```
+
+**Step 2: Add DELETE endpoints**
+
+In `backend/app/main.py`:
+- `DELETE /api/books/{book_id}` - single soft delete
+- `DELETE /api/books` - bulk soft delete (body: `{ "ids": [1,2,3] }`)
+
+**Step 3: Add PUT endpoint**
+
+- `PUT /api/books/{book_id}` - single full update
+
+**Step 4: Add bulk metadata endpoint**
+
+- `PATCH /api/books/bulk-metadata` - bulk metadata partial update
+
+**Step 5: Add POST endpoint**
+
+- `POST /api/books` - create new book
+
+**Step 6: Run tests**
+
+Run: `uv run pytest backend/tests/test_api.py -v`
+Expected: PASS
+
+---
+
+### Task 11.4: Frontend - API Functions
+
+**Step 1: Add API functions**
+
+In `frontend/src/api.ts`, add:
+```typescript
+updateBook(bookId: number, updates: BookRow): Promise<BookRow>
+deleteBook(bookId: number): Promise<void>
+deleteBooks(bookIds: number[]): Promise<number>
+updateBooksMetadata(bookIds: number[], operations: BulkMetadataOperations): Promise<BookRow[]>
+createBook(book: BookRow): Promise<BookRow>
+```
+
+---
+
+### Task 11.5: Frontend - Edit Mode State
+
+**Step 1: Add edit mode state**
+
+In `frontend/src/App.tsx`:
+- Add `isLibraryEditing` state (boolean)
+- Add `selectedBookIds` state (Set<number>)
+
+---
+
+### Task 11.6: Frontend - Library Header Controls
+
+**Step 1: Add Edit toggle button**
+
+In `frontend/src/components/Sidebar.tsx` or Library component:
+- Add "Edit" toggle button (left of grid/list toggle)
+- When editing: show "+ Add" button
+- When items selected: show "Delete Selected" with count
+
+---
+
+### Task 11.7: Frontend - Inline Editing
+
+**Step 1: Create EditBookModal**
+
+Create `frontend/src/components/EditBookModal.tsx`:
+- Modal form for adding new book
+- Title (required), author, isbn, notes, status, tags, genres
+- Validation: title mandatory
+
+**Step 2: Update LibraryGrid**
+
+In `frontend/src/components/LibraryGrid.tsx`:
+- When edit mode on:
+  - Show checkbox on each card for multi-select
+  - Show trash icon on each card
+  - Inline editing: input fields for title/author
+  - Expandable section for notes
+- Pass edit mode + selection props
+
+**Step 3: Update LibraryList**
+
+In `frontend/src/components/LibraryList.tsx`:
+- Same as LibraryGrid
+
+**Step 4: Add confirmations**
+
+- Delete: show confirmation dialog before delete
+- Cancel: show "Unsaved changes" dialog if modified
+
+---
+
+### Task 11.8: Tests + Verification
+
+**Step 1: Backend tests**
+
+Run: `uv run pytest backend/tests/test_library_service.py backend/tests/test_api.py -v`
+Expected: PASS
+
+**Step 2: Frontend tests**
+
+Run: `make check` or `bun run test -- --run`
+Expected: PASS
+
+**Step 3: Manual verification**
+
+- Test inline editing works
+- Test bulk selection and delete
+- Test add new book
+- Test metadata bulk operations
+
+---
+
 ### Task X: Rate limiting + observability (post-tooling) [NEEDS DETAILS]
 
 **Files:**
