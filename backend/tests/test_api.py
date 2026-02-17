@@ -130,7 +130,7 @@ def test_get_books_returns_rows(api_client):
 
 def test_post_books_creates_book(api_client):
     client, db_path, _, _ = api_client
-    _create_and_verify_account(client)
+    email, _, _ = _create_and_verify_account(client)
 
     payload = {
         "title": "New Book",
@@ -156,7 +156,10 @@ def test_post_books_creates_book(api_client):
     }
 
     with closing(sqlite3.connect(db_path)) as conn:
-        row = conn.execute("SELECT title, author, isbn, notes, metadata FROM books WHERE deleted_at IS NULL").fetchone()
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+        row = conn.execute(
+            "SELECT title, author, isbn, notes, metadata, detection_id, user_id FROM books WHERE deleted_at IS NULL"
+        ).fetchone()
     assert row[0] == payload["title"]
     assert row[1] == payload["author"]
     assert row[2] == payload["isbn"]
@@ -166,6 +169,12 @@ def test_post_books_creates_book(api_client):
         "tags": payload["tags"],
         "genres": payload["genres"],
     }
+    assert row[6] == user_id
+    detection_id = row[5]
+    with closing(sqlite3.connect(db_path)) as conn:
+        image_id = conn.execute("SELECT image_id FROM detections WHERE id = ?", (detection_id,)).fetchone()[0]
+        image_count = conn.execute("SELECT COUNT(*) FROM images WHERE id = ?", (image_id,)).fetchone()[0]
+    assert image_count == 1
 
 
 def test_put_books_updates_book(api_client):
@@ -252,7 +261,7 @@ def test_delete_book_soft_deletes(api_client):
 
 
 def test_delete_books_bulk_soft_deletes(api_client):
-    client, _, _, _ = api_client
+    client, db_path, _, _ = api_client
     _create_and_verify_account(client)
 
     first = _create_book(
@@ -284,6 +293,12 @@ def test_delete_books_bulk_soft_deletes(api_client):
 
     assert response.status_code == 204
     assert client.get("/api/books").json() == []
+    with closing(sqlite3.connect(db_path)) as conn:
+        deleted_rows = conn.execute(
+            "SELECT deleted_at FROM books WHERE id IN (?, ?)",
+            (first["id"], second["id"]),
+        ).fetchall()
+    assert all(row[0] is not None for row in deleted_rows)
 
 
 def test_patch_books_bulk_metadata_updates_only_metadata(api_client):
