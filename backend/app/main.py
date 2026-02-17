@@ -86,6 +86,9 @@ from backend.app.services.library import (
     delete_book as library_delete_book,
 )
 from backend.app.services.library import (
+    get_book as library_get_book,
+)
+from backend.app.services.library import (
     list_books as list_library_books,
 )
 from backend.app.services.library import (
@@ -320,8 +323,9 @@ def create_app() -> FastAPI:
             isbn=request.isbn,
             notes=request.notes,
             reading_status=request.reading_status,
-            tags=request.tags or None,
-            genres=request.genres or None,
+            tags=request.tags,
+            genres=request.genres,
+            user_id=user.user_id,
         )
         if book is None:
             raise HTTPException(status_code=404, detail="Book not found")
@@ -351,12 +355,8 @@ def create_app() -> FastAPI:
     ) -> list[Book]:
         updated_books = []
         for book_id in request.book_ids:
-            current = library_update_book(
-                book_id,
-                title="",  # Required but not changing
-                reading_status=request.set_status,
-            )
-            if current is None:
+            current = library_get_book(book_id, user_id=user.user_id)
+            if not current:
                 continue
 
             # Handle tags
@@ -379,9 +379,12 @@ def create_app() -> FastAPI:
                 author=current.author,
                 isbn=current.isbn,
                 notes=current.notes,
-                reading_status=current.metadata.reading_status,
-                tags=current_tags or None,
-                genres=current_genres or None,
+                reading_status=(
+                    request.set_status if request.set_status is not None else current.metadata.reading_status
+                ),
+                tags=current_tags,
+                genres=current_genres,
+                user_id=user.user_id,
             )
             if updated:
                 updated_books.append(updated)

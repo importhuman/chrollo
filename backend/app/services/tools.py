@@ -9,6 +9,8 @@ from backend.app import config
 from backend.app.database import connect, insert_detection, insert_image, list_books
 from backend.app.schemas import Book
 from backend.app.services import metadata as metadata_service
+from backend.app.services.library import get_book as library_get_book
+from backend.app.services.library import update_book as library_update_book
 
 
 @dataclass(frozen=True)
@@ -279,91 +281,80 @@ def _update_books(payload: dict[str, object], user_id: int) -> ToolExecution:
             return ToolExecution(tool="update_books", books=[], payload={"status": "invalid"})
 
     updated_books: list[Book] = []
-    db_path = config.get_db_path()
-    with connect(db_path) as conn:
-        conn.row_factory = sqlite3.Row
-        for entry in raw_books:
-            book_id = entry.get("id")
-            if not isinstance(book_id, int):
-                continue
+    for entry in raw_books:
+        book_id = entry.get("id")
+        if not isinstance(book_id, int):
+            continue
 
-            row = conn.execute(
-                (
-                    "SELECT id, title, author, isbn, notes, metadata "
-                    "FROM books WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
-                ),
-                (book_id, user_id),
-            ).fetchone()
-            if not row:
-                continue
+        current = library_get_book(book_id, user_id=user_id)
+        if not current:
+            continue
 
-            current_title = row["title"]
-            current_author = row["author"]
-            current_isbn = row["isbn"]
-            current_notes = row["notes"]
-            current_metadata = metadata_service.parse_metadata(row["metadata"])
+        current_title = current.title
+        new_title = entry.get("title")
+        if new_title is not None:
+            normalized = _normalize_title(new_title)
+            if normalized is not None:
+                current_title = normalized
 
-            new_title = entry.get("title")
-            if new_title is not None:
-                normalized = _normalize_title(new_title)
-                current_title = normalized if normalized else current_title
-
+        current_author = current.author
+        if "author" in entry:
             new_author = entry.get("author")
-            if new_author is not None:
-                current_author = new_author if isinstance(new_author, str) else ""
-            elif new_author is None and "author" in entry:
+            if new_author is None:
+                current_author = ""
+            elif isinstance(new_author, str):
+                current_author = new_author
+            else:
                 current_author = ""
 
+        current_isbn = current.isbn
+        if "isbn" in entry:
             new_isbn = entry.get("isbn")
-            if new_isbn is None and "isbn" in entry:
+            if new_isbn is None:
                 current_isbn = None
-            elif new_isbn is not None:
-                current_isbn = new_isbn if isinstance(new_isbn, str) else None
+            elif isinstance(new_isbn, str):
+                current_isbn = new_isbn
+            else:
+                current_isbn = None
 
+        current_notes = current.notes
+        if "notes" in entry:
             new_notes = entry.get("notes")
             if new_notes is not None:
                 current_notes = new_notes if isinstance(new_notes, str) else None
 
-            metadata_payload = entry.get("metadata", {})
-            if isinstance(metadata_payload, dict):
-                if "reading_status" in metadata_payload:
-                    value = metadata_payload.get("reading_status")
-                    if value is not None:
-                        sanitized = metadata_service.sanitize_metadata({"reading_status": value})
-                        current_metadata["reading_status"] = sanitized["reading_status"]
-                if "tags" in metadata_payload:
-                    value = metadata_payload.get("tags")
-                    if value is not None:
-                        sanitized = metadata_service.sanitize_metadata({"tags": value})
-                        current_metadata["tags"] = sanitized["tags"]
-                if "genres" in metadata_payload:
-                    value = metadata_payload.get("genres")
-                    if value is not None:
-                        sanitized = metadata_service.sanitize_metadata({"genres": value})
-                        current_metadata["genres"] = sanitized["genres"]
+        current_metadata = current.metadata.model_dump()
+        metadata_payload = entry.get("metadata", {})
+        if isinstance(metadata_payload, dict):
+            if "reading_status" in metadata_payload:
+                value = metadata_payload.get("reading_status")
+                if value is not None:
+                    sanitized = metadata_service.sanitize_metadata({"reading_status": value})
+                    current_metadata["reading_status"] = sanitized["reading_status"]
+            if "tags" in metadata_payload:
+                value = metadata_payload.get("tags")
+                if value is not None:
+                    sanitized = metadata_service.sanitize_metadata({"tags": value})
+                    current_metadata["tags"] = sanitized["tags"]
+            if "genres" in metadata_payload:
+                value = metadata_payload.get("genres")
+                if value is not None:
+                    sanitized = metadata_service.sanitize_metadata({"genres": value})
+                    current_metadata["genres"] = sanitized["genres"]
 
-            metadata_json = metadata_service.metadata_json(metadata_service.sanitize_metadata(current_metadata))
-
-            conn.execute(
-                (
-                    "UPDATE books SET title = ?, author = ?, isbn = ?, notes = ?, "
-                    "metadata = ?, deleted_at = NULL WHERE id = ? AND user_id = ?"
-                ),
-                (
-                    current_title,
-                    current_author,
-                    current_isbn,
-                    current_notes,
-                    metadata_json,
-                    book_id,
-                    user_id,
-                ),
-            )
-
-            s = "SELECT id, title, author, isbn, notes, metadata FROM books WHERE id = ?"
-            r = conn.execute(s, (book_id,)).fetchone()
-            if r:
-                updated_books.append(_row_to_book(r))
+        updated = library_update_book(
+            book_id,
+            title=current_title,
+            author=current_author,
+            isbn=current_isbn,
+            notes=current_notes,
+            reading_status=current_metadata.get("reading_status"),
+            tags=current_metadata.get("tags"),
+            genres=current_metadata.get("genres"),
+            user_id=user_id,
+        )
+        if updated:
+            updated_books.append(updated)
 
     return ToolExecution(
         tool="update_books",

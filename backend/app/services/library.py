@@ -83,54 +83,34 @@ def update_book(
     book_id: int,
     *,
     title: str,
-    author: str | None = None,
-    isbn: str | None = None,
-    notes: str | None = None,
-    reading_status: str | None = None,
-    tags: list[str] | None = None,
-    genres: list[str] | None = None,
+    author: str | None,
+    isbn: str | None,
+    notes: str | None,
+    reading_status: str | None,
+    tags: list[str] | None,
+    genres: list[str] | None,
+    user_id: int,
 ) -> Book | None:
+    metadata_json = _metadata_json(reading_status, tags, genres)
     db_path = config.get_db_path()
     with connect(db_path) as conn:
         cursor = conn.execute(
-            "SELECT metadata FROM books WHERE id = ? AND deleted_at IS NULL",
-            (book_id,),
+            (
+                "UPDATE books SET title = ?, author = ?, isbn = ?, notes = ?, metadata = ? "
+                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+            ),
+            (title, author, isbn, notes, metadata_json, book_id, user_id),
         )
-        row = cursor.fetchone()
-        if not row:
+        if cursor.rowcount == 0:
             return None
-
-        metadata = _parse_metadata(row[0])
-        if reading_status is not None:
-            metadata["reading_status"] = reading_status
-        if tags is not None:
-            metadata["tags"] = tags
-        if genres is not None:
-            metadata["genres"] = genres
-
-        conn.execute(
-            (
-                "UPDATE books SET title = ?, author = ?, isbn = ?, notes = ?, "
-                "metadata = ? WHERE id = ? AND deleted_at IS NULL"
-            ),
-            (
-                title,
-                author,
-                isbn,
-                notes,
-                _metadata_json(
-                    metadata.get("reading_status"),
-                    metadata.get("tags"),
-                    metadata.get("genres"),
-                ),
-                book_id,
-            ),
-        )
 
         conn.row_factory = sqlite3.Row
         updated_row = conn.execute(
-            ("SELECT id, title, author, isbn, notes, metadata FROM books WHERE id = ? AND deleted_at IS NULL"),
-            (book_id,),
+            (
+                "SELECT id, title, author, isbn, notes, metadata FROM books "
+                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+            ),
+            (book_id, user_id),
         ).fetchone()
         if not updated_row:
             return None
@@ -143,55 +123,5 @@ def delete_book(book_id: int) -> int:
         cursor = conn.execute(
             ("UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND deleted_at IS NULL"),
             (book_id,),
-        )
-        return cursor.rowcount
-
-
-def update_book_metadata(
-    book_id: int,
-    *,
-    isbn: str | None = None,
-    reading_status: str | None = None,
-    notes: str | None = None,
-    tags: list[str] | None = None,
-    genres: list[str] | None = None,
-) -> int:
-    db_path = config.get_db_path()
-    with connect(db_path) as conn:
-        cursor = conn.execute(
-            "SELECT metadata FROM books WHERE id = ? AND deleted_at IS NULL",
-            (book_id,),
-        )
-        row = cursor.fetchone()
-        if not row:
-            return 0
-
-        metadata = _parse_metadata(row[0])
-        if reading_status is not None:
-            metadata["reading_status"] = reading_status
-        if tags is not None:
-            metadata["tags"] = tags
-        if genres is not None:
-            metadata["genres"] = genres
-
-        updates = ["metadata = ?"]
-        params: list[object | None] = [
-            _metadata_json(
-                metadata.get("reading_status"),
-                metadata.get("tags"),
-                metadata.get("genres"),
-            )
-        ]
-        if notes is not None:
-            updates.append("notes = ?")
-            params.append(notes)
-        if isbn is not None:
-            updates.append("isbn = ?")
-            params.append(isbn)
-        params.append(book_id)
-
-        cursor = conn.execute(
-            f"UPDATE books SET {', '.join(updates)} WHERE id = ? AND deleted_at IS NULL",
-            params,
         )
         return cursor.rowcount
