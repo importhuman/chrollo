@@ -5,12 +5,20 @@
 
 ---
 
+## 📅 Log: 2026-02-17
+- [x] UI: Fixed placeholder covers - backend returns 404 for missing cover files, frontend shows emoji when 404
+
+
+---
+
 ## 📅 Log: 2026-02-16
 - [x] Added local LLM support via Ollama - new `LOCAL_LLM_URL` env var, config helper, and litellm base_url integration for both assistant and detection services.
 - [x] Refactored API key check to lifespan - now validates API key is required only when LOCAL_LLM_URL is not set, keeping config functions distinct (single responsibility).
 - [x] Removed find_duplicates tool - LLM handles duplicates via list_books.
+- [x] UI: Removed auto-switch logic - library pane hides on small screens, no view switching
 - [x] UI: Changed library panel breakpoint from lg (1024px) to md (768px) so library shows when DevTools/Network panel is open.
 - [x] UI: Auto-switch to assistant view on narrow screens (< 768px), unified button disabled on mobile, save view preference to localStorage.
+- [x] UI: Show actual genre/tag values instead of counts in LibraryGrid
 - [x] UI: Add color coding for reading status badges (read=green, to be read=blue, abandoned=red).
 - [x] UI: Change send message icon from plane to right arrow.
 

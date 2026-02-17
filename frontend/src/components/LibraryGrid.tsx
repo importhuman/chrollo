@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { BookRow } from '../api'
 import type { BookMetadata, LoadStatus } from '../types'
 
@@ -12,6 +13,12 @@ type Props = {
 }
 
 export default function LibraryGrid({ books, status, error, layout, onLayoutChange }: Props) {
+  const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set())
+
+  const handleCoverError = (isbn: string) => {
+    setFailedCovers((prev) => new Set(prev).add(isbn))
+  }
+
   return (
     <section
       className="flex h-full flex-col"
@@ -146,7 +153,7 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
             const statusLabel = metadata.reading_status ?? undefined
             const tags = metadata.tags ?? []
             const genres = metadata.genres ?? []
-            const hasCover = !!book.isbn
+            const hasCover = !!book.isbn && !failedCovers.has(book.isbn)
             const coverSrc = hasCover ? `/covers/${book.isbn}.jpg` : undefined
 
             return (
@@ -167,6 +174,7 @@ export default function LibraryGrid({ books, status, error, layout, onLayoutChan
                       src={coverSrc}
                       alt={book.title}
                       loading="lazy"
+                      onError={() => book.isbn && handleCoverError(book.isbn)}
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (

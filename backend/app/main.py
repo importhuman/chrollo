@@ -259,16 +259,22 @@ def _create_covers_subapp() -> FastAPI:
         docs_url=None,
         redoc_url=None,
     )
-    covers_app.mount("/", StaticFiles(directory=str(covers_dir), html=False))
 
     @covers_app.middleware("http")
     async def _covers_guard(request: Request, call_next):
         if not request.url.path.endswith(".jpg"):
             return FileResponse(COVERS_PLACEHOLDER_PATH, media_type="image/jpeg")
+
+        # Extract filename from path like /covers/9780783897868.jpg -> 9780783897868.jpg
+        filename = request.url.path.split("/")[-1]
+        file_path = covers_dir / filename
+        if not file_path.exists():
+            return Response(status_code=404)
+
         response = await call_next(request)
-        if response.status_code != 200:
-            return FileResponse(COVERS_PLACEHOLDER_PATH, media_type="image/jpeg")
         return response
+
+    covers_app.mount("/", StaticFiles(directory=str(covers_dir), html=False))
 
     return covers_app
 
