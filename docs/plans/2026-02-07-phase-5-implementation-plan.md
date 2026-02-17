@@ -862,7 +862,48 @@ Commit: `git commit -m "feat: expand assistant tools"`
 
 ---
 
-### Task 10: Rate limiting + observability (post-tooling) [NEEDS DETAILS]
+### Task 10: Resizable split view for unified view
+
+**Files:**
+- Modify: `frontend/src/App.tsx`
+- Create: `frontend/src/components/SplitResizer.tsx`
+
+**Step 1: Add split position state**
+
+In `App.tsx`, add state for `splitPosition`:
+- Default: 60% library / 40% chat
+- Initialize from localStorage (`chrollo-split-position`)
+- Bounds: library width between 30% and 70%
+
+**Step 2: Create SplitResizer component**
+
+Create `frontend/src/components/SplitResizer.tsx`:
+- Renders a vertical bar (4px wide) between panes
+- Shows two-headed arrow (↔) on hover
+- Handles mouse drag events to update split position
+- Enforces min/max bounds (30%-70%)
+
+**Step 3: Modify App.tsx layout**
+
+- Replace fixed `md:w-[34%]` with dynamic width from state
+- Insert Resizer component between chat and library panes
+- Only show resizer in unified view (`viewMode === 'unified'`)
+
+**Step 4: Persist to localStorage**
+
+- On drag end, save library width percentage to localStorage
+- Load on app initialization
+
+**Step 5: Tests + verification**
+
+- Run `make check` to ensure all tests pass
+- Verify drag resizer works smoothly within bounds
+- Verify preference persists across page reloads
+- Verify responsive behavior (hide resizer on mobile)
+
+---
+
+### Task X: Rate limiting + observability (post-tooling) [NEEDS DETAILS]
 
 **Files:**
 - Create: `backend/app/middleware/rate_limit.py`
@@ -901,7 +942,7 @@ Commit: `git commit -m "feat: add rate limiting and observability"`
 
 ---
 
-### Task 11: Real email delivery setup [NEEDS DETAILS]
+### Task X: Real email delivery setup [NEEDS DETAILS]
 
 **Files:**
 - Modify: `backend/app/config.py`
