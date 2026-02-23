@@ -369,6 +369,11 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     [pendingDraft, reloadBooks],
   )
 
+  const handleQuickSaveDraft = useCallback(async () => {
+    if (!pendingDraft) return
+    await handleSaveDraft(pendingDraft.books)
+  }, [handleSaveDraft, pendingDraft])
+
   const onDraftFieldChange = useCallback(
     (index: number, field: 'title' | 'author', value: string) => {
       setPendingDraft((current) => {
@@ -388,6 +393,30 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
       return { ...current, books: updatedBooks }
     })
   }, [])
+
+  const handleCancelDraft = useCallback(async () => {
+    if (!pendingDraft) return
+    if (!pendingDraft.draftId) {
+      setPendingDraft(null)
+      return
+    }
+
+    // Stop any in-flight verification polling before clearing the draft state.
+    verificationRef.current = null
+    setScanError(null)
+    setPersistError(null)
+
+    try {
+      const response = await fetch(`/api/drafts/${pendingDraft.draftId}`, { method: 'DELETE' })
+      if (!response.ok) {
+        throw new Error('Unable to cancel draft.')
+      }
+      setIsModalOpen(false)
+      setPendingDraft(null)
+    } catch (cause) {
+      setScanError(cause instanceof Error ? cause.message : 'Unable to cancel draft.')
+    }
+  }, [pendingDraft])
 
   const updateDraftMetadata = useCallback((index: number, updates: Partial<BookMetadata>) => {
     setPendingDraft((current) => {
@@ -438,9 +467,11 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     setSelectedConversationId: handleSelectConversation,
     handleScan,
     handleSaveDraft,
+    handleQuickSaveDraft,
     handleNewConversation,
     onDraftFieldChange,
     onDraftRemove,
     updateDraftMetadata,
+    handleCancelDraft,
   }
 }

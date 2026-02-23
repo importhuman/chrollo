@@ -75,6 +75,12 @@ export default function LibraryList({
   const handleDelete = async (bookId: number) => {
     if (confirm('Delete this book?')) {
       await deleteBook(bookId)
+      // Keep bulk selection in sync when a selected book is removed individually.
+      if (selectedBookIds.has(bookId) && onSelectionChange) {
+        const nextSelection = new Set(selectedBookIds)
+        nextSelection.delete(bookId)
+        onSelectionChange(nextSelection)
+      }
       onReloadBooks?.()
     }
   }
@@ -333,11 +339,6 @@ export default function LibraryList({
                     : 'var(--message-background)',
                   borderColor: isSelected ? 'var(--accent)' : 'var(--border-strong)',
                 }}
-                onClick={() => {
-                  if (isEditing && onSelectionChange && book.id !== undefined) {
-                    handleSelect(book.id)
-                  }
-                }}
               >
                 {isEditing && onSelectionChange && book.id !== undefined && (
                   <div className="mb-3 flex items-center justify-between">
@@ -442,6 +443,20 @@ export default function LibraryList({
                     <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                       {book.author}
                     </p>
+                    {book.notes && (
+                      <div className="mt-2 rounded-lg border px-2 py-2" style={{ borderColor: 'var(--border-strong)' }}>
+                        {/* Surface saved notes in read-only mode to distinguish them from metadata chips. */}
+                        <p
+                          className="text-[10px] font-semibold uppercase tracking-wider"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Notes
+                        </p>
+                        <p className="mt-1 text-xs" style={{ color: 'var(--text-primary)' }}>
+                          {book.notes}
+                        </p>
+                      </div>
+                    )}
                   </>
                 )}
                 {statusLabel && (

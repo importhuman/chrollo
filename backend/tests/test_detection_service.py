@@ -53,3 +53,61 @@ def test_detect_books_accepts_multiple_images_in_one_request(mock_completion, tm
     content_parts = mock_completion.call_args.kwargs["messages"][1]["content"]
     image_parts = [part for part in content_parts if part.get("type") == "image_url"]
     assert len(image_parts) == 2
+
+
+@patch("backend.app.services.detection.config.get_llm_api_key", return_value="test-key")
+@patch("backend.app.services.detection.config.get_local_llm_url", return_value="")
+@patch("backend.app.services.detection.config.get_assistant_model", return_value="test-model")
+@patch("backend.app.services.detection.completion")
+def test_detect_books_uses_assistant_model_and_api_key(
+    mock_completion,
+    _mock_model,
+    _mock_local,
+    _mock_key,
+    tmp_path,
+):
+    image_file = tmp_path / "test.jpg"
+    image_file.write_bytes(b"fake-image-data")
+
+    mock_response = MagicMock()
+    mock_choice = MagicMock()
+    mock_choice.message.content = '{"books": []}'
+    mock_response.choices = [mock_choice]
+    mock_completion.return_value = mock_response
+
+    detect_books(str(image_file), user_message="scan")
+
+    call_kwargs = mock_completion.call_args.kwargs
+    assert call_kwargs["model"] == "test-model"
+    assert call_kwargs["api_key"] == "test-key"
+
+
+@patch("backend.app.services.detection.config.get_image_model_key", return_value="image-key")
+@patch("backend.app.services.detection.config.get_image_model", return_value="image-model")
+@patch("backend.app.services.detection.config.get_llm_api_key", return_value="test-key")
+@patch("backend.app.services.detection.config.get_local_llm_url", return_value="")
+@patch("backend.app.services.detection.config.get_assistant_model", return_value="test-model")
+@patch("backend.app.services.detection.completion")
+def test_detect_books_prefers_image_model_overrides(
+    mock_completion,
+    _mock_assistant,
+    _mock_local,
+    _mock_key,
+    _mock_image_model,
+    _mock_image_key,
+    tmp_path,
+):
+    image_file = tmp_path / "test.jpg"
+    image_file.write_bytes(b"fake-image-data")
+
+    mock_response = MagicMock()
+    mock_choice = MagicMock()
+    mock_choice.message.content = '{"books": []}'
+    mock_response.choices = [mock_choice]
+    mock_completion.return_value = mock_response
+
+    detect_books(str(image_file), user_message="scan")
+
+    call_kwargs = mock_completion.call_args.kwargs
+    assert call_kwargs["model"] == "image-model"
+    assert call_kwargs["api_key"] == "image-key"

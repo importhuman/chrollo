@@ -1,4 +1,5 @@
 import json
+import json
 import sqlite3
 import uuid
 from contextlib import closing
@@ -355,9 +356,10 @@ def test_patch_books_bulk_metadata_updates_only_metadata(api_client):
 
 
 @patch("backend.app.main.detect_books")
-def test_post_chat_creates_draft(mock_detect, api_client):
+def test_post_chat_creates_draft(mock_detect, api_client, monkeypatch):
     client, db_path, drafts_dir, conversations_dir = api_client
     email, _, _ = _create_and_verify_account(client)
+    monkeypatch.setattr(main_module.config, "get_assistant_model", lambda: "test-model")
     detection_result = DetectionResult.model_validate({"books": [{"title": "Found", "author": "Lens"}]})
     mock_detect.return_value = (detection_result, '{"books": []}')
 
@@ -372,6 +374,36 @@ def test_post_chat_creates_draft(mock_detect, api_client):
     user_data_root = main_module.USER_DATA_ROOT
     metadata_path = user_data_root / str(user_id) / "drafts" / f"{body['draft_id']}.json"
     assert metadata_path.exists()
+    metadata_payload = json.loads(metadata_path.read_text(encoding="utf-8"))
+    assert metadata_payload["model"] == "test-model"
+
+
+@patch("backend.app.main.detect_books")
+def test_delete_draft_removes_files(mock_detect, api_client):
+    client, db_path, drafts_dir, _ = api_client
+    email, _, _ = _create_and_verify_account(client)
+    detection_result = DetectionResult.model_validate({"books": [{"title": "Found", "author": "Lens"}]})
+    mock_detect.return_value = (detection_result, '{"books": []}')
+
+    files = {"image": ("shelf.jpg", b"fake-image", "image/jpeg")}
+    response = client.post("/api/chat", data={"message": "hi"}, files=files)
+
+    assert response.status_code == 200
+    body = response.json()
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+    user_data_root = main_module.USER_DATA_ROOT
+    metadata_path = user_data_root / str(user_id) / "drafts" / f"{body['draft_id']}.json"
+    assert metadata_path.exists()
+    metadata_payload = json.loads(metadata_path.read_text(encoding="utf-8"))
+    image_path = Path(metadata_payload["image_path"])
+    assert image_path.exists()
+
+    delete_response = client.delete(f"/api/drafts/{body['draft_id']}")
+
+    assert delete_response.status_code == 204
+    assert not metadata_path.exists()
+    assert not image_path.exists()
 
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM detections").fetchone()[0] == 0

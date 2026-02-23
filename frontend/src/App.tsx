@@ -48,10 +48,12 @@ function App() {
     setSelectedConversationId,
     handleScan,
     handleSaveDraft,
+    handleQuickSaveDraft,
     handleNewConversation,
     onDraftFieldChange,
     onDraftRemove,
     updateDraftMetadata,
+    handleCancelDraft,
   } = useAssistantSession({ reloadBooks: reload })
   const {
     vocabulary,
@@ -397,6 +399,9 @@ function App() {
               scanError={scanError}
               pendingDraft={pendingDraft}
               onOpenEdits={() => setIsModalOpen(true)}
+              onSaveDraft={handleQuickSaveDraft}
+              onCancelDraft={handleCancelDraft}
+              isPersisting={isPersisting}
             />
           </div>
         )}

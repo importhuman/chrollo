@@ -8,6 +8,9 @@ type Props = {
   scanError: string | null
   pendingDraft: PendingDraft | null
   onOpenEdits: () => void
+  onSaveDraft: () => void
+  onCancelDraft: () => void
+  isPersisting: boolean
 }
 
 const escapeHtml = (value: string) =>
@@ -83,6 +86,9 @@ export default function UnifiedChat({
   scanError,
   pendingDraft,
   onOpenEdits,
+  onSaveDraft,
+  onCancelDraft,
+  isPersisting,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -162,17 +168,48 @@ export default function UnifiedChat({
                       Found {pendingDraft.books.length} books
                     </p>
                     {pendingDraft.isVerified ? (
-                      <button
-                        type="button"
-                        onClick={onOpenEdits}
-                        className="mt-3 w-full rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                        style={{
-                          backgroundColor: 'var(--accent)',
-                          color: 'var(--hero-cta-text)',
-                        }}
-                      >
-                        Review & Save
-                      </button>
+                      <div className="mt-3 flex flex-col gap-2">
+                        {/* Offer review, quick save, and cancel once verification completes. */}
+                        <button
+                          type="button"
+                          onClick={onOpenEdits}
+                          className="w-full rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                          style={{
+                            backgroundColor: 'var(--accent)',
+                            color: 'var(--hero-cta-text)',
+                          }}
+                        >
+                          Review & Save
+                        </button>
+                        <div className="grid gap-2 md:grid-cols-2">
+                          <button
+                            type="button"
+                            onClick={onSaveDraft}
+                            disabled={isPersisting}
+                            className="w-full rounded-lg border py-2 text-[11px] font-semibold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60"
+                            style={{
+                              borderColor: 'var(--border-strong)',
+                              color: 'var(--text-primary)',
+                              backgroundColor: 'var(--card-background)',
+                            }}
+                          >
+                            Save to Library
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onCancelDraft}
+                            disabled={isPersisting}
+                            className="w-full rounded-lg border py-2 text-[11px] font-semibold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60"
+                            style={{
+                              borderColor: 'var(--danger-border)',
+                              color: 'var(--danger-text)',
+                              backgroundColor: 'var(--danger-background)',
+                            }}
+                          >
+                            Cancel Draft
+                          </button>
+                        </div>
+                      </div>
                     ) : (
                       <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
                         Waiting for verification to complete...

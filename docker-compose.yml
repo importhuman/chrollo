@@ -14,6 +14,8 @@ services:
       CHROLLO_CONVERSATIONS_DIR: /app/data/conversations
       CHROLLO_COVERS_DIR: /app/data/covers
       CHROLLO_FRONTEND_BASE_URL: http://localhost:5173
+      IMAGE_MODEL: ${IMAGE_MODEL:-}
+      IMAGE_MODEL_KEY: ${IMAGE_MODEL_KEY:-}
     volumes:
       - ./data:/app/data
     command: >

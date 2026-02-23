@@ -234,3 +234,8 @@ def mark_verification_failed(key: str, summary: str | None) -> None:
 def get_verification_record(key: str) -> VerificationRecord | None:
     with _VERIFICATION_LOCK:
         return _VERIFICATION_STORE.get(key)
+
+
+def clear_verification_record(key: str) -> None:
+    with _VERIFICATION_LOCK:
+        _VERIFICATION_STORE.pop(key, None)

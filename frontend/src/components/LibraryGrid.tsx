@@ -78,6 +78,12 @@ export default function LibraryGrid({
   const handleDelete = async (bookId: number) => {
     if (confirm('Delete this book?')) {
       await deleteBook(bookId)
+      // Keep bulk selection in sync when a selected book is removed individually.
+      if (selectedBookIds.has(bookId) && onSelectionChange) {
+        const nextSelection = new Set(selectedBookIds)
+        nextSelection.delete(bookId)
+        onSelectionChange(nextSelection)
+      }
       onReloadBooks?.()
     }
   }
@@ -336,19 +342,12 @@ export default function LibraryGrid({
             return (
               <article
                 key={book.id || idx}
-                className={`group rounded-2xl border p-3 transition ${
-                  isEditing && onSelectionChange ? 'cursor-pointer' : ''
-                }`}
+                className="group rounded-2xl border p-3 transition"
                 style={{
                   borderColor: isSelected ? 'var(--accent)' : 'var(--border-strong)',
                   backgroundColor: isSelected
                     ? 'var(--user-message-background)'
                     : 'var(--message-background)',
-                }}
-                onClick={() => {
-                  if (isEditing && onSelectionChange && book.id !== undefined) {
-                    handleSelect(book.id)
-                  }
                 }}
               >
                 {isEditing && onSelectionChange && book.id !== undefined && (
@@ -470,6 +469,20 @@ export default function LibraryGrid({
                       <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                         {book.author}
                       </p>
+                      {book.notes && (
+                        <div className="rounded-lg border px-2 py-2" style={{ borderColor: 'var(--border-strong)' }}>
+                          {/* Surface saved notes in read-only mode to distinguish them from metadata chips. */}
+                          <p
+                            className="text-[10px] font-semibold uppercase tracking-wider"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
+                            Notes
+                          </p>
+                          <p className="mt-1 text-xs" style={{ color: 'var(--text-primary)' }}>
+                            {book.notes}
+                          </p>
+                        </div>
+                      )}
                     </>
                   )}
                 </div>

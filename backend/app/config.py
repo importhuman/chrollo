@@ -68,6 +68,16 @@ def get_llm_api_key() -> str:
     return os.environ.get("CHROLLO_API_KEY", "")
 
 
+def get_image_model() -> str:
+    """Return the model override for image detection."""
+    return os.environ.get("IMAGE_MODEL", "")
+
+
+def get_image_model_key() -> str:
+    """Return the API key override for image detection."""
+    return os.environ.get("IMAGE_MODEL_KEY", "")
+
+
 def get_local_llm_url() -> str:
     """Return the base URL for local LLM (e.g., http://localhost:11434)."""
     return os.environ.get("LOCAL_LLM_URL", "").strip()

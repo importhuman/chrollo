@@ -101,8 +101,12 @@ export async function deleteBooks(bookIds: number[]): Promise<number> {
   if (!response.ok) {
     throw new Error('Failed to delete books')
   }
+  if (response.status === 204) {
+    // Bulk delete returns no body on success.
+    return bookIds.length
+  }
   const payload = (await response.json()) as { deleted?: number }
-  return payload.deleted ?? 0
+  return payload.deleted ?? bookIds.length
 }
 
 export async function updateBooksMetadata(

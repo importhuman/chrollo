@@ -15,12 +15,14 @@ const mockBooks: BookRow[] = [
     title: 'Book One',
     author: 'Author One',
     isbn: '123',
+    notes: 'First book note',
     metadata: { reading_status: 'reading', tags: ['tag1'], genres: ['fiction'] },
   },
   {
     id: 2,
     title: 'Book Two',
     author: 'Author Two',
+    notes: 'Second book note',
     metadata: { reading_status: null, tags: [], genres: [] },
   },
 ]
@@ -72,6 +74,39 @@ describe('LibraryGrid', () => {
       expect(mockSelectionChange).toHaveBeenCalledWith(new Set([1]))
     })
 
+    it('does not toggle selection when editing inputs are clicked', async () => {
+      const user = userEvent.setup()
+      const mockSelectionChange = vi.fn()
+      renderGrid({
+        isEditing: true,
+        selectedBookIds: new Set(),
+        onSelectionChange: mockSelectionChange,
+      })
+
+      const titleInput = (await screen.findAllByLabelText(/title/i))[0]
+      await user.click(titleInput)
+
+      expect(mockSelectionChange).not.toHaveBeenCalled()
+    })
+
+    it('removes selection when deleting a selected book', async () => {
+      const user = userEvent.setup()
+      const mockSelectionChange = vi.fn()
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+      renderGrid({
+        isEditing: true,
+        selectedBookIds: new Set([1]),
+        onSelectionChange: mockSelectionChange,
+        onReloadBooks: vi.fn(),
+      })
+
+      const deleteButtons = screen.getAllByRole('button', { name: /delete/i })
+      await user.click(deleteButtons[0])
+
+      expect(mockSelectionChange).toHaveBeenCalledWith(new Set())
+      confirmSpy.mockRestore()
+    })
+
     it('shows delete button for each book when editing', () => {
       renderGrid({ isEditing: true, selectedBookIds: new Set(), onSelectionChange: vi.fn() })
 
@@ -103,6 +138,12 @@ describe('LibraryGrid', () => {
 
       expect(await screen.findAllByLabelText(/title/i)).toHaveLength(2)
       expect(screen.getAllByLabelText(/author/i)).toHaveLength(2)
+    })
+
+    it('shows notes content when not editing', () => {
+      renderGrid({ isEditing: false })
+
+      expect(screen.getByText('First book note')).toBeInTheDocument()
     })
 
     it('saves inline title edits on blur', async () => {

@@ -243,6 +243,57 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /delete selected \(1\)/i })).toBeInTheDocument()
   })
 
+  it('clears selection and refreshes the list after bulk delete', async () => {
+    const user = userEvent.setup()
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let books = [
+      {
+        id: 101,
+        title: 'Bulk One',
+        author: 'Author One',
+        metadata: { reading_status: null, tags: [], genres: [] },
+      },
+      {
+        id: 102,
+        title: 'Bulk Two',
+        author: 'Author Two',
+        metadata: { reading_status: null, tags: [], genres: [] },
+      },
+    ]
+
+    const fetchStub = stubAuthAwareFetch((url, init) => {
+      if (url === '/api/books' && init?.method === 'DELETE') {
+        const payload = typeof init.body === 'string' ? JSON.parse(init.body) : { ids: [] }
+        books = books.filter((book) => !payload.ids.includes(book.id))
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      if (url === '/api/books') return Promise.resolve(createResponse(books))
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    await screen.findByRole('heading', { name: /library/i })
+    await user.click(screen.getByRole('button', { name: /edit library/i }))
+
+    const checkboxes = await screen.findAllByRole('checkbox', { name: /select book/i })
+    await user.click(checkboxes[0])
+    await user.click(checkboxes[1])
+
+    await user.click(screen.getByRole('button', { name: /delete selected \(2\)/i }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /delete selected/i })).not.toBeInTheDocument()
+    })
+    await waitFor(() => {
+      expect(screen.queryByText('Bulk One')).not.toBeInTheDocument()
+      expect(screen.queryByText('Bulk Two')).not.toBeInTheDocument()
+    })
+
+    confirmSpy.mockRestore()
+  })
+
   it('shows resizer in unified view and persists split position to localStorage', async () => {
     const user = userEvent.setup()
     vi.stubGlobal(
@@ -319,7 +370,7 @@ describe('App', () => {
     })
   })
 
-  it('performs a scan and shows review button', async () => {
+  it('performs a scan and shows review actions', async () => {
     const user = userEvent.setup()
     const fetchStub = stubAuthAwareFetch((url) => {
       if (url === '/api/books') return Promise.resolve(createResponse([]))
@@ -362,13 +413,63 @@ describe('App', () => {
     expect(await screen.findByText('books found')).toBeInTheDocument()
     await screen.findByText(/Review or Save\?/i)
 
-    // Check review button appears only after verification finishes
+    // Check review actions appear only after verification finishes
     const reviewBtn = await screen.findByRole(
       'button',
       { name: /Review & Save/i },
       { timeout: 10000 },
     )
     expect(reviewBtn).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Save to Library/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Cancel Draft/i })).toBeInTheDocument()
+  })
+
+  it('cancels detected drafts from the assistant panel', async () => {
+    const user = userEvent.setup()
+    const fetchStub = stubAuthAwareFetch((url, init) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      if (url === '/api/assistant') {
+        return Promise.resolve(
+          createResponse({
+            draft_id: 'draft-cancel',
+            conversation_id: 'c-cancel',
+            messages: [
+              { role: 'user', content: 'scan this' },
+              { role: 'assistant', content: 'books found' },
+            ],
+            books: [{ title: 'Book', author: 'Author' }],
+          }),
+        )
+      }
+      if (url === '/api/drafts/draft-cancel' && init?.method === 'DELETE') {
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
+    await user.type(input, 'scan this')
+    const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true })
+    fireEvent.change(fileInput)
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    await screen.findByRole('button', { name: /Review & Save/i })
+    const cancelButton = screen.getByRole('button', { name: /Cancel Draft/i })
+    await user.click(cancelButton)
+
+    await waitFor(() => {
+      const cancelCalls = fetchStub.mock.calls.filter(
+        (call) => call[0] === '/api/drafts/draft-cancel' && call[1]?.method === 'DELETE',
+      )
+      expect(cancelCalls).toHaveLength(1)
+    })
+
+    expect(screen.queryByRole('button', { name: /Review & Save/i })).not.toBeInTheDocument()
   })
 
   it('displays verification progress and summary messages', async () => {
@@ -517,7 +618,8 @@ describe('App', () => {
     await user.type(titleInput[0], 'Fresh Title')
 
     // Save
-    await user.click(screen.getByRole('button', { name: /Save to Library/i }))
+    const saveButtons = await screen.findAllByRole('button', { name: /Save to Library/i })
+    await user.click(saveButtons[saveButtons.length - 1])
 
     // Verify modal closed
     await waitFor(() => {
@@ -590,7 +692,8 @@ describe('App', () => {
     await user.type(tagInput, 'favourites{Enter}')
 
     // Save
-    await user.click(screen.getByRole('button', { name: /Save to Library/i }))
+    const saveButtons = await screen.findAllByRole('button', { name: /Save to Library/i })
+    await user.click(saveButtons[saveButtons.length - 1])
 
     // Verify modal closes and payload includes metadata
     await waitFor(() => {

@@ -77,6 +77,7 @@ from backend.app.services.drafts import create_draft, delete_draft, load_draft
 from backend.app.services.enrichment import (
     enrich_books,
     fetch_cover,
+    clear_verification_record,
     get_verification_record,
     mark_verification_complete,
     mark_verification_failed,
@@ -536,7 +537,7 @@ def create_app() -> FastAPI:
                     drafts_dir=str(draft_dir),
                     original_filename=first_asset.get("filename") or "upload.jpg",
                     image_bytes=first_asset["bytes"],
-                    model="gemini/gemini-3-flash-preview",
+                    model=config.get_assistant_model(),
                     raw_json=json_payload,
                     user_message=user_message,
                     books=list(response_books),
@@ -584,7 +585,7 @@ def create_app() -> FastAPI:
             drafts_dir=str(draft_dir),
             original_filename=image.filename,
             image_bytes=image_bytes,
-            model="gemini/gemini-3-flash-preview",
+            model=config.get_assistant_model(),
             raw_json=raw_json,
             user_message=user_message,
             books=list(detection_result.books),
@@ -613,6 +614,20 @@ def create_app() -> FastAPI:
             background_tasks.add_task(fetch_cover, isbn, covers_dir)
         delete_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
         return PersistDraftResponse(detection_id=detection_id)
+
+    @app.delete("/api/drafts/{draft_id}", status_code=204)
+    def delete_draft_endpoint(
+        draft_id: str,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> Response:
+        draft_dir = _user_drafts_directory(user.user_id)
+        try:
+            load_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
+        except FileNotFoundError as err:
+            raise HTTPException(status_code=404, detail="Draft not found") from err
+        delete_draft(drafts_dir=str(draft_dir), draft_id=draft_id)
+        clear_verification_record(_verification_key(user.user_id, draft_id))
+        return Response(status_code=204)
 
     @app.post(
         "/api/drafts/{draft_id}/verify",

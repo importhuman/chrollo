@@ -28,10 +28,15 @@ def encode_image(image_path: str) -> str:
 def detect_books(
     image_path: str | list[str],
     user_message: str,
-    model: str = "gemini/gemini-3-flash-preview",
+    model: str | None = None,
 ) -> tuple[DetectionResult, str]:
     """Send the image and user prompt to the LLM and parse the structured response."""
     image_paths = [image_path] if isinstance(image_path, str) else image_path
+    model = model or config.get_assistant_model()
+    image_model = config.get_image_model().strip()
+    image_model_key = config.get_image_model_key().strip()
+    if image_model and image_model_key:
+        model = image_model
 
     user_content = [{"type": "text", "text": user_message}]
     for path in image_paths:
@@ -57,7 +62,7 @@ def detect_books(
     if local_llm_url:
         completion_kwargs["base_url"] = local_llm_url
     else:
-        completion_kwargs["api_key"] = config.get_llm_api_key()
+        completion_kwargs["api_key"] = image_model_key or config.get_llm_api_key()
 
     response = completion(**completion_kwargs)
 

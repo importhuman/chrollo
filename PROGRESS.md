@@ -5,6 +5,11 @@
 
 ---
 
+## 📅 Log: 2026-02-23
+- [x] **Library UI:** Notes are now rendered in their own card under each book, keeping metadata chips separate and solving the blank notes field issue in the grid/list views.
+- [x] **Library UI:** Fixed bulk-delete feedback so the "Delete Selected" control disappears and the remaining cards reload once `/api/books` returns 204; updated the client to expect 204 and added Vitest coverage for the entire flow.
+- [x] **Tests:** `bun --cwd frontend test src/components/LibraryGrid.test.tsx --run`, `bun --cwd frontend test src/components/LibraryList.test.tsx --run`, `bun --cwd frontend test src/App.test.tsx --run`
+
 ## 📅 Log: 2026-02-17
 - [x] **Phase 5 - Task 11 (Library Edit Mode):** Re-implemented and fixed subtasks 11.1-11.7 across backend/frontend, including soft delete scoping, API contract alignment, edit-mode UI controls, inline editing, and test coverage updates.
 - [x] **Phase 5 - Task 11 (Library Edit Mode):** Implemented subtasks 11.1-11.7:
