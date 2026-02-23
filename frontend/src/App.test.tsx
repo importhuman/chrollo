@@ -688,7 +688,7 @@ describe('App', () => {
     await user.click(fictionChip)
 
     // 3. Add a custom tag via the tag input
-    const tagInput = screen.getByPlaceholderText('Add a tag')
+    const tagInput = screen.getByPlaceholderText('Add a tag…')
     await user.type(tagInput, 'favourites{Enter}')
 
     // Save

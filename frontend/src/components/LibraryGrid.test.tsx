@@ -147,6 +147,12 @@ describe('LibraryGrid', () => {
       expect(screen.getByText('First book note')).toBeInTheDocument()
     })
 
+    it('shows notes textarea in edit mode without toggle', async () => {
+      renderGrid({ isEditing: true })
+
+      expect(await screen.findAllByLabelText(/notes/i)).toHaveLength(2)
+    })
+
     it('saves inline title edits on blur', async () => {
       const user = userEvent.setup()
       const { updateBook } = await import('../api')

@@ -40,7 +40,7 @@ export const mergeOptions = (defaults: string[], custom: string[] | undefined) =
 }
 
 export const normalizeEntries = (values: string[]) => {
-  const seen = new Set<string>
+  const seen = new Set<string>()
   const result: string[] = []
   for (const value of values) {
     const trimmed = value.trim()
@@ -75,4 +75,6 @@ const arraysEqual = (a: string[], b: string[]) => {
 }
 
 export const metadataEquals = (a: BookMetadata, b: BookMetadata) =>
-  a.reading_status === b.reading_status && arraysEqual(a.tags, b.tags) && arraysEqual(a.genres, b.genres)
+  a.reading_status === b.reading_status &&
+  arraysEqual(a.tags, b.tags) &&
+  arraysEqual(a.genres, b.genres)

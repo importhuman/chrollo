@@ -7,7 +7,7 @@ type Props = {
   pendingDraft: PendingDraft | null
   isPersisting: boolean
   persistError: string | null
-  onFieldChange: (index: number, field: 'title' | 'author', value: string) => void
+  onFieldChange: (index: number, field: 'title' | 'author' | 'notes', value: string) => void
   onRemove: (index: number) => void
   onSave: (books: DetectedBook[]) => Promise<void>
   onClose: () => void
@@ -21,7 +21,6 @@ import {
   FALLBACK_GENRES,
   FALLBACK_STATUSES,
   mergeOptions,
-  normalizeMetadata,
   resolveMetadata,
 } from '../utils/metadata'
 
@@ -209,6 +208,27 @@ export default function EditDraftModal({
                           }}
                         />
                       </div>
+                      <div className="space-y-1 md:col-span-2">
+                        <label
+                          htmlFor={`notes-${index}`}
+                          className="text-[10px] font-bold uppercase tracking-widest"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Notes
+                        </label>
+                        <textarea
+                          id={`notes-${index}`}
+                          name={`notes-${index}`}
+                          value={book.notes ?? ''}
+                          onChange={(e) => onFieldChange(index, 'notes', e.target.value)}
+                          rows={3}
+                          className="w-full rounded-2xl border bg-transparent px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                          style={{
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -278,7 +298,8 @@ export default function EditDraftModal({
                           )
                         })}
                       </div>
-                      <div className="flex gap-2">
+                      {/* Allow the add-row controls to wrap on narrow widths so buttons stay inside the card. */}
+                      <div className="flex flex-wrap gap-2">
                         <input
                           value={genreInputs[index] ?? ''}
                           onChange={(event) =>
@@ -290,8 +311,8 @@ export default function EditDraftModal({
                               handleAddGenre(index)
                             }
                           }}
-                          placeholder="Add a new genre"
-                          className="flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                          placeholder="Add a new genre…"
+                          className="min-w-0 flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                           style={{
                             borderColor: 'var(--border-strong)',
                             backgroundColor: 'var(--message-background)',
@@ -335,7 +356,8 @@ export default function EditDraftModal({
                           </button>
                         ))}
                       </div>
-                      <div className="flex gap-2">
+                      {/* Allow the add-row controls to wrap on narrow widths so buttons stay inside the card. */}
+                      <div className="flex flex-wrap gap-2">
                         <input
                           value={tagInputs[index] ?? ''}
                           onChange={(event) =>
@@ -347,8 +369,8 @@ export default function EditDraftModal({
                               handleAddTag(index)
                             }
                           }}
-                          placeholder="Add a tag"
-                          className="flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                          placeholder="Add a tag…"
+                          className="min-w-0 flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                           style={{
                             borderColor: 'var(--border-strong)',
                             backgroundColor: 'var(--message-background)',

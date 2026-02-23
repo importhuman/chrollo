@@ -41,6 +41,7 @@ const normalizeBooks = (books: DetectedBook[] = []) =>
     return {
       ...book,
       id: book.id ?? createClientId(),
+      notes: typeof book.notes === 'string' ? book.notes : '',
       metadata: {
         reading_status: metadata.reading_status ?? null,
         tags: ensureStringArray(metadata.tags),
@@ -339,10 +340,11 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
       setPersistError(null)
 
       try {
-        const sanitizedBooks = booksToPersist.map(({ title, author, isbn, metadata }) => ({
+        const sanitizedBooks = booksToPersist.map(({ title, author, isbn, notes, metadata }) => ({
           title,
           author,
           isbn,
+          notes: notes?.trim() || null,
           metadata: {
             reading_status: metadata?.reading_status ?? null,
             tags: metadata?.tags ?? [],
@@ -375,7 +377,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
   }, [handleSaveDraft, pendingDraft])
 
   const onDraftFieldChange = useCallback(
-    (index: number, field: 'title' | 'author', value: string) => {
+    (index: number, field: 'title' | 'author' | 'notes', value: string) => {
       setPendingDraft((current) => {
         if (!current) return null
         const updatedBooks = [...current.books]

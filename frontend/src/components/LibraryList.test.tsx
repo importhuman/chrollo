@@ -81,4 +81,10 @@ describe('LibraryList', () => {
 
     expect(screen.getByText('First book note')).toBeInTheDocument()
   })
+
+  it('shows notes textarea in edit mode without toggle', async () => {
+    renderList({ isEditing: true })
+
+    expect(await screen.findAllByLabelText(/notes/i)).toHaveLength(2)
+  })
 })

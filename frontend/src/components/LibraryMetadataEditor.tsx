@@ -1,7 +1,12 @@
 import type { MetadataVocabularyResponse } from '../api'
 import type { BookMetadata } from '../types'
 import { useMemo, useState, type ChangeEvent } from 'react'
-import { FALLBACK_GENRES, FALLBACK_STATUSES, mergeOptions, normalizeEntries } from '../utils/metadata'
+import {
+  FALLBACK_GENRES,
+  FALLBACK_STATUSES,
+  mergeOptions,
+  normalizeEntries,
+} from '../utils/metadata'
 
 type Props = {
   metadata: BookMetadata
@@ -74,13 +79,18 @@ export default function LibraryMetadataEditor({
   }
 
   const handleRemoveTag = (tag: string) => {
-    onMetadataChange({ tags: metadata.tags.filter((value) => value.toLowerCase() !== tag.toLowerCase()) })
+    onMetadataChange({
+      tags: metadata.tags.filter((value) => value.toLowerCase() !== tag.toLowerCase()),
+    })
   }
 
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+        <p
+          className="text-[10px] font-bold uppercase tracking-widest"
+          style={{ color: 'var(--text-muted)' }}
+        >
           Reading status
         </p>
         <select
@@ -130,7 +140,8 @@ export default function LibraryMetadataEditor({
             )
           })}
         </div>
-        <div className="flex gap-2">
+        {/* Allow the add-row controls to wrap on narrow widths so buttons stay inside the card. */}
+        <div className="flex flex-wrap gap-2">
           <input
             value={genreInput}
             onChange={(event) => setGenreInput(event.target.value)}
@@ -140,8 +151,8 @@ export default function LibraryMetadataEditor({
                 handleAddGenre()
               }
             }}
-            placeholder="Add a new genre"
-            className="flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            placeholder="Add a new genre…"
+            className="min-w-0 flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             style={{
               borderColor: 'var(--border-strong)',
               backgroundColor: 'var(--message-background)',
@@ -182,7 +193,8 @@ export default function LibraryMetadataEditor({
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
+        {/* Allow the add-row controls to wrap on narrow widths so buttons stay inside the card. */}
+        <div className="flex flex-wrap gap-2">
           <input
             value={tagInput}
             onChange={(event) => setTagInput(event.target.value)}
@@ -192,8 +204,8 @@ export default function LibraryMetadataEditor({
                 handleAddTag()
               }
             }}
-            placeholder="Add a tag"
-            className="flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            placeholder="Add a tag…"
+            className="min-w-0 flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             style={{
               borderColor: 'var(--border-strong)',
               backgroundColor: 'var(--message-background)',

@@ -75,9 +75,9 @@ from backend.app.services.conversations import (
 from backend.app.services.detection import detect_books
 from backend.app.services.drafts import create_draft, delete_draft, load_draft
 from backend.app.services.enrichment import (
+    clear_verification_record,
     enrich_books,
     fetch_cover,
-    clear_verification_record,
     get_verification_record,
     mark_verification_complete,
     mark_verification_failed,

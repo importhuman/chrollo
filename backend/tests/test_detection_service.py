@@ -55,6 +55,8 @@ def test_detect_books_accepts_multiple_images_in_one_request(mock_completion, tm
     assert len(image_parts) == 2
 
 
+@patch("backend.app.services.detection.config.get_image_model_key", return_value="")
+@patch("backend.app.services.detection.config.get_image_model", return_value="")
 @patch("backend.app.services.detection.config.get_llm_api_key", return_value="test-key")
 @patch("backend.app.services.detection.config.get_local_llm_url", return_value="")
 @patch("backend.app.services.detection.config.get_assistant_model", return_value="test-model")
@@ -64,6 +66,8 @@ def test_detect_books_uses_assistant_model_and_api_key(
     _mock_model,
     _mock_local,
     _mock_key,
+    _mock_image_model,
+    _mock_image_key,
     tmp_path,
 ):
     image_file = tmp_path / "test.jpg"

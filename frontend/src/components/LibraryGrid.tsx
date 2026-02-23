@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useState } from 'react'
 import type { BookRow, MetadataVocabularyResponse } from '../api'
 import type { BookMetadata, LoadStatus } from '../types'
 import { deleteBook, updateBook } from '../api'
@@ -52,14 +51,12 @@ export default function LibraryGrid({
 }: Props) {
   const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set())
   const [draftEdits, setDraftEdits] = useState<Record<number, DraftEdit>>({})
-  const [expandedNotes, setExpandedNotes] = useState<Set<number>>(new Set())
   const canEdit = Boolean(onEditingChange)
   const showBulkDelete = isEditing && selectedCount > 0 && Boolean(onDeleteSelected)
 
   useEffect(() => {
     if (!isEditing) {
       setDraftEdits({})
-      setExpandedNotes(new Set())
       onDirtyChange?.(false)
     }
   }, [isEditing, onDirtyChange])
@@ -156,12 +153,16 @@ export default function LibraryGrid({
         metadata,
       })
 
+      if (onReloadBooks) {
+        await onReloadBooks()
+      }
+
+      // Keep draft edits around until reload completes to avoid select flicker.
       setDraftEdits((prev) => {
         const next = { ...prev }
         delete next[book.id!]
         return next
       })
-      onReloadBooks?.()
     },
     [draftEdits, onReloadBooks],
   )
@@ -181,7 +182,7 @@ export default function LibraryGrid({
   }
 
   const getDraft = (book: BookRow): DraftEdit =>
-    book.id ? draftEdits[book.id] ?? buildDraft(book) : buildDraft(book)
+    book.id ? (draftEdits[book.id] ?? buildDraft(book)) : buildDraft(book)
 
   return (
     <section
@@ -374,7 +375,7 @@ export default function LibraryGrid({
             const draftTitle = currentDraft.title
             const draftAuthor = currentDraft.author
             const draftNotes = currentDraft.notes
-            const isNotesOpen = book.id ? expandedNotes.has(book.id) : false
+            const notesId = `notes-${bookId}`
 
             return (
               <article
@@ -460,40 +461,27 @@ export default function LibraryGrid({
                           color: 'var(--text-muted)',
                         }}
                       />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          book.id &&
-                          setExpandedNotes((prev) => {
-                            const next = new Set(prev)
-                            if (next.has(book.id!)) {
-                              next.delete(book.id!)
-                            } else {
-                              next.add(book.id!)
-                            }
-                            return next
-                          })
-                        }
+                      <label
                         className="text-[11px] font-semibold uppercase tracking-wider"
+                        htmlFor={notesId}
                         style={{ color: 'var(--text-muted)' }}
                       >
-                        {isNotesOpen ? 'Hide Notes' : 'Notes'}
-                      </button>
-                      {isNotesOpen && (
-                        <textarea
-                          aria-label="Notes"
-                          value={draftNotes}
-                          onChange={(event) => handleDraftChange(book, 'notes', event.target.value)}
-                          onBlur={() => handleCommit(book)}
-                          rows={3}
-                          className="w-full rounded-lg border px-2 py-1 text-xs"
-                          style={{
-                            borderColor: 'var(--border-strong)',
-                            backgroundColor: 'var(--card-background)',
-                            color: 'var(--text-primary)',
-                          }}
-                        />
-                      )}
+                        Notes
+                      </label>
+                      <textarea
+                        id={notesId}
+                        aria-label="Notes"
+                        value={draftNotes}
+                        onChange={(event) => handleDraftChange(book, 'notes', event.target.value)}
+                        onBlur={() => handleCommit(book)}
+                        rows={3}
+                        className="w-full rounded-lg border px-2 py-1 text-xs"
+                        style={{
+                          borderColor: 'var(--border-strong)',
+                          backgroundColor: 'var(--card-background)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
                       {book.id && (
                         <div className="mt-4">
                           <LibraryMetadataEditor
@@ -516,7 +504,10 @@ export default function LibraryGrid({
                         {book.author}
                       </p>
                       {book.notes && (
-                        <div className="rounded-lg border px-2 py-2" style={{ borderColor: 'var(--border-strong)' }}>
+                        <div
+                          className="rounded-lg border px-2 py-2"
+                          style={{ borderColor: 'var(--border-strong)' }}
+                        >
                           {/* Surface saved notes in read-only mode to distinguish them from metadata chips. */}
                           <p
                             className="text-[10px] font-semibold uppercase tracking-wider"

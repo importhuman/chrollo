@@ -63,7 +63,7 @@ describe('LibraryMetadataEditor', () => {
       />,
     )
 
-    const input = screen.getByPlaceholderText('Add a tag') as HTMLInputElement
+    const input = screen.getByPlaceholderText('Add a tag…') as HTMLInputElement
     fireEvent.change(input, { target: { value: 'favorites' } })
     const addButtons = screen.getAllByRole('button', { name: /add/i })
     fireEvent.click(addButtons[addButtons.length - 1])
@@ -82,5 +82,31 @@ describe('LibraryMetadataEditor', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'favorites ×' }))
     expect(onChange).toHaveBeenCalledWith({ tags: [] })
+  })
+
+  it('keeps add controls wrapped within the card', () => {
+    const onChange = vi.fn()
+    render(
+      <LibraryMetadataEditor
+        metadata={baseMetadata}
+        metadataVocabulary={mockVocabulary}
+        onMetadataChange={onChange}
+      />,
+    )
+
+    // The add-row wrapper should allow wrapping so the Add button never overflows.
+    const genreInput = screen.getByPlaceholderText('Add a new genre…')
+    const genreRow = genreInput.closest('div')
+    expect(genreRow).not.toBeNull()
+    expect(genreRow?.className).toContain('flex-wrap')
+
+    // The input needs min-w-0 so it can shrink before overflowing the card.
+    expect(genreInput.className).toContain('min-w-0')
+
+    const tagInput = screen.getByPlaceholderText('Add a tag…')
+    const tagRow = tagInput.closest('div')
+    expect(tagRow).not.toBeNull()
+    expect(tagRow?.className).toContain('flex-wrap')
+    expect(tagInput.className).toContain('min-w-0')
   })
 })
