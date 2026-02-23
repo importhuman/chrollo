@@ -383,10 +383,13 @@ function App() {
         disableUnified={isMobile}
       />
 
-      <div className="flex flex-1 min-h-0" style={{ backgroundColor: 'var(--chat-background)' }}>
+      <div
+        className="flex flex-1 min-h-0 min-w-0"
+        style={{ backgroundColor: 'var(--chat-background)' }}
+      >
         {showChatPane && (
           <div
-            className="flex flex-col min-h-0"
+            className="flex flex-col min-h-0 min-w-0"
             style={{
               flexBasis: viewMode === 'unified' ? `${100 - splitPosition}%` : '100%',
               flexShrink: 0,
@@ -412,7 +415,7 @@ function App() {
 
         {showLibraryPane && (
           <aside
-            className="flex flex-col min-h-0 border-l"
+            className="flex flex-col min-h-0 min-w-0 border-l"
             style={{
               flexBasis: viewMode === 'unified' ? `${splitPosition}%` : '100%',
               flexShrink: 0,

@@ -164,8 +164,8 @@ export default function EditDraftModal({
                     borderColor: 'var(--border-strong)',
                   }}
                 >
-                  <div className="flex items-start gap-4">
-                    <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="flex flex-col gap-4 md:flex-row md:items-start">
+                    <div className="grid flex-1 min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
                       <div className="space-y-1">
                         <label
                           htmlFor={`title-${index}`}
@@ -234,7 +234,7 @@ export default function EditDraftModal({
                       type="button"
                       onClick={() => onRemove(index)}
                       aria-label={`Remove book ${index + 1}`}
-                      className="tooltip-trigger mt-4 p-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      className="tooltip-trigger mt-4 self-start p-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                       style={{ color: 'var(--text-muted)' }}
                       data-tooltip="Remove book"
                     >
@@ -406,12 +406,12 @@ export default function EditDraftModal({
               {persistError}
             </p>
           )}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <button
               type="button"
               onClick={onClose}
               disabled={isPersisting}
-              className="flex-1 rounded-2xl py-3 text-xs font-bold uppercase tracking-widest transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              className="w-full rounded-2xl py-3 text-xs font-bold uppercase tracking-widest transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:w-auto sm:flex-1"
               style={{
                 backgroundColor: 'var(--message-background)',
                 color: 'var(--text-primary)',
@@ -423,7 +423,7 @@ export default function EditDraftModal({
               type="button"
               onClick={() => onSave(pendingDraft.books)}
               disabled={isPersisting || pendingDraft.books.length === 0}
-              className="flex-[2] rounded-2xl py-3 text-xs font-bold uppercase tracking-widest shadow-lg transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              className="w-full rounded-2xl py-3 text-xs font-bold uppercase tracking-widest shadow-lg transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:w-auto sm:flex-[2]"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--hero-cta-text)',

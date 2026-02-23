@@ -495,12 +495,12 @@ export default function LibraryGrid({
                   ) : (
                     <>
                       <h3
-                        className="line-clamp-2 text-sm font-semibold"
+                        className="line-clamp-2 break-words text-sm font-semibold"
                         style={{ color: 'var(--text-primary)' }}
                       >
                         {book.title}
                       </h3>
-                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      <p className="break-words text-xs" style={{ color: 'var(--text-muted)' }}>
                         {book.author}
                       </p>
                       {book.notes && (
@@ -515,7 +515,10 @@ export default function LibraryGrid({
                           >
                             Notes
                           </p>
-                          <p className="mt-1 text-xs" style={{ color: 'var(--text-primary)' }}>
+                          <p
+                            className="mt-1 break-words text-xs"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
                             {book.notes}
                           </p>
                         </div>
@@ -527,7 +530,7 @@ export default function LibraryGrid({
                   <div className="mt-3 flex flex-wrap gap-2">
                     {statusLabel && (
                       <span
-                        className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
+                        className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
                         style={{
                           borderColor: 'var(--border-strong)',
                           color: `var(--status-${statusLabel.toLowerCase().replace(/ /g, '-')})`,
@@ -540,7 +543,7 @@ export default function LibraryGrid({
                     {genres.slice(0, 2).map((genre) => (
                       <span
                         key={genre}
-                        className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
+                        className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
                         style={{
                           borderColor: 'var(--border-strong)',
                           color: 'var(--text-muted)',
@@ -552,7 +555,7 @@ export default function LibraryGrid({
                     ))}
                     {genres.length > 2 && (
                       <span
-                        className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
+                        className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
                         style={{
                           borderColor: 'var(--border-strong)',
                           color: 'var(--text-muted)',
@@ -565,7 +568,7 @@ export default function LibraryGrid({
                     {tags.slice(0, 2).map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
+                        className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
                         style={{
                           borderColor: 'var(--border-strong)',
                           color: 'var(--text-muted)',
@@ -577,7 +580,7 @@ export default function LibraryGrid({
                     ))}
                     {tags.length > 2 && (
                       <span
-                        className="rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
+                        className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
                         style={{
                           borderColor: 'var(--border-strong)',
                           color: 'var(--text-muted)',

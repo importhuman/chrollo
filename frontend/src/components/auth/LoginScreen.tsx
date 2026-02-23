@@ -55,7 +55,7 @@ export default function LoginScreen({
       >
         {isLoading ? 'Signing in…' : 'Sign in'}
       </button>
-      <div className="flex items-center justify-between text-xs text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <button
           type="button"
           onClick={() => onNavigate('/auth/signup')}

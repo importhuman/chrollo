@@ -280,13 +280,13 @@ export default function EditBookModal({ isOpen, onSave, onClose }: Props) {
         </div>
 
         <footer
-          className="flex justify-end gap-3 border-t p-6"
+          className="flex flex-col gap-3 border-t p-6 sm:flex-row sm:justify-end"
           style={{ borderColor: 'var(--border-strong)' }}
         >
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-xl px-4 py-2 text-sm font-medium transition"
+            className="w-full rounded-xl px-4 py-2 text-sm font-medium transition sm:w-auto"
             style={{
               backgroundColor: 'var(--message-background)',
               color: 'var(--text-primary)',
@@ -298,7 +298,7 @@ export default function EditBookModal({ isOpen, onSave, onClose }: Props) {
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="rounded-xl px-4 py-2 text-sm font-medium transition disabled:opacity-50"
+            className="w-full rounded-xl px-4 py-2 text-sm font-medium transition disabled:opacity-50 sm:w-auto"
             style={{
               backgroundColor: 'var(--accent)',
               color: 'var(--hero-cta-text)',

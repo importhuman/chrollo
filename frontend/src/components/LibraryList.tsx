@@ -469,12 +469,12 @@ export default function LibraryList({
                 ) : (
                   <>
                     <h3
-                      className="line-clamp-1 text-sm font-medium"
+                      className="line-clamp-1 break-words text-sm font-medium"
                       style={{ color: 'var(--text-primary)' }}
                     >
                       {book.title}
                     </h3>
-                    <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+                    <p className="mt-1 break-words text-xs" style={{ color: 'var(--text-muted)' }}>
                       {book.author}
                     </p>
                     {book.notes && (
@@ -489,7 +489,10 @@ export default function LibraryList({
                         >
                           Notes
                         </p>
-                        <p className="mt-1 text-xs" style={{ color: 'var(--text-primary)' }}>
+                        <p
+                          className="mt-1 break-words text-xs"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
                           {book.notes}
                         </p>
                       </div>
@@ -498,7 +501,7 @@ export default function LibraryList({
                 )}
                 {statusLabel && (
                   <span
-                    className="mt-2 inline-block text-[10px] font-bold uppercase tracking-tighter"
+                    className="mt-2 inline-block max-w-full break-words text-[10px] font-bold uppercase tracking-tighter"
                     style={{
                       color: `var(--status-${statusLabel.toLowerCase().replace(/ /g, '-')})`,
                     }}
@@ -511,7 +514,7 @@ export default function LibraryList({
                     {tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-full border px-2 py-1 text-[10px] uppercase"
+                        className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] uppercase"
                         style={{
                           color: 'var(--text-muted)',
                           backgroundColor: 'var(--card-background)',
