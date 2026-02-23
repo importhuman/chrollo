@@ -33,6 +33,7 @@ const renderList = (props: Partial<Parameters<typeof LibraryList>[0]> = {}) =>
       error={null}
       layout="list"
       onLayoutChange={() => {}}
+      metadataVocabulary={null}
       {...props}
     />,
   )

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { BookRow } from '../api'
+import type { BookRow, MetadataVocabularyResponse } from '../api'
 import type { BookMetadata, LoadStatus } from '../types'
 import { deleteBook, updateBook } from '../api'
+import LibraryMetadataEditor from './LibraryMetadataEditor'
+import { metadataEquals, normalizeMetadata, resolveMetadata } from '../utils/metadata'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 type LibraryLayout = 'grid' | 'list'
 
@@ -20,6 +23,14 @@ type Props = {
   onDeleteSelected?: () => void
   onAddBook?: () => void
   onReloadBooks?: () => void
+  metadataVocabulary?: MetadataVocabularyResponse | null
+}
+
+type DraftEdit = {
+  title: string
+  author: string
+  notes: string
+  metadata: BookMetadata
 }
 
 export default function LibraryGrid({
@@ -37,11 +48,10 @@ export default function LibraryGrid({
   onDeleteSelected,
   onAddBook,
   onReloadBooks,
+  metadataVocabulary = null,
 }: Props) {
   const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set())
-  const [draftEdits, setDraftEdits] = useState<
-    Record<number, { title: string; author: string; notes: string }>
-  >({})
+  const [draftEdits, setDraftEdits] = useState<Record<number, DraftEdit>>({})
   const [expandedNotes, setExpandedNotes] = useState<Set<number>>(new Set())
   const canEdit = Boolean(onEditingChange)
   const showBulkDelete = isEditing && selectedCount > 0 && Boolean(onDeleteSelected)
@@ -88,63 +98,90 @@ export default function LibraryGrid({
     }
   }
 
+  const buildDraft = (book: BookRow): DraftEdit => ({
+    title: book.title ?? '',
+    author: book.author ?? '',
+    notes: book.notes ?? '',
+    metadata: normalizeMetadata(resolveMetadata(book.metadata)),
+  })
+
   const handleDraftChange = (book: BookRow, field: 'title' | 'author' | 'notes', value: string) => {
     if (!book.id) return
-    setDraftEdits((prev) => ({
-      ...prev,
-      [book.id!]: {
-        title: prev[book.id!]?.title ?? book.title,
-        author: prev[book.id!]?.author ?? book.author,
-        notes: prev[book.id!]?.notes ?? (book.notes || ''),
-        [field]: value,
-      },
-    }))
+    setDraftEdits((prev) => {
+      const existing = prev[book.id!] ?? buildDraft(book)
+      return {
+        ...prev,
+        [book.id!]: {
+          ...existing,
+          [field]: value,
+        },
+      }
+    })
   }
 
-  const handleCommit = async (book: BookRow) => {
-    if (!book.id) return
-    const draft = draftEdits[book.id]
-    if (!draft) return
+  const handleCommit = useCallback(
+    async (book: BookRow, override?: DraftEdit) => {
+      if (!book.id) return
+      const draft = override ?? draftEdits[book.id]
+      if (!draft) return
 
-    const currentTitle = draft.title.trim() || book.title
-    const currentAuthor = draft.author.trim()
-    const currentNotes = draft.notes
-    const originalNotes = book.notes || ''
+      const currentTitle = draft.title.trim() || book.title
+      const currentAuthor = draft.author.trim()
+      const currentNotes = draft.notes
+      const originalNotes = book.notes || ''
+      const metadata = normalizeMetadata(draft.metadata)
+      const originalMetadata = normalizeMetadata(resolveMetadata(book.metadata))
 
-    if (
-      currentTitle === book.title &&
-      currentAuthor === book.author &&
-      currentNotes === originalNotes
-    ) {
+      const metadataChanged = !metadataEquals(metadata, originalMetadata)
+
+      if (
+        currentTitle === book.title &&
+        currentAuthor === book.author &&
+        currentNotes === originalNotes &&
+        !metadataChanged
+      ) {
+        setDraftEdits((prev) => {
+          const next = { ...prev }
+          delete next[book.id!]
+          return next
+        })
+        return
+      }
+
+      await updateBook(book.id, {
+        ...book,
+        title: currentTitle,
+        author: currentAuthor,
+        notes: currentNotes || undefined,
+        metadata,
+      })
+
       setDraftEdits((prev) => {
         const next = { ...prev }
         delete next[book.id!]
         return next
       })
-      return
-    }
+      onReloadBooks?.()
+    },
+    [draftEdits, onReloadBooks],
+  )
 
-    const metadata: BookMetadata = book.metadata ?? {
-      reading_status: null,
-      tags: [],
-      genres: [],
-    }
-
-    await updateBook(book.id, {
-      ...book,
-      title: currentTitle,
-      author: currentAuthor,
-      notes: currentNotes || undefined,
-      metadata,
-    })
-
+  const handleMetadataChange = (book: BookRow, updates: Partial<BookMetadata>) => {
+    if (!book.id) return
+    let nextDraft: DraftEdit | undefined
     setDraftEdits((prev) => {
-      const next = { ...prev }
-      delete next[book.id!]
-      return next
+      const existing = prev[book.id!] ?? buildDraft(book)
+      const normalized = normalizeMetadata({ ...existing.metadata, ...updates })
+      nextDraft = { ...existing, metadata: normalized }
+      return { ...prev, [book.id!]: nextDraft }
     })
-    onReloadBooks?.()
+    if (nextDraft) {
+      void handleCommit(book, nextDraft)
+    }
   }
+
+  const getDraft = (book: BookRow): DraftEdit =>
+    book.id ? draftEdits[book.id] ?? buildDraft(book) : buildDraft(book)
 
   return (
     <section
@@ -333,10 +370,10 @@ export default function LibraryGrid({
             const coverSrc = hasCover ? `/covers/${book.isbn}.jpg` : undefined
             const bookId = book.id ?? idx
             const isSelected = selectedBookIds.has(bookId)
-            const draft = book.id ? draftEdits[book.id] : undefined
-            const draftTitle = draft?.title ?? book.title
-            const draftAuthor = draft?.author ?? book.author
-            const draftNotes = draft?.notes ?? (book.notes || '')
+            const currentDraft = getDraft(book)
+            const draftTitle = currentDraft.title
+            const draftAuthor = currentDraft.author
+            const draftNotes = currentDraft.notes
             const isNotesOpen = book.id ? expandedNotes.has(book.id) : false
 
             return (
@@ -456,6 +493,15 @@ export default function LibraryGrid({
                             color: 'var(--text-primary)',
                           }}
                         />
+                      )}
+                      {book.id && (
+                        <div className="mt-4">
+                          <LibraryMetadataEditor
+                            metadata={currentDraft.metadata}
+                            metadataVocabulary={metadataVocabulary}
+                            onMetadataChange={(updates) => handleMetadataChange(book, updates)}
+                          />
+                        </div>
                       )}
                     </>
                   ) : (

@@ -35,6 +35,7 @@ const renderGrid = (props: Partial<Parameters<typeof LibraryGrid>[0]> = {}) => {
       error={null}
       layout="grid"
       onLayoutChange={() => {}}
+      metadataVocabulary={null}
       {...props}
     />,
   )

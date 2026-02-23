@@ -436,6 +436,7 @@ function App() {
                 onDeleteSelected={handleDeleteSelected}
                 onAddBook={() => setIsAddBookOpen(true)}
                 onReloadBooks={reload}
+                metadataVocabulary={vocabulary}
               />
             ) : (
               <LibraryList
@@ -453,6 +454,7 @@ function App() {
                 onDeleteSelected={handleDeleteSelected}
                 onAddBook={() => setIsAddBookOpen(true)}
                 onReloadBooks={reload}
+                metadataVocabulary={vocabulary}
               />
             )}
           </aside>

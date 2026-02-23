@@ -17,50 +17,13 @@ type Props = {
   metadataError?: string | null
 }
 
-const FALLBACK_STATUSES = ['reading', 'to read', 'read', 'abandoned']
-const FALLBACK_GENRES = [
-  'fiction',
-  'non-fiction',
-  'science fiction',
-  'fantasy',
-  'adventure',
-  'mystery',
-  'thriller',
-  'romance',
-  'historical',
-  'biography',
-  'self-help',
-  'business',
-  'philosophy',
-  'poetry',
-  'young adult',
-  'children',
-  'graphic novel',
-  'essay',
-  'memoir',
-  'horror',
-  'classic',
-]
-
-const mergeOptions = (defaults: string[], custom: string[] | undefined) => {
-  const seen = new Set<string>()
-  const normalized = [] as string[]
-  for (const value of [...defaults, ...(custom ?? [])]) {
-    const label = value.trim()
-    if (!label) continue
-    const key = label.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    normalized.push(label)
-  }
-  return normalized
-}
-
-const resolvedMetadata = (value?: BookMetadata | null): BookMetadata => ({
-  reading_status: value?.reading_status ?? null,
-  tags: Array.isArray(value?.tags) ? value.tags : [],
-  genres: Array.isArray(value?.genres) ? value.genres : [],
-})
+import {
+  FALLBACK_GENRES,
+  FALLBACK_STATUSES,
+  mergeOptions,
+  normalizeMetadata,
+  resolveMetadata,
+} from '../utils/metadata'
 
 export default function EditDraftModal({
   isOpen,
@@ -192,7 +155,7 @@ export default function EditDraftModal({
             </p>
           ) : (
             pendingDraft.books.map((book, index) => {
-              const metadata = resolvedMetadata(book.metadata)
+              const metadata = resolveMetadata(book.metadata)
               return (
                 <div
                   key={book.id ?? `${book.title ?? 'untitled'}-${book.author ?? 'unknown'}`}
