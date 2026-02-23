@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-23
+- [x] **Library UI:** Added bulk edit modal for selected books to set reading status and add/remove tags/genres via `/api/books/bulk-metadata`, with App-level test coverage.
 - [x] **UI resilience:** Prevented controls from spilling outside cards on small viewports by adding wrap/min-width/word-break guards across library cards, modals, and top-level panes; codified the rule in AGENTS.
 - [x] **Library UI:** Fixed inline notes editing—removed the toggle so every edit-mode card immediately shows the notes textarea (grid + list share the same behavior), keeping metadata chips and notes separate for clarity.
 - [x] **Library UI:** Fixed bulk-delete feedback so the "Delete Selected" control disappears and the remaining cards reload once `/api/books` returns 204; updated the client to expect 204 and added Vitest coverage for the entire flow.

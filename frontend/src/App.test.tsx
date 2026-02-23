@@ -294,6 +294,65 @@ describe('App', () => {
     confirmSpy.mockRestore()
   })
 
+  it('applies bulk metadata edits to selected books', async () => {
+    const user = userEvent.setup()
+    let bulkPayload: Record<string, unknown> | null = null
+    const books = [
+      {
+        id: 201,
+        title: 'Bulk One',
+        author: 'Author One',
+        metadata: { reading_status: null, tags: [], genres: [] },
+      },
+      {
+        id: 202,
+        title: 'Bulk Two',
+        author: 'Author Two',
+        metadata: { reading_status: null, tags: [], genres: [] },
+      },
+    ]
+
+    const fetchStub = stubAuthAwareFetch((url, init) => {
+      if (url === '/api/books/bulk-metadata') {
+        bulkPayload = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+        return Promise.resolve(createResponse([]))
+      }
+      if (url === '/api/books') return Promise.resolve(createResponse(books))
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    await screen.findByRole('heading', { name: /library/i })
+    await user.click(screen.getByRole('button', { name: /edit library/i }))
+
+    const checkboxes = await screen.findAllByRole('checkbox', { name: /select book/i })
+    await user.click(checkboxes[0])
+    await user.click(checkboxes[1])
+
+    await user.click(screen.getByRole('button', { name: /bulk edit/i }))
+
+    await user.selectOptions(screen.getByLabelText(/reading status/i), 'reading')
+    await user.type(screen.getByLabelText(/add tags/i), 'favorite, sci-fi')
+    await user.type(screen.getByLabelText(/remove tags/i), 'old')
+    await user.type(screen.getByLabelText(/add genres/i), 'fiction')
+    await user.type(screen.getByLabelText(/remove genres/i), 'classic')
+
+    await user.click(screen.getByRole('button', { name: /apply bulk edits/i }))
+
+    await waitFor(() => {
+      expect(bulkPayload).toEqual({
+        book_ids: [201, 202],
+        add_tags: ['favorite', 'sci-fi'],
+        remove_tags: ['old'],
+        add_genres: ['fiction'],
+        remove_genres: ['classic'],
+        set_status: 'reading',
+      })
+    })
+  })
+
   it('shows resizer in unified view and persists split position to localStorage', async () => {
     const user = userEvent.setup()
     vi.stubGlobal(

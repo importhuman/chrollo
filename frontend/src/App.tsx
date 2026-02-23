@@ -6,6 +6,7 @@ import LibraryList from './components/LibraryList'
 import EditBookModal from './components/EditBookModal'
 import SplitResizer from './components/SplitResizer'
 import EditDraftModal from './components/EditDraftModal'
+import BulkEditModal from './components/BulkEditModal'
 import AuthPageLayout from './components/auth/AuthPageLayout'
 import LoginScreen from './components/auth/LoginScreen'
 import SignupScreen from './components/auth/SignupScreen'
@@ -20,6 +21,7 @@ import useAssistantSession from './hooks/useAssistantSession'
 import useAuth from './hooks/useAuth'
 import type { AuthPayload } from './hooks/useAuth'
 import useMetadataVocabulary from './hooks/useMetadataVocabulary'
+import type { BulkMetadataOperations } from './api'
 
 const getInitialPath = () => (typeof window === 'undefined' ? '/' : window.location.pathname)
 
@@ -101,6 +103,7 @@ function App() {
   const [isLibraryEditing, setIsLibraryEditing] = useState(false)
   const [selectedBookIds, setSelectedBookIds] = useState<Set<number>>(new Set())
   const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false)
+  const [isBulkEditOpen, setIsBulkEditOpen] = useState(false)
   // Add-book modal state for manual library entries.
   const [isAddBookOpen, setIsAddBookOpen] = useState(false)
   const [currentPath, setCurrentPath] = useState(getInitialPath)
@@ -232,6 +235,8 @@ function App() {
       if (!editing) {
         // Clear selection when exiting edit mode to avoid accidental bulk deletes.
         setSelectedBookIds(new Set())
+        // Close bulk edit when edit mode is disabled to avoid stale selection.
+        setIsBulkEditOpen(false)
       }
     },
     [hasUnsavedEdits],
@@ -250,6 +255,26 @@ function App() {
       })
     }
   }, [reload, selectedBookIds])
+
+  const handleBulkEditOpen = useCallback(() => {
+    if (selectedBookIds.size === 0) return
+    setIsBulkEditOpen(true)
+  }, [selectedBookIds])
+
+  const handleBulkEditApply = useCallback(
+    async (operations: BulkMetadataOperations) => {
+      const ids = Array.from(selectedBookIds)
+      if (ids.length === 0) return
+      const { updateBooksMetadata } = await import('./api')
+      // Send bulk metadata operations for the current selection and refresh the library list.
+      await updateBooksMetadata(ids, operations)
+      // Reset selection after bulk updates so the UI reflects the new metadata.
+      setSelectedBookIds(new Set())
+      setIsBulkEditOpen(false)
+      await reload()
+    },
+    [reload, selectedBookIds],
+  )
 
   // Create a new book via API then refresh the library list.
   const handleAddBook = useCallback(
@@ -437,6 +462,7 @@ function App() {
                 onSelectionChange={setSelectedBookIds}
                 selectedCount={selectedBookIds.size}
                 onDeleteSelected={handleDeleteSelected}
+                onBulkEditSelected={handleBulkEditOpen}
                 onAddBook={() => setIsAddBookOpen(true)}
                 onReloadBooks={reload}
                 metadataVocabulary={vocabulary}
@@ -455,6 +481,7 @@ function App() {
                 onSelectionChange={setSelectedBookIds}
                 selectedCount={selectedBookIds.size}
                 onDeleteSelected={handleDeleteSelected}
+                onBulkEditSelected={handleBulkEditOpen}
                 onAddBook={() => setIsAddBookOpen(true)}
                 onReloadBooks={reload}
                 metadataVocabulary={vocabulary}
@@ -482,6 +509,13 @@ function App() {
         isOpen={isAddBookOpen}
         onSave={handleAddBook}
         onClose={() => setIsAddBookOpen(false)}
+      />
+      <BulkEditModal
+        isOpen={isBulkEditOpen}
+        selectedCount={selectedBookIds.size}
+        metadataVocabulary={vocabulary}
+        onApply={handleBulkEditApply}
+        onClose={() => setIsBulkEditOpen(false)}
       />
       {import.meta.env.DEV && <Agentation />}
     </div>

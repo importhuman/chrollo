@@ -23,6 +23,7 @@ type Props = {
   onSelectionChange?: (ids: Set<number>) => void
   onReloadBooks?: () => void
   metadataVocabulary?: MetadataVocabularyResponse | null
+  onBulkEditSelected?: () => void
 }
 
 type DraftEdit = {
@@ -48,11 +49,13 @@ export default function LibraryList({
   onSelectionChange,
   onReloadBooks,
   metadataVocabulary = null,
+  onBulkEditSelected,
 }: Props) {
   // Library controls stay visible in unified and dedicated library views.
   const resolvedLayout = layout
   const canEdit = Boolean(onEditingChange)
   const showBulkDelete = isEditing && selectedCount > 0 && Boolean(onDeleteSelected)
+  const showBulkEdit = isEditing && selectedCount > 0 && Boolean(onBulkEditSelected)
   const [draftEdits, setDraftEdits] = useState<Record<number, DraftEdit>>({})
 
   useEffect(() => {
@@ -252,6 +255,21 @@ export default function LibraryList({
               }}
             >
               Delete Selected ({selectedCount})
+            </button>
+          )}
+          {showBulkEdit && (
+            <button
+              type="button"
+              onClick={() => onBulkEditSelected?.()}
+              aria-label={`Bulk edit selected (${selectedCount})`}
+              className="rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide"
+              style={{
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-primary)',
+                backgroundColor: 'var(--message-background)',
+              }}
+            >
+              Bulk Edit ({selectedCount})
             </button>
           )}
           <div

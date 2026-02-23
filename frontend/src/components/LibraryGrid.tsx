@@ -20,6 +20,7 @@ type Props = {
   onSelectionChange?: (ids: Set<number>) => void
   selectedCount?: number
   onDeleteSelected?: () => void
+  onBulkEditSelected?: () => void
   onAddBook?: () => void
   onReloadBooks?: () => void
   metadataVocabulary?: MetadataVocabularyResponse | null
@@ -45,6 +46,7 @@ export default function LibraryGrid({
   onSelectionChange,
   selectedCount = 0,
   onDeleteSelected,
+  onBulkEditSelected,
   onAddBook,
   onReloadBooks,
   metadataVocabulary = null,
@@ -53,6 +55,7 @@ export default function LibraryGrid({
   const [draftEdits, setDraftEdits] = useState<Record<number, DraftEdit>>({})
   const canEdit = Boolean(onEditingChange)
   const showBulkDelete = isEditing && selectedCount > 0 && Boolean(onDeleteSelected)
+  const showBulkEdit = isEditing && selectedCount > 0 && Boolean(onBulkEditSelected)
 
   useEffect(() => {
     if (!isEditing) {
@@ -259,6 +262,21 @@ export default function LibraryGrid({
               }}
             >
               Delete Selected ({selectedCount})
+            </button>
+          )}
+          {showBulkEdit && (
+            <button
+              type="button"
+              onClick={() => onBulkEditSelected?.()}
+              aria-label={`Bulk edit selected (${selectedCount})`}
+              className="rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide"
+              style={{
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-primary)',
+                backgroundColor: 'var(--message-background)',
+              }}
+            >
+              Bulk Edit ({selectedCount})
             </button>
           )}
           <div
