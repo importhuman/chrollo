@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-02-24
+- [x] **Auth UX:** Stabilized draft metadata inputs by keying tag/genre add fields to book ids and routed assistant/draft/conversation fetches through `fetchWithCredentials` for auth consistency; `make check` passing.
 - [x] **Infra:** Made `test_lifespan_requires_llm_api_key` deterministic by clearing `LOCAL_LLM_URL` in the test and re-ran `make check`.
 - [x] **Assistant UI:** Removed the helper hint under the unified chat input and centered the theme toggle in the sidebar.
 - [x] **Assistant UI:** Support attaching multiple images, append selections, and remove individual attachments before sending; ensured only remaining files are sent to `/api/assistant` with new App-level test coverage.

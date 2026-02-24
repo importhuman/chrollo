@@ -9,6 +9,7 @@ import type {
   DraftVerificationResponse,
   PendingDraft,
 } from '../types'
+import { fetchWithCredentials } from '../api'
 
 export type ConversationSummary = {
   id: string
@@ -130,7 +131,7 @@ const fetchConversationSummaries = async (): Promise<ConversationSummary[]> => {
   }
 
   conversationSummariesPromise = (async () => {
-    const response = await fetch('/api/conversations')
+    const response = await fetchWithCredentials('/api/conversations')
     if (!response.ok) {
       return []
     }
@@ -176,7 +177,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
   }, [])
 
   const loadConversationDetail = useCallback(async (conversationId: string) => {
-    const response = await fetch(`/api/conversations/${conversationId}`)
+    const response = await fetchWithCredentials(`/api/conversations/${conversationId}`)
     if (!response.ok) {
       throw new Error('Unable to load conversation.')
     }
@@ -242,7 +243,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
 
       const poll = async () => {
         try {
-          const startResponse = await fetch(`/api/drafts/${draftId}/verify`, {
+          const startResponse = await fetchWithCredentials(`/api/drafts/${draftId}/verify`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ conversation_id: conversationId }),
@@ -252,7 +253,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
           }
 
           while (verificationRef.current === draftId) {
-            const statusResponse = await fetch(`/api/drafts/${draftId}/verify`)
+            const statusResponse = await fetchWithCredentials(`/api/drafts/${draftId}/verify`)
             if (!statusResponse.ok) {
               throw new Error('Unable to read verification status.')
             }
@@ -321,7 +322,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
           formData.append('conversation_id', selectedConversationId)
         }
 
-        const response = await fetch('/api/assistant', {
+        const response = await fetchWithCredentials('/api/assistant', {
           method: 'POST',
           body: formData,
         })
@@ -398,7 +399,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
             genres: metadata?.genres ?? [],
           },
         }))
-        const response = await fetch(`/api/drafts/${pendingDraft.draftId}/persist`, {
+        const response = await fetchWithCredentials(`/api/drafts/${pendingDraft.draftId}/persist`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ books: sanitizedBooks }),
@@ -456,7 +457,9 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     setPersistError(null)
 
     try {
-      const response = await fetch(`/api/drafts/${pendingDraft.draftId}`, { method: 'DELETE' })
+      const response = await fetchWithCredentials(`/api/drafts/${pendingDraft.draftId}`, {
+        method: 'DELETE',
+      })
       if (!response.ok) {
         throw new Error('Unable to cancel draft.')
       }

@@ -38,8 +38,8 @@ export default function EditDraftModal({
   metadataLoading,
   metadataError,
 }: Props) {
-  const [tagInputs, setTagInputs] = useState<Record<number, string>>({})
-  const [genreInputs, setGenreInputs] = useState<Record<number, string>>({})
+  const [tagInputs, setTagInputs] = useState<Record<string, string>>({})
+  const [genreInputs, setGenreInputs] = useState<Record<string, string>>({})
 
   const readingOptions = useMemo(
     () =>
@@ -61,16 +61,16 @@ export default function EditDraftModal({
 
   if (!isOpen || !pendingDraft) return null
 
-  const handleAddTag = (index: number) => {
-    const value = tagInputs[index]?.trim()
+  const handleAddTag = (index: number, bookKey: string) => {
+    const value = tagInputs[bookKey]?.trim()
     if (!value) return
     const currentTags = pendingDraft.books[index]?.metadata?.tags ?? []
     if (currentTags.includes(value)) {
-      setTagInputs((prev) => ({ ...prev, [index]: '' }))
+      setTagInputs((prev) => ({ ...prev, [bookKey]: '' }))
       return
     }
     onMetadataChange(index, { tags: [...currentTags, value] })
-    setTagInputs((prev) => ({ ...prev, [index]: '' }))
+    setTagInputs((prev) => ({ ...prev, [bookKey]: '' }))
   }
 
   const handleRemoveTag = (index: number, tag: string) => {
@@ -87,16 +87,16 @@ export default function EditDraftModal({
     onMetadataChange(index, { genres: [...currentGenres, genre] })
   }
 
-  const handleAddGenre = (index: number) => {
-    const value = genreInputs[index]?.trim()
+  const handleAddGenre = (index: number, bookKey: string) => {
+    const value = genreInputs[bookKey]?.trim()
     if (!value) return
     const currentGenres = pendingDraft.books[index]?.metadata?.genres ?? []
     if (currentGenres.includes(value)) {
-      setGenreInputs((prev) => ({ ...prev, [index]: '' }))
+      setGenreInputs((prev) => ({ ...prev, [bookKey]: '' }))
       return
     }
     onMetadataChange(index, { genres: [...currentGenres, value] })
-    setGenreInputs((prev) => ({ ...prev, [index]: '' }))
+    setGenreInputs((prev) => ({ ...prev, [bookKey]: '' }))
   }
 
   return (
@@ -155,6 +155,9 @@ export default function EditDraftModal({
           ) : (
             pendingDraft.books.map((book, index) => {
               const metadata = resolveMetadata(book.metadata)
+              const bookKey = String(
+                book.id ?? `${book.title ?? 'untitled'}-${book.author ?? 'unknown'}`,
+              )
               return (
                 <div
                   key={book.id ?? `${book.title ?? 'untitled'}-${book.author ?? 'unknown'}`}
@@ -301,14 +304,14 @@ export default function EditDraftModal({
                       {/* Allow the add-row controls to wrap on narrow widths so buttons stay inside the card. */}
                       <div className="flex flex-wrap gap-2">
                         <input
-                          value={genreInputs[index] ?? ''}
+                          value={genreInputs[bookKey] ?? ''}
                           onChange={(event) =>
-                            setGenreInputs((prev) => ({ ...prev, [index]: event.target.value }))
+                            setGenreInputs((prev) => ({ ...prev, [bookKey]: event.target.value }))
                           }
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') {
                               event.preventDefault()
-                              handleAddGenre(index)
+                              handleAddGenre(index, bookKey)
                             }
                           }}
                           placeholder="Add a new genre…"
@@ -321,7 +324,7 @@ export default function EditDraftModal({
                         />
                         <button
                           type="button"
-                          onClick={() => handleAddGenre(index)}
+                          onClick={() => handleAddGenre(index, bookKey)}
                           className="rounded-2xl border px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em]"
                           style={{
                             borderColor: 'var(--border-strong)',
@@ -359,14 +362,14 @@ export default function EditDraftModal({
                       {/* Allow the add-row controls to wrap on narrow widths so buttons stay inside the card. */}
                       <div className="flex flex-wrap gap-2">
                         <input
-                          value={tagInputs[index] ?? ''}
+                          value={tagInputs[bookKey] ?? ''}
                           onChange={(event) =>
-                            setTagInputs((prev) => ({ ...prev, [index]: event.target.value }))
+                            setTagInputs((prev) => ({ ...prev, [bookKey]: event.target.value }))
                           }
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') {
                               event.preventDefault()
-                              handleAddTag(index)
+                              handleAddTag(index, bookKey)
                             }
                           }}
                           placeholder="Add a tag…"
@@ -379,7 +382,7 @@ export default function EditDraftModal({
                         />
                         <button
                           type="button"
-                          onClick={() => handleAddTag(index)}
+                          onClick={() => handleAddTag(index, bookKey)}
                           className="rounded-2xl border px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em]"
                           style={{
                             borderColor: 'var(--border-strong)',
