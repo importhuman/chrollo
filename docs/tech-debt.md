@@ -9,6 +9,8 @@
 
 ## P2
 - **Review/save CTA falls back when switching conversations** — The pending draft prompt now disappears when the user switches conversations and then returns, because the CTA state is only tracked in localStorage. Capture this in the backend (or in the conversation transcript) so the review/save workflow is consistent across tabs and reloads.
+- **Rate limiting + observability** — Add per-user/IP rate limiting for `/api/assistant` and auth endpoints, plus structured request/tool timing logs.
+- **Real email delivery setup** — Replace no-op email delivery with a real provider (SMTP or API), wired through config and testable mocks.
 
 ## P3
 - **Assistant export tool deferred** — Skip JSON export for now; define the export payload schema and add the export tool when the assistant tooling surface stabilizes.

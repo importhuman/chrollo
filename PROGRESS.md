@@ -228,7 +228,7 @@
 - [x] Task 7: Design review + polish
 - [x] Task 8: Testing, docs, and onboarding notes
 
-### [ ] Phase 5: Multi-User & Security
+### [x] Phase 5: Multi-User & Security
 - [x] Task 0: Worktree setup + Bun migration
 - [x] Task 1: Multi-user tables + user_id ownership columns
 - [x] Task 2: Auth config + Argon2 hashing helpers
@@ -243,4 +243,4 @@
 - [x] Task 8: UI view selector and library tiles
 - [x] Task 9: Assistant tool expansion (CRUD). Duplicates - abandoned. Export - deferred.
 - [x] Task 10: Resizable split view for unified view
-- [ ] Task 11: Library Edit Mode (inline editing, bulk operations, add/delete)
+- [x] Task 11: Library Edit Mode (inline editing, bulk operations, add/delete)
