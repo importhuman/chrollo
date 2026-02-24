@@ -483,6 +483,118 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /Cancel Draft/i })).toBeInTheDocument()
   })
 
+  it('renders attachment thumbnails before and after sending', async () => {
+    const user = userEvent.setup()
+    const createObjectURL = vi.fn(() => 'blob:preview')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+
+    const assistantResponse = {
+      draft_id: '',
+      conversation_id: 'thumbs-1',
+      messages: [
+        {
+          role: 'user',
+          content: 'scan please',
+          attachments: [{ url: '/assistant-images/thumbs-1/asset-1.jpg', filename: 'shelf.jpg' }],
+        },
+        { role: 'assistant', content: 'ok' },
+      ],
+      books: [],
+      tool_logs: [],
+    }
+
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      if (url === '/api/assistant') return Promise.resolve(createResponse(assistantResponse))
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
+    await user.type(input, 'scan please')
+
+    const file = new File(['test'], 'shelf.jpg', { type: 'image/jpeg' })
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    Object.defineProperty(fileInput, 'files', {
+      value: [file],
+      configurable: true,
+    })
+    fireEvent.change(fileInput)
+
+    const pendingPreview = screen.getByAltText('Attachment preview: shelf.jpg')
+    expect(pendingPreview).toHaveAttribute('src', 'blob:preview')
+
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('ok')).toBeInTheDocument()
+    await waitFor(() => {
+      const sentPreview = screen.getByAltText('Attachment preview: shelf.jpg')
+      expect(sentPreview).toHaveAttribute('src', '/assistant-images/thumbs-1/asset-1.jpg')
+    })
+  })
+
+  it('appends multiple attachments and allows removing before sending', async () => {
+    const user = userEvent.setup()
+    const createObjectURL = vi.fn((file: File) => `blob:${file.name}`)
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+
+    const assistantResponse = {
+      draft_id: '',
+      conversation_id: 'multi-attach',
+      messages: [
+        { role: 'user', content: 'scan' },
+        { role: 'assistant', content: 'ok' },
+      ],
+      books: [],
+      tool_logs: [],
+    }
+
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      if (url === '/api/assistant') return Promise.resolve(createResponse(assistantResponse))
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
+    await user.type(input, 'scan')
+
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    const firstFile = new File(['first'], 'first.jpg', { type: 'image/jpeg' })
+    const secondFile = new File(['second'], 'second.jpg', { type: 'image/jpeg' })
+
+    Object.defineProperty(fileInput, 'files', { value: [firstFile], configurable: true })
+    fireEvent.change(fileInput)
+
+    Object.defineProperty(fileInput, 'files', { value: [secondFile], configurable: true })
+    fireEvent.change(fileInput)
+
+    expect(screen.getByAltText('Attachment preview: first.jpg')).toBeInTheDocument()
+    expect(screen.getByAltText('Attachment preview: second.jpg')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /remove attachment first.jpg/i }))
+
+    expect(screen.queryByAltText('Attachment preview: first.jpg')).not.toBeInTheDocument()
+    expect(screen.getByAltText('Attachment preview: second.jpg')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('ok')).toBeInTheDocument()
+
+    const assistantCall = fetchStub.mock.calls.find((call) => call[0] === '/api/assistant')
+    expect(assistantCall).toBeDefined()
+    const formData = assistantCall![1].body as FormData
+    const images = formData.getAll('images') as File[]
+    expect(images).toHaveLength(1)
+    expect(images[0]?.name).toBe('second.jpg')
+  })
+
   it('cancels detected drafts from the assistant panel', async () => {
     const user = userEvent.setup()
     const fetchStub = stubAuthAwareFetch((url, init) => {

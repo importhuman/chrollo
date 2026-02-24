@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   AssistantMessage,
+  AssistantAttachment,
   AssistantResponse,
   AssistantToolLog,
   BookMetadata,
@@ -50,8 +51,43 @@ const normalizeBooks = (books: DetectedBook[] = []) =>
     }
   })
 
+const normalizeAttachments = (value: unknown): AssistantAttachment[] => {
+  if (!Array.isArray(value)) return []
+  const normalized: AssistantAttachment[] = []
+  value.forEach((attachment) => {
+    if (!attachment || typeof attachment !== 'object') return
+    const record = attachment as { url?: unknown; filename?: unknown; content_type?: unknown }
+    if (typeof record.url !== 'string' || typeof record.filename !== 'string') return
+    normalized.push({
+      url: record.url,
+      filename: record.filename,
+      content_type: typeof record.content_type === 'string' ? record.content_type : null,
+    })
+  })
+  return normalized
+}
+
 const normalizeMessages = (messages: AssistantMessage[] = []) =>
-  messages.map((message) => ({ ...message, id: message.id ?? createClientId() }))
+  messages.map((message) => ({
+    ...message,
+    id: message.id ?? createClientId(),
+    attachments: normalizeAttachments(message.attachments),
+  }))
+
+const buildOptimisticAttachments = (files: File[]): AssistantAttachment[] => {
+  // We create temporary object URLs so the optimistic user message can render
+  // image previews immediately while the backend processes the scan request.
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return []
+  }
+  return files
+    .map((file) => ({
+      url: URL.createObjectURL(file),
+      filename: file.name,
+      content_type: file.type,
+    }))
+    .filter((attachment) => attachment.url)
+}
 
 let conversationSummariesCache: ConversationSummary[] | null = null
 let conversationSummariesPromise: Promise<ConversationSummary[]> | null = null
@@ -127,6 +163,9 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const verificationRef = useRef<string | null>(null)
+  // Track object URLs so we can revoke them once the server sends back
+  // its canonical message list and we no longer need the temp previews.
+  const optimisticPreviewUrlsRef = useRef<string[]>([])
   const lastStoredDraftConversationId = useRef<string | null>(null)
 
   const appendAssistantMessage = useCallback((content: string) => {
@@ -264,12 +303,15 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
       setIsScanning(true)
       setScanError(null)
 
+      const optimisticAttachments = buildOptimisticAttachments(files)
       const optimisticUserMessage: AssistantMessage = {
         id: createClientId(),
         role: 'user',
         content: userMessage || (files.length > 0 ? `[Uploaded ${files.length} image(s)]` : ''),
+        attachments: optimisticAttachments,
       }
       setAssistantMessages((previous) => [...previous, optimisticUserMessage])
+      optimisticPreviewUrlsRef.current = optimisticAttachments.map((attachment) => attachment.url)
 
       try {
         const formData = new FormData()
@@ -305,6 +347,11 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
 
         setAssistantMessages(normalizeMessages(payload.messages ?? []))
         setAssistantToolLogs(payload.tool_logs ?? [])
+
+        if (optimisticPreviewUrlsRef.current.length > 0 && typeof URL !== 'undefined') {
+          optimisticPreviewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+          optimisticPreviewUrlsRef.current = []
+        }
 
         const hasDraftBooks = Array.isArray(payload.books) && payload.books.length > 0
         if (payload.draft_id && hasDraftBooks) {

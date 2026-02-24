@@ -53,11 +53,23 @@ class AssistantToolLog(BaseModel):
     raw_response: str
 
 
+class AssistantAttachment(BaseModel):
+    url: str
+    filename: str
+    content_type: str | None = None
+
+
+class AssistantMessage(BaseModel):
+    role: str
+    content: str
+    attachments: list[AssistantAttachment] = Field(default_factory=list)
+
+
 class AssistantResponse(BaseModel):
     conversation_id: str
     draft_id: str
     expires_at: datetime
-    messages: list[dict[str, str]] = Field(default_factory=list)
+    messages: list[AssistantMessage] = Field(default_factory=list)
     books: list[Book] = Field(default_factory=list)
     tool_logs: list[AssistantToolLog] = Field(default_factory=list)
 

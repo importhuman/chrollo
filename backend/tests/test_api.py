@@ -476,6 +476,52 @@ def test_post_assistant_creates_conversation(mock_run, api_client):
 
 
 @patch("backend.app.main.run_assistant_turn")
+def test_post_assistant_attaches_images_to_messages(mock_run, api_client):
+    client, db_path, _, _ = api_client
+    email, _, _ = _create_and_verify_account(client)
+    now = datetime.now(timezone.utc)
+    state = ConversationState(
+        conversation_id="conv-attachments",
+        created_at=now,
+        expires_at=now + timedelta(hours=1),
+        messages=[
+            {"role": "user", "content": "Find books"},
+            {"role": "assistant", "content": "done"},
+        ],
+    )
+    mock_run.return_value = (state, [], [])
+
+    files = [
+        ("images", ("shelf-1.jpg", b"image1", "image/jpeg")),
+        ("images", ("shelf-2.jpg", b"image2", "image/jpeg")),
+    ]
+    response = client.post(
+        "/api/assistant",
+        data={"message": "Find books"},
+        files=files,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    user_message = body["messages"][0]
+    assert user_message["role"] == "user"
+    assert user_message["attachments"]
+    assert [attachment["filename"] for attachment in user_message["attachments"]] == [
+        "shelf-1.jpg",
+        "shelf-2.jpg",
+    ]
+    assert all(
+        attachment["url"].startswith(f"/assistant-images/{state.conversation_id}/")
+        for attachment in user_message["attachments"]
+    )
+
+    conversation = client.get(f"/api/conversations/{state.conversation_id}")
+    assert conversation.status_code == 200
+    stored_message = conversation.json()["messages"][0]
+    assert stored_message["attachments"][0]["filename"] == "shelf-1.jpg"
+
+
+@patch("backend.app.main.run_assistant_turn")
 def test_post_assistant_refreshes_ttl(mock_run, api_client):
     client, _, _, _ = api_client
     _create_and_verify_account(client)

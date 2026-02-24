@@ -394,6 +394,16 @@ export default function LibraryGrid({
             const draftAuthor = currentDraft.author
             const draftNotes = currentDraft.notes
             const notesId = `notes-${bookId}`
+            const genreChipStyle = {
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+              backgroundColor: 'var(--user-message-background)',
+            }
+            const tagChipStyle = {
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-muted)',
+              backgroundColor: 'var(--card-background)',
+            }
 
             return (
               <article
@@ -561,24 +571,18 @@ export default function LibraryGrid({
                     {genres.slice(0, 2).map((genre) => (
                       <span
                         key={genre}
+                        data-chip-kind="genre"
                         className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
-                        style={{
-                          borderColor: 'var(--border-strong)',
-                          color: 'var(--text-muted)',
-                          backgroundColor: 'var(--card-background)',
-                        }}
+                        style={genreChipStyle}
                       >
                         {genre}
                       </span>
                     ))}
                     {genres.length > 2 && (
                       <span
+                        data-chip-kind="genre"
                         className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
-                        style={{
-                          borderColor: 'var(--border-strong)',
-                          color: 'var(--text-muted)',
-                          backgroundColor: 'var(--card-background)',
-                        }}
+                        style={genreChipStyle}
                       >
                         +{genres.length - 2}
                       </span>
@@ -586,24 +590,18 @@ export default function LibraryGrid({
                     {tags.slice(0, 2).map((tag) => (
                       <span
                         key={tag}
+                        data-chip-kind="tag"
                         className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
-                        style={{
-                          borderColor: 'var(--border-strong)',
-                          color: 'var(--text-muted)',
-                          backgroundColor: 'var(--card-background)',
-                        }}
+                        style={tagChipStyle}
                       >
                         {tag}
                       </span>
                     ))}
                     {tags.length > 2 && (
                       <span
+                        data-chip-kind="tag"
                         className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] font-semibold uppercase"
-                        style={{
-                          borderColor: 'var(--border-strong)',
-                          color: 'var(--text-muted)',
-                          backgroundColor: 'var(--card-background)',
-                        }}
+                        style={tagChipStyle}
                       >
                         +{tags.length - 2}
                       </span>

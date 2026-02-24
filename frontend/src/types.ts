@@ -27,6 +27,13 @@ export type AssistantMessage = {
   id?: string
   role: 'user' | 'assistant'
   content: string
+  attachments?: AssistantAttachment[]
+}
+
+export type AssistantAttachment = {
+  url: string
+  filename: string
+  content_type?: string | null
 }
 
 export type AssistantToolLog = {

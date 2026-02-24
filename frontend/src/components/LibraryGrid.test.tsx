@@ -191,6 +191,18 @@ describe('LibraryGrid', () => {
     })
   })
 
+  it('renders tag and genre chips with distinct styling', () => {
+    renderGrid({ isEditing: false })
+
+    const genreChip = screen.getByText('fiction')
+    const tagChip = screen.getByText('tag1')
+
+    expect(genreChip).toHaveAttribute('data-chip-kind', 'genre')
+    expect(tagChip).toHaveAttribute('data-chip-kind', 'tag')
+    expect(genreChip.getAttribute('style')).toContain('border-color: var(--accent)')
+    expect(tagChip.getAttribute('style')).toContain('border-color: var(--border-strong)')
+  })
+
   describe('empty state', () => {
     it('shows empty message when no books', () => {
       renderGrid({ books: [], status: 'loaded' })

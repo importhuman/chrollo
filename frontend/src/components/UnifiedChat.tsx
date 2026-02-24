@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AssistantMessage, PendingDraft } from '../types'
 
 type Props = {
@@ -79,6 +79,13 @@ const renderMarkdown = (value: string) => {
   return html
 }
 
+type PendingAttachment = {
+  id: string
+  url: string
+  filename: string
+  file: File
+}
+
 export default function UnifiedChat({
   messages,
   onScan,
@@ -93,6 +100,9 @@ export default function UnifiedChat({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const pendingAttachmentsRef = useRef<PendingAttachment[]>([])
+  const attachmentIdRef = useRef(0)
+  const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([])
 
   useEffect(() => {
     if (scrollRef.current && typeof scrollRef.current.scrollTo === 'function') {
@@ -103,11 +113,60 @@ export default function UnifiedChat({
     }
   }, [messages, isScanning])
 
+  useEffect(() => {
+    pendingAttachmentsRef.current = pendingAttachments
+  }, [pendingAttachments])
+
+  useEffect(() => {
+    return () => {
+      if (typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') {
+        return
+      }
+      pendingAttachmentsRef.current.forEach((attachment) => URL.revokeObjectURL(attachment.url))
+    }
+  }, [])
+
+  const handleAttachmentChange = () => {
+    const files = fileInputRef.current?.files ? Array.from(fileInputRef.current.files) : []
+    if (files.length === 0) {
+      return
+    }
+    const canCreateObjectUrl =
+      typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+    // Store selected files in component state so we can append new selections,
+    // render previews, and remove individual items before sending.
+    const nextAttachments = files.map((file) => {
+      attachmentIdRef.current += 1
+      return {
+        id: `attachment-${attachmentIdRef.current}`,
+        url: canCreateObjectUrl ? URL.createObjectURL(file) : '',
+        filename: file.name,
+        file,
+      }
+    })
+    setPendingAttachments((previous) => [...previous, ...nextAttachments])
+    if (fileInputRef.current) {
+      // Reset the input so selecting the same file twice still triggers change.
+      fileInputRef.current.value = ''
+    }
+  }
+
+  const handleRemoveAttachment = (attachmentId: string) => {
+    setPendingAttachments((previous) => {
+      const target = previous.find((attachment) => attachment.id === attachmentId)
+      if (target && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(target.url)
+      }
+      return previous.filter((attachment) => attachment.id !== attachmentId)
+    })
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!inputRef.current) return
     const content = inputRef.current.value.trim()
-    const files = fileInputRef.current?.files ? Array.from(fileInputRef.current.files) : []
+    // Use the tracked attachments instead of the input's FileList so removals apply.
+    const files = pendingAttachments.map((attachment) => attachment.file)
 
     if (!content && files.length === 0) return
 
@@ -116,6 +175,10 @@ export default function UnifiedChat({
     // Clear inputs immediately for better UX
     inputRef.current.value = ''
     if (fileInputRef.current) fileInputRef.current.value = ''
+    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      pendingAttachments.forEach((attachment) => URL.revokeObjectURL(attachment.url))
+    }
+    setPendingAttachments([])
   }
 
   const messageContainerClass = `flex-1 w-full overflow-y-auto p-6 no-scrollbar ${messages.length > 0 ? 'space-y-8' : ''}`
@@ -144,10 +207,31 @@ export default function UnifiedChat({
               <div className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   className={`max-w-[80%] message-bubble ${msg.role === 'user' ? 'message-user' : 'message-assistant'}`}
-                  dangerouslySetInnerHTML={{
-                    __html: msg.content.trim().length > 0 ? renderMarkdown(msg.content) : '<p></p>',
-                  }}
-                />
+                >
+                  {/*
+                    Render uploaded image previews above the user message text
+                    so scans keep visual context after they are sent.
+                  */}
+                  {msg.role === 'user' && msg.attachments && msg.attachments.length > 0 && (
+                    <div className="mb-2 flex flex-wrap gap-2">
+                      {msg.attachments.map((attachment) => (
+                        <img
+                          key={attachment.url}
+                          src={attachment.url}
+                          alt={`Attachment preview: ${attachment.filename}`}
+                          className="h-16 w-16 rounded-lg border object-cover"
+                          style={{ borderColor: 'var(--border-strong)' }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html:
+                        msg.content.trim().length > 0 ? renderMarkdown(msg.content) : '<p></p>',
+                    }}
+                  />
+                </div>
               </div>
               {msg.role === 'assistant' && pendingDraft && idx === messages.length - 1 && (
                 <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--border-strong)' }}>
@@ -271,6 +355,37 @@ export default function UnifiedChat({
 
       <div className="border-t p-6" style={{ borderColor: 'var(--border-strong)' }}>
         <form onSubmit={handleSubmit} className="relative w-full">
+          {pendingAttachments.length > 0 && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {/*
+                Keep image previews visible while composing so the user can
+                confirm the selected uploads before sending a scan request.
+              */}
+              {pendingAttachments.map((attachment) => (
+                <div key={attachment.id} className="relative">
+                  <img
+                    src={attachment.url}
+                    alt={`Attachment preview: ${attachment.filename}`}
+                    className="h-14 w-14 rounded-lg border object-cover"
+                    style={{ borderColor: 'var(--border-strong)' }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove attachment ${attachment.filename}`}
+                    onClick={() => handleRemoveAttachment(attachment.id)}
+                    className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full text-[10px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    style={{
+                      backgroundColor: 'rgba(190, 18, 60, 0.95)',
+                      color: '#ffffff',
+                      border: '1px solid rgba(190, 18, 60, 0.95)',
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           <textarea
             ref={inputRef}
             aria-label="Prompt input"
@@ -300,6 +415,7 @@ export default function UnifiedChat({
               className="sr-only"
               id="file-upload"
               aria-label="Attach images"
+              onChange={handleAttachmentChange}
             />
             <label
               htmlFor="file-upload"

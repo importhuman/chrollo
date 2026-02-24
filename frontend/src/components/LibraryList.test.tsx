@@ -14,7 +14,7 @@ const mockBooks: BookRow[] = [
     title: 'Book One',
     author: 'Author One',
     notes: 'First book note',
-    metadata: { reading_status: null, tags: [], genres: [] },
+    metadata: { reading_status: null, tags: ['tag1'], genres: ['fiction'] },
   },
   {
     id: 2,
@@ -86,5 +86,17 @@ describe('LibraryList', () => {
     renderList({ isEditing: true })
 
     expect(await screen.findAllByLabelText(/notes/i)).toHaveLength(2)
+  })
+
+  it('renders tag and genre chips with distinct styling', () => {
+    renderList({ isEditing: false })
+
+    const genreChip = screen.getByText('fiction')
+    const tagChip = screen.getByText('tag1')
+
+    expect(genreChip).toHaveAttribute('data-chip-kind', 'genre')
+    expect(tagChip).toHaveAttribute('data-chip-kind', 'tag')
+    expect(genreChip.getAttribute('style')).toContain('border-color: var(--accent)')
+    expect(tagChip.getAttribute('style')).toContain('border-color: var(--border-strong)')
   })
 })

@@ -377,6 +377,7 @@ export default function LibraryList({
             }
             const statusLabel = metadata.reading_status ?? undefined
             const tags = metadata.tags ?? []
+            const genres = metadata.genres ?? []
             const bookId = book.id ?? idx
             const isSelected = selectedBookIds.has(bookId)
             const currentDraft = getDraft(book)
@@ -384,6 +385,16 @@ export default function LibraryList({
             const draftAuthor = currentDraft.author
             const draftNotes = currentDraft.notes
             const notesId = `notes-${bookId}`
+            const genreChipStyle = {
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+              backgroundColor: 'var(--user-message-background)',
+            }
+            const tagChipStyle = {
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-muted)',
+              backgroundColor: 'var(--card-background)',
+            }
 
             return (
               <div
@@ -527,17 +538,24 @@ export default function LibraryList({
                     {statusLabel}
                   </span>
                 )}
-                {tags.length > 0 && (
+                {(genres.length > 0 || tags.length > 0) && (
                   <div className="mt-3 flex flex-wrap gap-2">
+                    {genres.map((genre) => (
+                      <span
+                        key={genre}
+                        data-chip-kind="genre"
+                        className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] uppercase"
+                        style={genreChipStyle}
+                      >
+                        {genre}
+                      </span>
+                    ))}
                     {tags.map((tag) => (
                       <span
                         key={tag}
+                        data-chip-kind="tag"
                         className="max-w-full break-words rounded-full border px-2 py-1 text-[10px] uppercase"
-                        style={{
-                          color: 'var(--text-muted)',
-                          backgroundColor: 'var(--card-background)',
-                          borderColor: 'var(--border-strong)',
-                        }}
+                        style={tagChipStyle}
                       >
                         {tag}
                       </span>

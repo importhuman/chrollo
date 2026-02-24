@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import logging
+import shutil
 import sqlite3
 import sys
 import tempfile
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -120,6 +122,18 @@ def _user_conversations_directory(user_id: int) -> Path:
     return path
 
 
+def _user_conversation_assets_root(user_id: int) -> Path:
+    path = USER_DATA_ROOT / str(user_id) / "conversation-assets"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _user_conversation_assets_directory(user_id: int, conversation_id: str) -> Path:
+    path = _user_conversation_assets_root(user_id) / conversation_id
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def _append_conversation_message(user_id: int, conversation_id: str, message: dict[str, str]) -> None:
     if not conversation_id:
         return
@@ -136,6 +150,43 @@ def _append_conversation_message(user_id: int, conversation_id: str, message: di
         return
     state.messages.append(message)
     persist_conversation(conversations_dir, state)
+
+
+def _attach_assets_to_last_user_message(
+    state: ConversationState,
+    attachments: list[dict[str, str | None]],
+) -> None:
+    if not attachments:
+        return
+    for message in reversed(state.messages):
+        if message.get("role") == "user":
+            message["attachments"] = attachments
+            return
+
+
+def _store_conversation_assets(
+    *,
+    user_id: int,
+    conversation_id: str,
+    assets: list[dict[str, Any]],
+) -> list[dict[str, str | None]]:
+    if not assets:
+        return []
+    attachments: list[dict[str, str | None]] = []
+    assets_dir = _user_conversation_assets_directory(user_id, conversation_id)
+    for asset in assets:
+        suffix = Path(asset.get("filename") or "").suffix or ".jpg"
+        stored_name = f"{uuid.uuid4().hex}{suffix}"
+        target = assets_dir / stored_name
+        target.write_bytes(asset["bytes"])
+        attachments.append(
+            {
+                "url": f"/assistant-images/{conversation_id}/{stored_name}",
+                "filename": asset.get("filename") or stored_name,
+                "content_type": asset.get("content_type"),
+            }
+        )
+    return attachments
 
 
 REQUIRE_USER_DEP = Depends(require_user)
@@ -287,6 +338,44 @@ def _create_covers_subapp() -> FastAPI:
     covers_app.mount("/", StaticFiles(directory=str(covers_dir), html=False))
 
     return covers_app
+
+
+def _create_conversation_assets_subapp() -> FastAPI:
+    assets_app = FastAPI(
+        dependencies=[Depends(require_user)],
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
+    )
+
+    @assets_app.get("/{conversation_id}/{filename}")
+    def get_conversation_asset(
+        conversation_id: str,
+        filename: str,
+        user: AuthenticatedUser = REQUIRE_USER_DEP,
+    ) -> Response:
+        conversations_dir = _user_conversations_directory(user.user_id)
+        ttl_seconds = config.get_conversation_ttl_seconds()
+        try:
+            load_conversation(
+                conversations_dir,
+                conversation_id,
+                ttl_seconds,
+                refresh=False,
+            )
+        except ConversationNotFoundError:
+            return Response(status_code=404)
+        except ConversationExpiredError:
+            return Response(status_code=410)
+
+        safe_filename = Path(filename).name
+        assets_dir = _user_conversation_assets_directory(user.user_id, conversation_id)
+        asset_path = assets_dir / safe_filename
+        if not asset_path.exists():
+            return Response(status_code=404)
+        return FileResponse(asset_path)
+
+    return assets_app
 
 
 def create_app() -> FastAPI:
@@ -500,6 +589,7 @@ def create_app() -> FastAPI:
                             "path": Path(temp_file.name),
                             "filename": upload.filename,
                             "bytes": contents,
+                            "content_type": upload.content_type,
                         }
                     )
 
@@ -524,6 +614,15 @@ def create_app() -> FastAPI:
             response_books = books
             response_tool_logs = list(state.tool_logs) + tool_logs
 
+            attachments = _store_conversation_assets(
+                user_id=user.user_id,
+                conversation_id=response_state.conversation_id,
+                assets=temp_assets,
+            )
+            _attach_assets_to_last_user_message(response_state, attachments)
+            if attachments:
+                persist_conversation(conversations_dir, response_state)
+
             user_message = state.messages[-1]["content"] if state.messages else ""
             if temp_assets:
                 first_asset = temp_assets[0]
@@ -547,7 +646,11 @@ def create_app() -> FastAPI:
             for asset in temp_assets:
                 asset["path"].unlink(missing_ok=True)
 
-        cleanup_expired_conversations(conversations_dir)
+        removed_conversations = cleanup_expired_conversations(conversations_dir)
+        if removed_conversations:
+            assets_root = _user_conversation_assets_root(user.user_id)
+            for conversation in removed_conversations:
+                shutil.rmtree(assets_root / conversation, ignore_errors=True)
 
         assert response_state is not None
         return AssistantResponse(
@@ -876,6 +979,7 @@ def create_app() -> FastAPI:
         _set_session_cookie(response, user.token)
         return AuthStatusResponse(status="authenticated", message="Password changed")
 
+    app.mount("/assistant-images", _create_conversation_assets_subapp())
     app.mount("/covers", _create_covers_subapp())
     return app
 

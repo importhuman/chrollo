@@ -56,6 +56,18 @@ def _normalize_messages(messages: Sequence[dict[str, object]]) -> list[dict[str,
     return normalized
 
 
+def _normalize_stored_messages(messages: Sequence[dict[str, object]]) -> list[dict[str, object]]:
+    normalized: list[dict[str, object]] = []
+    for message in messages:
+        role = message.get("role") if isinstance(message.get("role"), str) else "assistant"
+        content = _coerce_message_content(message.get("content"))
+        stored: dict[str, object] = {"role": role, "content": content}
+        if isinstance(message.get("attachments"), list):
+            stored["attachments"] = message.get("attachments")
+        normalized.append(stored)
+    return normalized
+
+
 def _detection_context(aggregated_books: list[Book], image_paths: list[Path]) -> list[str]:
     context: list[str] = []
     if image_paths:
@@ -193,7 +205,8 @@ def run_assistant_turn(
     else:
         state = create_conversation(conversations_dir, ttl_seconds)
 
-    previous_messages = _normalize_messages(state.messages)
+    stored_messages = _normalize_stored_messages(state.messages)
+    previous_messages = _normalize_messages(stored_messages)
     aggregated_books: list[Book] = []
     new_tool_logs: list[dict[str, object]] = []
     tool_messages: list[dict[str, str]] = []
@@ -208,7 +221,7 @@ def run_assistant_turn(
             error_text = format_llm_error(exc)
             return _handle_llm_failure(
                 state=state,
-                previous_messages=previous_messages,
+                previous_messages=stored_messages,
                 payload=payload,
                 error_message=error_text,
                 conversations_dir=conversations_dir,
@@ -314,7 +327,7 @@ def run_assistant_turn(
         assistant_reply = _compose_error_reply("Tool loop limit reached")
 
     state.latest_message = payload
-    state.messages = previous_messages
+    state.messages = stored_messages
     state.messages.append({"role": "user", "content": payload})
     state.messages.extend(tool_messages)
     state.messages.append({"role": "assistant", "content": assistant_reply})
@@ -330,14 +343,14 @@ def _compose_error_reply(error_text: str) -> str:
 def _handle_llm_failure(
     *,
     state: ConversationState,
-    previous_messages: list[dict[str, str]],
+    previous_messages: list[dict[str, object]],
     payload: str,
     error_message: str,
     conversations_dir: Path,
 ) -> tuple[ConversationState, Sequence[Book], list[dict[str, object]]]:
     assistant_reply = _compose_error_reply(error_message)
     state.latest_message = payload
-    state.messages = previous_messages
+    state.messages = list(previous_messages)
     state.messages.append({"role": "user", "content": payload})
     state.messages.append({"role": "assistant", "content": assistant_reply})
     persist_conversation(conversations_dir, state)
