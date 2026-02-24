@@ -13,6 +13,11 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      '/assistant-images': {
+        target: proxyTarget,
+        changeOrigin: true,
+        secure: false,
+      },
       '/covers': {
         target: proxyTarget,
         changeOrigin: true,
