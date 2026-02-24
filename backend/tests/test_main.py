@@ -108,6 +108,7 @@ def test_execute_verification_appends_failure_message(tmp_path: Path, monkeypatc
 async def test_lifespan_requires_llm_api_key(monkeypatch) -> None:
     monkeypatch.setenv("CHROLLO_PASSWORD_PEPPER", "pepper")
     monkeypatch.delenv("CHROLLO_API_KEY", raising=False)
+    monkeypatch.delenv("LOCAL_LLM_URL", raising=False)
     with pytest.raises(SystemExit):
         async with main_module._lifespan(FastAPI()):
             pass

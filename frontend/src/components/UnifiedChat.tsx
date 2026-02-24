@@ -439,9 +439,6 @@ export default function UnifiedChat({
             </button>
           </div>
         </form>
-        <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
-          Text-only prompts are supported—send a question whenever you like.
-        </p>
       </div>
     </section>
   )

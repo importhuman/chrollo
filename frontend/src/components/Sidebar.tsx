@@ -160,7 +160,7 @@ export default function Sidebar({
         </div>
       </nav>
 
-      <div className="mt-4 flex justify-start px-3 pb-4">
+      <div className="mt-4 flex justify-center px-3 pb-4">
         <button
           type="button"
           onClick={(event) => {

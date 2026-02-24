@@ -6,6 +6,8 @@
 ---
 
 ## 📅 Log: 2026-02-24
+- [x] **Infra:** Made `test_lifespan_requires_llm_api_key` deterministic by clearing `LOCAL_LLM_URL` in the test and re-ran `make check`.
+- [x] **Assistant UI:** Removed the helper hint under the unified chat input and centered the theme toggle in the sidebar.
 - [x] **Assistant UI:** Support attaching multiple images, append selections, and remove individual attachments before sending; ensured only remaining files are sent to `/api/assistant` with new App-level test coverage.
 - [x] **Assistant UI:** Swapped the pending-attachment remove badge to a scoped opaque red pill with a white cross icon for visibility; kept library delete buttons unchanged. (No tests run for this style tweak.)
 
