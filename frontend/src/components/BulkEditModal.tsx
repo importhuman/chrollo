@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { BulkMetadataOperations, MetadataVocabularyResponse } from '../api'
-import { FALLBACK_STATUSES, mergeOptions, normalizeEntries } from '../utils/metadata'
+import {
+  FALLBACK_GENRES,
+  FALLBACK_STATUSES,
+  mergeOptions,
+  normalizeEntries,
+} from '../utils/metadata'
 
 type Props = {
   isOpen: boolean
@@ -22,8 +27,12 @@ export default function BulkEditModal({
   const [readingStatus, setReadingStatus] = useState('')
   const [addTags, setAddTags] = useState('')
   const [removeTags, setRemoveTags] = useState('')
-  const [addGenres, setAddGenres] = useState('')
-  const [removeGenres, setRemoveGenres] = useState('')
+  const [addGenres, setAddGenres] = useState<string[]>([])
+  const [removeGenres, setRemoveGenres] = useState<string[]>([])
+  const [addGenreSearch, setAddGenreSearch] = useState('')
+  const [removeGenreSearch, setRemoveGenreSearch] = useState('')
+  const [isAddGenresOpen, setIsAddGenresOpen] = useState(false)
+  const [isRemoveGenresOpen, setIsRemoveGenresOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -36,18 +45,53 @@ export default function BulkEditModal({
     [metadataVocabulary],
   )
 
+  const genreOptions = useMemo(() => {
+    const baseOptions = mergeOptions(
+      metadataVocabulary?.genres.defaults ?? FALLBACK_GENRES,
+      metadataVocabulary?.genres.custom,
+    )
+    return mergeOptions(baseOptions, [...addGenres, ...removeGenres])
+  }, [metadataVocabulary, addGenres, removeGenres])
+
+  const filteredAddGenreOptions = useMemo(() => {
+    const query = addGenreSearch.trim().toLowerCase()
+    if (!query) return genreOptions
+    return genreOptions.filter((genre) => genre.toLowerCase().includes(query))
+  }, [genreOptions, addGenreSearch])
+
+  const filteredRemoveGenreOptions = useMemo(() => {
+    const query = removeGenreSearch.trim().toLowerCase()
+    if (!query) return genreOptions
+    return genreOptions.filter((genre) => genre.toLowerCase().includes(query))
+  }, [genreOptions, removeGenreSearch])
+
   if (!isOpen) return null
 
   // Split comma-separated inputs, trim whitespace, and normalize duplicates for payload safety.
   const parseEntries = (value: string) =>
     normalizeEntries(value.split(',').map((item) => item.trim()))
 
+  const toggleGenre = (value: string, current: string[], setter: (next: string[]) => void) => {
+    const cleaned = value.trim()
+    if (!cleaned) return
+    const normalized = cleaned.toLowerCase()
+    const next = current.some((item) => item.toLowerCase() === normalized)
+      ? current.filter((item) => item.toLowerCase() !== normalized)
+      : [...current, cleaned]
+    setter(normalizeEntries(next))
+  }
+
+  const formatGenreSummary = (prefix: string, count: number) =>
+    `${prefix}: ${
+      count === 0 ? 'No genres selected' : `${count} genre${count === 1 ? '' : 's'} selected`
+    }`
+
   // Normalize incoming entries and resolve conflicts so add/remove actions never overlap.
   const buildOperations = (): BulkMetadataOperations => {
     const nextAddTags = parseEntries(addTags)
     const nextRemoveTags = parseEntries(removeTags)
-    const nextAddGenres = parseEntries(addGenres)
-    const nextRemoveGenres = parseEntries(removeGenres)
+    const nextAddGenres = normalizeEntries(addGenres)
+    const nextRemoveGenres = normalizeEntries(removeGenres)
 
     const removeTagSet = toLowerSet(nextRemoveTags)
     const removeGenreSet = toLowerSet(nextRemoveGenres)
@@ -74,8 +118,12 @@ export default function BulkEditModal({
     setReadingStatus('')
     setAddTags('')
     setRemoveTags('')
-    setAddGenres('')
-    setRemoveGenres('')
+    setAddGenres([])
+    setRemoveGenres([])
+    setAddGenreSearch('')
+    setRemoveGenreSearch('')
+    setIsAddGenresOpen(false)
+    setIsRemoveGenresOpen(false)
     setError(null)
     setIsSaving(false)
   }
@@ -229,48 +277,240 @@ export default function BulkEditModal({
 
           <div>
             <label
-              htmlFor="bulk-add-genres"
               className="block text-xs font-semibold uppercase tracking-wider"
               style={{ color: 'var(--text-muted)' }}
             >
               Add genres
             </label>
-            <input
-              id="bulk-add-genres"
-              aria-label="Add genres"
-              value={addGenres}
-              onChange={(event) => setAddGenres(event.target.value)}
-              className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--message-background)',
-                color: 'var(--text-primary)',
-              }}
-              placeholder="fiction, classics"
-            />
+            <div className="mt-1 space-y-2">
+              <button
+                type="button"
+                aria-expanded={isAddGenresOpen}
+                aria-haspopup="listbox"
+                onClick={() => {
+                  setIsAddGenresOpen((open) => !open)
+                  setIsRemoveGenresOpen(false)
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--message-background)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span className="min-w-0 truncate">
+                  {formatGenreSummary('Add genres selected', addGenres.length)}
+                </span>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M5 7.5l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {addGenres.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {addGenres.map((genre) => (
+                    <button
+                      key={genre}
+                      type="button"
+                      onClick={() => toggleGenre(genre, addGenres, setAddGenres)}
+                      aria-label={`Remove genre ${genre}`}
+                      className="max-w-full break-words rounded-full border px-3 py-1 text-[10px] uppercase transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      style={{
+                        borderColor: 'var(--accent)',
+                        backgroundColor: 'var(--button-hover)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      <span aria-hidden="true">{genre} ×</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {isAddGenresOpen ? (
+                <div
+                  className="space-y-2 rounded-xl border p-3"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    backgroundColor: 'var(--message-background)',
+                  }}
+                >
+                  <input
+                    value={addGenreSearch}
+                    onChange={(event) => setAddGenreSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        setIsAddGenresOpen(false)
+                      }
+                    }}
+                    autoFocus
+                    aria-label="Search genres"
+                    name="bulk-add-genre-search"
+                    autoComplete="off"
+                    placeholder="Search genres…"
+                    className="w-full rounded-xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    style={{
+                      borderColor: 'var(--border-strong)',
+                      backgroundColor: 'var(--message-background)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <div className="space-y-2">
+                    {filteredAddGenreOptions.length === 0 ? (
+                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        No matches found.
+                      </p>
+                    ) : (
+                      filteredAddGenreOptions.map((genre) => (
+                        <label
+                          key={genre}
+                          className="flex items-center gap-2 text-sm"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={addGenres.some(
+                              (value) => value.toLowerCase() === genre.toLowerCase(),
+                            )}
+                            onChange={() => toggleGenre(genre, addGenres, setAddGenres)}
+                            className="h-4 w-4 rounded border"
+                            style={{
+                              borderColor: 'var(--border-strong)',
+                              accentColor: 'var(--accent)',
+                            }}
+                          />
+                          <span>{genre}</span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
 
           <div>
             <label
-              htmlFor="bulk-remove-genres"
               className="block text-xs font-semibold uppercase tracking-wider"
               style={{ color: 'var(--text-muted)' }}
             >
               Remove genres
             </label>
-            <input
-              id="bulk-remove-genres"
-              aria-label="Remove genres"
-              value={removeGenres}
-              onChange={(event) => setRemoveGenres(event.target.value)}
-              className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--message-background)',
-                color: 'var(--text-primary)',
-              }}
-              placeholder="classic"
-            />
+            <div className="mt-1 space-y-2">
+              <button
+                type="button"
+                aria-expanded={isRemoveGenresOpen}
+                aria-haspopup="listbox"
+                onClick={() => {
+                  setIsRemoveGenresOpen((open) => !open)
+                  setIsAddGenresOpen(false)
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--message-background)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span className="min-w-0 truncate">
+                  {formatGenreSummary('Remove genres selected', removeGenres.length)}
+                </span>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M5 7.5l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {removeGenres.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {removeGenres.map((genre) => (
+                    <button
+                      key={genre}
+                      type="button"
+                      onClick={() => toggleGenre(genre, removeGenres, setRemoveGenres)}
+                      aria-label={`Remove genre ${genre}`}
+                      className="max-w-full break-words rounded-full border px-3 py-1 text-[10px] uppercase transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      style={{
+                        borderColor: 'var(--accent)',
+                        backgroundColor: 'var(--button-hover)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      <span aria-hidden="true">{genre} ×</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {isRemoveGenresOpen ? (
+                <div
+                  className="space-y-2 rounded-xl border p-3"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    backgroundColor: 'var(--message-background)',
+                  }}
+                >
+                  <input
+                    value={removeGenreSearch}
+                    onChange={(event) => setRemoveGenreSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        setIsRemoveGenresOpen(false)
+                      }
+                    }}
+                    autoFocus
+                    aria-label="Search genres"
+                    name="bulk-remove-genre-search"
+                    autoComplete="off"
+                    placeholder="Search genres…"
+                    className="w-full rounded-xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    style={{
+                      borderColor: 'var(--border-strong)',
+                      backgroundColor: 'var(--message-background)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <div className="space-y-2">
+                    {filteredRemoveGenreOptions.length === 0 ? (
+                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        No matches found.
+                      </p>
+                    ) : (
+                      filteredRemoveGenreOptions.map((genre) => (
+                        <label
+                          key={genre}
+                          className="flex items-center gap-2 text-sm"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={removeGenres.some(
+                              (value) => value.toLowerCase() === genre.toLowerCase(),
+                            )}
+                            onChange={() => toggleGenre(genre, removeGenres, setRemoveGenres)}
+                            className="h-4 w-4 rounded border"
+                            style={{
+                              borderColor: 'var(--border-strong)',
+                              accentColor: 'var(--accent)',
+                            }}
+                          />
+                          <span>{genre}</span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
 
           <p

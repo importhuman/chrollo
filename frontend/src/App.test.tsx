@@ -22,7 +22,7 @@ const mockBooks = [
 
 const metadataVocabularyPayload = {
   reading_statuses: { defaults: ['reading', 'to read'], custom: [] },
-  genres: { defaults: ['fiction'], custom: [] },
+  genres: { defaults: ['fiction', 'classic'], custom: [] },
 }
 
 const createResponse = (value: unknown) =>
@@ -333,11 +333,13 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: /bulk edit/i }))
 
-    await user.selectOptions(screen.getByLabelText(/reading status/i), 'reading')
+    await user.selectOptions(screen.getByLabelText(/^reading status$/i), 'reading')
     await user.type(screen.getByLabelText(/add tags/i), 'favorite, sci-fi')
     await user.type(screen.getByLabelText(/remove tags/i), 'old')
-    await user.type(screen.getByLabelText(/add genres/i), 'fiction')
-    await user.type(screen.getByLabelText(/remove genres/i), 'classic')
+    await user.click(screen.getByRole('button', { name: /add genres selected/i }))
+    await user.click(screen.getByRole('checkbox', { name: 'fiction' }))
+    await user.click(screen.getByRole('button', { name: /remove genres selected/i }))
+    await user.click(screen.getByRole('checkbox', { name: 'classic' }))
 
     await user.click(screen.getByRole('button', { name: /apply bulk edits/i }))
 
@@ -351,6 +353,37 @@ describe('App', () => {
         set_status: 'reading',
       })
     })
+  })
+
+  it('bulk edit genre dropdown summary', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch(() => Promise.resolve(createResponse(mockBooks))),
+    )
+
+    renderApp()
+
+    await screen.findByRole('heading', { name: /library/i })
+    await user.click(screen.getByRole('button', { name: /edit library/i }))
+
+    const checkboxes = await screen.findAllByRole('checkbox', { name: /select book/i })
+    await user.click(checkboxes[0])
+
+    await user.click(screen.getByRole('button', { name: /bulk edit/i }))
+
+    const addGenresButton = screen.getByRole('button', {
+      name: /add genres selected: no genres selected/i,
+    })
+    await user.click(addGenresButton)
+    await user.click(screen.getByRole('checkbox', { name: 'fiction' }))
+    expect(
+      screen.getByRole('button', { name: /add genres selected: 1 genre selected/i }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /add genres selected/i }))
+    await user.click(screen.getByRole('button', { name: /add genres selected/i }))
+    expect(screen.getByRole('checkbox', { name: 'fiction' })).toBeInTheDocument()
   })
 
   it('shows resizer in unified view and persists split position to localStorage', async () => {

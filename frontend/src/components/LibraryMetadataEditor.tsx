@@ -24,6 +24,8 @@ export default function LibraryMetadataEditor({
 }: Props) {
   const [tagInput, setTagInput] = useState('')
   const [genreInput, setGenreInput] = useState('')
+  const [genreSearch, setGenreSearch] = useState('')
+  const [isGenreDropdownOpen, setIsGenreDropdownOpen] = useState(false)
 
   const readingOptions = useMemo(
     () =>
@@ -34,14 +36,19 @@ export default function LibraryMetadataEditor({
     [metadataVocabulary],
   )
 
-  const genreOptions = useMemo(
-    () =>
-      mergeOptions(
-        metadataVocabulary?.genres.defaults ?? FALLBACK_GENRES,
-        metadataVocabulary?.genres.custom,
-      ),
-    [metadataVocabulary],
-  )
+  const genreOptions = useMemo(() => {
+    const baseOptions = mergeOptions(
+      metadataVocabulary?.genres.defaults ?? FALLBACK_GENRES,
+      metadataVocabulary?.genres.custom,
+    )
+    return mergeOptions(baseOptions, metadata.genres)
+  }, [metadataVocabulary, metadata.genres])
+
+  const filteredGenreOptions = useMemo(() => {
+    const query = genreSearch.trim().toLowerCase()
+    if (!query) return genreOptions
+    return genreOptions.filter((genre) => genre.toLowerCase().includes(query))
+  }, [genreOptions, genreSearch])
 
   const handleReadingStatusChange = (event: ChangeEvent<HTMLSelectElement>) => {
     onMetadataChange({ reading_status: event.target.value || null })
@@ -96,6 +103,7 @@ export default function LibraryMetadataEditor({
         <select
           value={metadata.reading_status ?? ''}
           onChange={handleReadingStatusChange}
+          aria-label="Book reading status"
           className="w-full rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           style={{
             borderColor: 'var(--border-strong)',
@@ -119,26 +127,115 @@ export default function LibraryMetadataEditor({
         >
           Reading genres
         </p>
-        <div className="flex flex-wrap gap-2">
-          {genreOptions.map((genre) => {
-            const active = isValueActive(metadata.genres, genre)
-            return (
-              <button
-                key={genre}
-                type="button"
-                onClick={() => handleToggleGenre(genre)}
-                aria-pressed={active}
-                className="rounded-full border px-3 py-1 text-[10px] uppercase transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                style={{
-                  borderColor: active ? 'var(--accent)' : 'var(--border-strong)',
-                  backgroundColor: active ? 'var(--button-hover)' : 'transparent',
-                  color: active ? 'var(--accent)' : 'var(--text-muted)',
+        <div className="space-y-2">
+          <button
+            type="button"
+            aria-expanded={isGenreDropdownOpen}
+            aria-haspopup="listbox"
+            onClick={() => setIsGenreDropdownOpen((open) => !open)}
+            className="flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left text-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            style={{
+              borderColor: 'var(--border-strong)',
+              backgroundColor: 'var(--message-background)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <span className="min-w-0 truncate">
+              {metadata.genres.length === 0
+                ? 'No genres selected'
+                : `${metadata.genres.length} genre${metadata.genres.length === 1 ? '' : 's'} selected`}
+            </span>
+            <svg
+              data-testid="genre-dropdown-caret"
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M5 7.5l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          {metadata.genres.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {metadata.genres.map((genre) => (
+                <button
+                  key={genre}
+                  type="button"
+                  onClick={() => handleToggleGenre(genre)}
+                  aria-label={`Remove genre ${genre}`}
+                  className="max-w-full break-words rounded-full border px-3 py-1 text-[10px] uppercase transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  style={{
+                    borderColor: 'var(--accent)',
+                    backgroundColor: 'var(--button-hover)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <span aria-hidden="true">{genre} ×</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {isGenreDropdownOpen ? (
+            <div
+              className="space-y-2 rounded-2xl border p-3"
+              style={{
+                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--message-background)',
+              }}
+            >
+              <input
+                value={genreSearch}
+                onChange={(event) => setGenreSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  // Close the dropdown on Escape to mirror native select behavior.
+                  if (event.key === 'Escape') {
+                    setIsGenreDropdownOpen(false)
+                  }
                 }}
-              >
-                {genre}
-              </button>
-            )
-          })}
+                // Auto-focus so keyboard events (like Escape) are captured immediately.
+                autoFocus
+                aria-label="Search genres"
+                name="genre-search"
+                autoComplete="off"
+                placeholder="Search genres…"
+                className="w-full rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--message-background)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+              <div className="space-y-2">
+                {filteredGenreOptions.length === 0 ? (
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    No matches found.
+                  </p>
+                ) : (
+                  filteredGenreOptions.map((genre) => (
+                    <label
+                      key={genre}
+                      className="flex items-center gap-2 text-sm"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isValueActive(metadata.genres, genre)}
+                        onChange={() => handleToggleGenre(genre)}
+                        className="h-4 w-4 rounded border"
+                        style={{
+                          borderColor: 'var(--border-strong)',
+                          accentColor: 'var(--accent)',
+                        }}
+                      />
+                      <span>{genre}</span>
+                    </label>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : null}
         </div>
         {/* Allow the add-row controls to wrap on narrow widths so buttons stay inside the card. */}
         <div className="flex flex-wrap gap-2">
@@ -151,6 +248,9 @@ export default function LibraryMetadataEditor({
                 handleAddGenre()
               }
             }}
+            aria-label="Add a new genre"
+            name="new-genre"
+            autoComplete="off"
             placeholder="Add a new genre…"
             className="min-w-0 flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             style={{
@@ -162,7 +262,7 @@ export default function LibraryMetadataEditor({
           <button
             type="button"
             onClick={handleAddGenre}
-            className="rounded-2xl border px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em]"
+            className="rounded-2xl border px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             style={{
               borderColor: 'var(--border-strong)',
               color: 'var(--text-muted)',
@@ -186,7 +286,7 @@ export default function LibraryMetadataEditor({
               key={tag}
               type="button"
               onClick={() => handleRemoveTag(tag)}
-              className="rounded-full border px-3 py-1 text-[10px] uppercase"
+              className="max-w-full break-words rounded-full border px-3 py-1 text-[10px] uppercase transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }}
             >
               {tag} ×
@@ -204,6 +304,9 @@ export default function LibraryMetadataEditor({
                 handleAddTag()
               }
             }}
+            aria-label="Add a tag"
+            name="new-tag"
+            autoComplete="off"
             placeholder="Add a tag…"
             className="min-w-0 flex-1 rounded-2xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             style={{
@@ -215,7 +318,7 @@ export default function LibraryMetadataEditor({
           <button
             type="button"
             onClick={handleAddTag}
-            className="rounded-2xl border px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em]"
+            className="rounded-2xl border px-3 py-2 text-xs font-semibold uppercase tracking-[0.4em] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             style={{
               borderColor: 'var(--border-strong)',
               color: 'var(--text-muted)',
