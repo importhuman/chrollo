@@ -25,22 +25,22 @@ DEFAULT_LOG_LEVEL = "INFO"
 
 
 def get_db_path() -> str:
-    return os.environ.get("CHROLLO_DB_PATH", str(DEFAULT_DB_PATH))
+    return os.environ.get("DB_PATH", str(DEFAULT_DB_PATH))
 
 
 def get_uploads_dir() -> str:
-    return os.environ.get("CHROLLO_UPLOADS_DIR", str(DEFAULT_UPLOADS_DIR))
+    return os.environ.get("UPLOADS_DIR", str(DEFAULT_UPLOADS_DIR))
 
 
 def get_conversations_dir() -> str:
-    return os.environ.get("CHROLLO_CONVERSATIONS_DIR", str(DEFAULT_CONVERSATIONS_DIR))
+    return os.environ.get("CONVERSATIONS_DIR", str(DEFAULT_CONVERSATIONS_DIR))
 
 
 def get_conversation_ttl_seconds() -> int:
     try:
         return int(
             os.environ.get(
-                "CHROLLO_CONVERSATION_TTL_SECONDS",
+                "CONVERSATION_TTL_SECONDS",
                 str(DEFAULT_CONVERSATION_TTL_SECONDS),
             )
         )
@@ -57,15 +57,15 @@ def _int_env(name: str, default: int) -> int:
 
 def get_password_pepper() -> str:
     """Return the password pepper. Raises RuntimeError if not set."""
-    value = os.environ.get("CHROLLO_PASSWORD_PEPPER", "")
+    value = os.environ.get("PASSWORD_PEPPER", "")
     if not value:
-        raise RuntimeError("CHROLLO_PASSWORD_PEPPER must be set in the environment. ")
+        raise RuntimeError("PASSWORD_PEPPER must be set in the environment. ")
     return value
 
 
 def get_llm_api_key() -> str:
     """Return the API key for hosted LLM."""
-    return os.environ.get("CHROLLO_API_KEY", "")
+    return os.environ.get("LLM_API_KEY", "")
 
 
 def get_image_model() -> str:
@@ -84,45 +84,58 @@ def get_local_llm_url() -> str:
 
 
 def get_session_ttl_seconds() -> int:
-    return _int_env("CHROLLO_SESSION_TTL_SECONDS", DEFAULT_SESSION_TTL_SECONDS)
+    return _int_env("SESSION_TTL_SECONDS", DEFAULT_SESSION_TTL_SECONDS)
 
 
 def get_verification_ttl_seconds() -> int:
     return _int_env(
-        "CHROLLO_VERIFICATION_TTL_SECONDS",
+        "VERIFICATION_TTL_SECONDS",
         DEFAULT_VERIFICATION_TTL_SECONDS,
     )
 
 
 def get_reset_ttl_seconds() -> int:
-    return _int_env("CHROLLO_RESET_TTL_SECONDS", DEFAULT_RESET_TTL_SECONDS)
+    return _int_env("RESET_TTL_SECONDS", DEFAULT_RESET_TTL_SECONDS)
 
 
 def get_frontend_base_url() -> str:
-    return os.environ.get("CHROLLO_FRONTEND_BASE_URL", DEFAULT_FRONTEND_BASE_URL)
+    return os.environ.get("FRONTEND_BASE_URL", DEFAULT_FRONTEND_BASE_URL)
 
 
 def get_allowed_tools() -> set[str]:
-    raw = os.environ.get("CHROLLO_ALLOWED_TOOLS")
+    raw = os.environ.get("ALLOWED_TOOLS")
     if not raw:
         return set(DEFAULT_ALLOWED_TOOLS)
     return {tool.strip() for tool in raw.split(",") if tool.strip()}
 
 
 def get_assistant_model() -> str:
-    return os.environ.get("CHROLLO_ASSISTANT_MODEL", DEFAULT_ASSISTANT_MODEL)
+    return os.environ.get("ASSISTANT_MODEL", DEFAULT_ASSISTANT_MODEL)
 
 
 def get_covers_dir() -> str:
-    return os.environ.get("CHROLLO_COVERS_DIR", str(DEFAULT_COVERS_DIR))
+    return os.environ.get("COVERS_DIR", str(DEFAULT_COVERS_DIR))
 
 
 def get_secure_cookies() -> bool:
-    raw = os.environ.get("CHROLLO_SECURE_COOKIES")
+    raw = os.environ.get("SECURE_COOKIES")
     if raw is not None:
         return raw.strip().lower() in {"1", "true", "yes"}
-    env = os.environ.get("CHROLLO_ENV", "").lower()
+    env = os.environ.get("APP_ENV", "").lower()
     return env == "production" or DEFAULT_SECURE_COOKIES
+
+
+def get_auth_mode() -> str:
+    raw = os.environ.get("AUTH_MODE", "disabled")
+    normalized = raw.strip().lower()
+    return "enabled" if normalized == "enabled" else "disabled"
+
+
+def get_auth_verification_required() -> bool:
+    raw = os.environ.get("AUTH_VERIFICATION_REQUIRED")
+    if raw is None:
+        return False
+    return raw.strip().lower() in {"1", "true", "yes"}
 
 
 def get_log_level() -> str:

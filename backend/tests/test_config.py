@@ -4,13 +4,13 @@ from backend.app import config
 
 
 def test_config_defaults(monkeypatch):
-    monkeypatch.delenv("CHROLLO_DB_PATH", raising=False)
-    monkeypatch.delenv("CHROLLO_UPLOADS_DIR", raising=False)
-    monkeypatch.delenv("CHROLLO_PASSWORD_PEPPER", raising=False)
-    monkeypatch.delenv("CHROLLO_SESSION_TTL_SECONDS", raising=False)
-    monkeypatch.delenv("CHROLLO_VERIFICATION_TTL_SECONDS", raising=False)
-    monkeypatch.delenv("CHROLLO_RESET_TTL_SECONDS", raising=False)
-    monkeypatch.delenv("CHROLLO_FRONTEND_BASE_URL", raising=False)
+    monkeypatch.delenv("DB_PATH", raising=False)
+    monkeypatch.delenv("UPLOADS_DIR", raising=False)
+    monkeypatch.delenv("PASSWORD_PEPPER", raising=False)
+    monkeypatch.delenv("SESSION_TTL_SECONDS", raising=False)
+    monkeypatch.delenv("VERIFICATION_TTL_SECONDS", raising=False)
+    monkeypatch.delenv("RESET_TTL_SECONDS", raising=False)
+    monkeypatch.delenv("FRONTEND_BASE_URL", raising=False)
 
     assert config.get_db_path() == "data/library.db"
     assert config.get_uploads_dir() == "data/uploads"
@@ -21,24 +21,24 @@ def test_config_defaults(monkeypatch):
 
 
 def test_password_pepper_raises_when_missing(monkeypatch):
-    monkeypatch.delenv("CHROLLO_PASSWORD_PEPPER", raising=False)
-    with pytest.raises(RuntimeError, match="CHROLLO_PASSWORD_PEPPER"):
+    monkeypatch.delenv("PASSWORD_PEPPER", raising=False)
+    with pytest.raises(RuntimeError, match="PASSWORD_PEPPER"):
         config.get_password_pepper()
 
 
 def test_llm_api_key_returns_empty_when_not_set(monkeypatch):
-    monkeypatch.delenv("CHROLLO_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     assert config.get_llm_api_key() == ""
 
 
 def test_config_overrides(monkeypatch):
-    monkeypatch.setenv("CHROLLO_DB_PATH", "/tmp/lib.db")
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", "/tmp/uploads")
-    monkeypatch.setenv("CHROLLO_PASSWORD_PEPPER", "pepper")
-    monkeypatch.setenv("CHROLLO_SESSION_TTL_SECONDS", "60")
-    monkeypatch.setenv("CHROLLO_VERIFICATION_TTL_SECONDS", "120")
-    monkeypatch.setenv("CHROLLO_RESET_TTL_SECONDS", "180")
-    monkeypatch.setenv("CHROLLO_FRONTEND_BASE_URL", "https://example.com")
+    monkeypatch.setenv("DB_PATH", "/tmp/lib.db")
+    monkeypatch.setenv("UPLOADS_DIR", "/tmp/uploads")
+    monkeypatch.setenv("PASSWORD_PEPPER", "pepper")
+    monkeypatch.setenv("SESSION_TTL_SECONDS", "60")
+    monkeypatch.setenv("VERIFICATION_TTL_SECONDS", "120")
+    monkeypatch.setenv("RESET_TTL_SECONDS", "180")
+    monkeypatch.setenv("FRONTEND_BASE_URL", "https://example.com")
 
     assert config.get_db_path() == "/tmp/lib.db"
     assert config.get_uploads_dir() == "/tmp/uploads"
@@ -57,3 +57,19 @@ def test_log_level_default(monkeypatch):
 def test_log_level_override(monkeypatch):
     monkeypatch.setenv("LOG_LEVEL", "debug")
     assert config.get_log_level() == "DEBUG"
+
+
+def test_env_var_mapping(monkeypatch):
+    monkeypatch.setenv("DB_PATH", "/tmp/lib.db")
+    monkeypatch.setenv("UPLOADS_DIR", "/tmp/uploads")
+    monkeypatch.setenv("LLM_API_KEY", "key")
+    assert config.get_db_path() == "/tmp/lib.db"
+    assert config.get_uploads_dir() == "/tmp/uploads"
+    assert config.get_llm_api_key() == "key"
+
+
+def test_auth_mode_defaults(monkeypatch):
+    monkeypatch.delenv("AUTH_MODE", raising=False)
+    monkeypatch.delenv("AUTH_VERIFICATION_REQUIRED", raising=False)
+    assert config.get_auth_mode() == "disabled"
+    assert config.get_auth_verification_required() is False
