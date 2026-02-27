@@ -161,5 +161,38 @@ def test_database_book_helpers(tmp_path):
         assert updated_row is not None
         assert updated_row["title"] == "Updated"
 
-        deleted = database.soft_delete_book(conn, rows[1]["id"], user_id=1)
-        assert deleted == 1
+    deleted = database.soft_delete_book(conn, rows[1]["id"], user_id=1)
+    assert deleted == 1
+
+
+def test_database_bulk_book_helpers(tmp_path):
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+
+    with database.connect(str(db_path)) as conn:
+        _insert_user(conn, 1)
+        image_id = database.insert_image(conn, "data/uploads/test.jpg", user_id=1)
+        detection_id = database.insert_detection(
+            conn,
+            image_id,
+            "gemini/gemini-3-flash-preview",
+            '{"books": []}',
+            user_id=1,
+        )
+        database.insert_books(
+            conn,
+            detection_id,
+            [Book(title="T1", author="A1"), Book(title="T2", author="A2")],
+            user_id=1,
+        )
+
+        rows = database.list_books_by_detection(conn, detection_id, user_id=1)
+        ids = [row["id"] for row in rows]
+        selected = database.list_books_by_ids(conn, ids, user_id=1)
+        assert len(selected) == 2
+
+        database.soft_delete_books_by_ids(conn, ids, user_id=1)
+        remaining = database.list_books_by_ids(conn, ids, user_id=1)
+        assert remaining == []

@@ -217,3 +217,46 @@ def soft_delete_book(conn: sqlite3.Connection, book_id: int, *, user_id: int) ->
         (book_id, user_id),
     )
     return cursor.rowcount
+
+
+def list_books_by_ids(
+    conn: sqlite3.Connection,
+    ids: list[int],
+    *,
+    user_id: int,
+) -> list[sqlite3.Row]:
+    if not ids:
+        return []
+    placeholders = ", ".join(["?"] * len(ids))
+    previous_row_factory = conn.row_factory
+    try:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            (
+                "SELECT id, title, author, isbn, notes, metadata "
+                f"FROM books WHERE id IN ({placeholders}) AND user_id = ? AND deleted_at IS NULL"
+            ),
+            (*ids, user_id),
+        ).fetchall()
+        return rows
+    finally:
+        conn.row_factory = previous_row_factory
+
+
+def soft_delete_books_by_ids(
+    conn: sqlite3.Connection,
+    ids: list[int],
+    *,
+    user_id: int,
+) -> int:
+    if not ids:
+        return 0
+    placeholders = ", ".join(["?"] * len(ids))
+    cursor = conn.execute(
+        (
+            "UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+            f"WHERE id IN ({placeholders}) AND user_id = ? AND deleted_at IS NULL"
+        ),
+        (*ids, user_id),
+    )
+    return cursor.rowcount
