@@ -20,8 +20,8 @@ def _seed_library(tmp_path, monkeypatch, title="Persisted"):
         conn.commit()
     uploads = tmp_path / "uploads"
     uploads.mkdir()
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
+    monkeypatch.setenv("DB_PATH", str(db_path))
+    monkeypatch.setenv("UPLOADS_DIR", str(uploads))
 
     image_path = tmp_path / "book.jpg"
     image_path.write_bytes(b"fake image")

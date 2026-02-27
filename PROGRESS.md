@@ -5,6 +5,14 @@
 
 ---
 
+## 📅 Log: 2026-02-27
+- [x] Added auth mode config helpers, renamed env vars, and updated config tests to use the new names.
+- [x] Exposed `/api/config` with `auth_mode` + `auth_verification_required` and covered it in API tests.
+- [x] Bootstrapped no-auth sessions by creating a local user on `/api/auth/me` when auth is disabled.
+- [x] Allowed signup/login flows without email verification when verification is disabled.
+- [x] Added frontend runtime config gating (`useAppConfig`) to skip auth UI when auth is disabled, with App test coverage.
+- [x] Updated legacy `CHROLLO_*` environment variable references across tests/docs, and adjusted lifespan to allow missing `PASSWORD_PEPPER` when auth is disabled.
+
 ## 📅 Log: 2026-02-24
 - [x] **Auth UX:** Stabilized draft metadata inputs by keying tag/genre add fields to book ids and routed assistant/draft/conversation fetches through `fetchWithCredentials` for auth consistency; `make check` passing.
 - [x] **Infra:** Made `test_lifespan_requires_llm_api_key` deterministic by clearing `LOCAL_LLM_URL` in the test and re-ran `make check`.

@@ -255,9 +255,10 @@ def _invalid_credentials_response() -> AuthStatusResponse:
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Validate required config before the app starts serving."""
     try:
-        config.get_password_pepper()
+        if config.get_auth_mode() == "enabled":
+            config.get_password_pepper()
         if not config.get_local_llm_url() and not config.get_llm_api_key():
-            raise RuntimeError("CHROLLO_API_KEY must be set in the environment.")
+            raise RuntimeError("LLM_API_KEY must be set in the environment.")
     except RuntimeError as exc:
         _log.fatal("FATAL: %s", exc)
         # Suppress traceback so only the FATAL line is visible,

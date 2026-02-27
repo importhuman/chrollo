@@ -7,13 +7,15 @@ services:
       - "8000:8000"
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      CHROLLO_API_KEY: ${CHROLLO_API_KEY:?}
-      CHROLLO_PASSWORD_PEPPER: ${CHROLLO_PASSWORD_PEPPER:?}
-      CHROLLO_DB_PATH: /app/data/library.db
-      CHROLLO_UPLOADS_DIR: /app/data/uploads
-      CHROLLO_CONVERSATIONS_DIR: /app/data/conversations
-      CHROLLO_COVERS_DIR: /app/data/covers
-      CHROLLO_FRONTEND_BASE_URL: http://localhost:5173
+      LLM_API_KEY: ${LLM_API_KEY:?}
+      PASSWORD_PEPPER: ${PASSWORD_PEPPER:?}
+      DB_PATH: /app/data/library.db
+      UPLOADS_DIR: /app/data/uploads
+      CONVERSATIONS_DIR: /app/data/conversations
+      COVERS_DIR: /app/data/covers
+      FRONTEND_BASE_URL: http://localhost:5173
+      AUTH_MODE: ${AUTH_MODE:-disabled}
+      AUTH_VERIFICATION_REQUIRED: ${AUTH_VERIFICATION_REQUIRED:-false}
       IMAGE_MODEL: ${IMAGE_MODEL:-}
       IMAGE_MODEL_KEY: ${IMAGE_MODEL_KEY:-}
     volumes:

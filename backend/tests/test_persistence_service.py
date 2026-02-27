@@ -31,8 +31,8 @@ def test_persistence_success(tmp_path, monkeypatch):
         conn.commit()
 
     uploads = tmp_path / "uploads"
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
+    monkeypatch.setenv("DB_PATH", str(db_path))
+    monkeypatch.setenv("UPLOADS_DIR", str(uploads))
 
     image_path = tmp_path / "image.jpg"
     image_path.write_bytes(b"fake image data")
@@ -82,8 +82,8 @@ def test_persist_detection_requires_user_id(tmp_path, monkeypatch):
         conn.commit()
 
     uploads = tmp_path / "uploads"
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
+    monkeypatch.setenv("DB_PATH", str(db_path))
+    monkeypatch.setenv("UPLOADS_DIR", str(uploads))
 
     image_path = tmp_path / "image.jpg"
     image_path.write_bytes(b"fake image data")
@@ -112,8 +112,8 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
         conn.commit()
 
     uploads = tmp_path / "uploads"
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
+    monkeypatch.setenv("DB_PATH", str(db_path))
+    monkeypatch.setenv("UPLOADS_DIR", str(uploads))
 
     image_path = tmp_path / "image.jpg"
     image_path.write_bytes(b"fake image data")
@@ -152,7 +152,7 @@ def test_persist_book_uses_manual_image_path(tmp_path, monkeypatch):
         )
         conn.commit()
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("DB_PATH", str(db_path))
 
     created = persist_book(
         Book(title="Manual", author="Author"),
@@ -178,8 +178,8 @@ def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):
         conn.commit()
 
     uploads = tmp_path / "uploads"
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
+    monkeypatch.setenv("DB_PATH", str(db_path))
+    monkeypatch.setenv("UPLOADS_DIR", str(uploads))
 
     image_path = tmp_path / "image.jpg"
     image_path.write_bytes(b"fake image data")
@@ -234,6 +234,6 @@ def test_library_and_tools_use_database_helpers(tmp_path, monkeypatch):
         )
         conn.commit()
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("DB_PATH", str(db_path))
     created = persist_book(Book(title="Manual", author="Author"), user_id=1)
     assert created.title == "Manual"

@@ -28,12 +28,24 @@ make frontend-dev
 
 Backend runs at `http://localhost:8000` and frontend at `http://localhost:5173`.
 
+## Configuration
+
+See `backend/.env.example` for the full list. Common knobs:
+
+- `LLM_API_KEY` (required unless `LOCAL_LLM_URL` is set)
+- `PASSWORD_PEPPER` (required when `AUTH_MODE=enabled`)
+- `AUTH_MODE` (`disabled` or `enabled`)
+- `AUTH_VERIFICATION_REQUIRED` (`true` or `false`)
+- `DB_PATH`, `UPLOADS_DIR`, `CONVERSATIONS_DIR`, `COVERS_DIR`
+- `FRONTEND_BASE_URL`, `ASSISTANT_MODEL`, `ALLOWED_TOOLS`
+- `SESSION_TTL_SECONDS`, `VERIFICATION_TTL_SECONDS`, `RESET_TTL_SECONDS`, `CONVERSATION_TTL_SECONDS`
+
 ## Phase 4 architecture overview
 
 - `Library` panel: reads current books from `/api/books` and shows metadata-backed fields (`isbn`, `notes`, status/tags in `metadata`).
 - `AI Assistant` panel: posts form data to `/api/assistant` with text + optional multi-image uploads.
 - Conversation state is server-owned. The backend returns `conversation_id` and `expires_at` on each assistant turn.
-- Conversation TTL is 24h by default (`CHROLLO_CONVERSATION_TTL_SECONDS` overrides this).
+- Conversation TTL is 24h by default (`CONVERSATION_TTL_SECONDS` overrides this).
 - If a conversation is reused before expiry, TTL is refreshed; expired IDs return HTTP 410.
 - For scan turns, detected books are returned and staged as a draft. Persist happens only through `/api/drafts/{draft_id}/persist`.
 
