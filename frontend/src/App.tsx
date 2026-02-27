@@ -21,6 +21,7 @@ import useAssistantSession from './hooks/useAssistantSession'
 import useAuth from './hooks/useAuth'
 import type { AuthPayload } from './hooks/useAuth'
 import useMetadataVocabulary from './hooks/useMetadataVocabulary'
+import useAppConfig from './hooks/useAppConfig'
 import type { BulkMetadataOperations } from './api'
 
 const getInitialPath = () => (typeof window === 'undefined' ? '/' : window.location.pathname)
@@ -34,8 +35,14 @@ type ViewMode = 'unified' | 'assistant' | 'library'
 type LibraryLayout = 'grid' | 'list'
 
 function App() {
-  const auth = useAuth()
-  const { books, status, error, reload } = useBooks({ enabled: auth.status === 'authenticated' })
+  // Load runtime configuration first so the UI can gate auth routes consistently.
+  const appConfig = useAppConfig()
+  // When auth is disabled, treat the app as authenticated to skip auth-only screens.
+  const isAuthDisabled = appConfig.status === 'ready' && appConfig.authMode === 'disabled'
+  // Only check sessions when auth is enabled to avoid pointless auth calls in no-auth mode.
+  const auth = useAuth({ enabled: appConfig.status === 'ready' && appConfig.authMode === 'enabled' })
+  const authStatus = isAuthDisabled ? 'authenticated' : auth.status
+  const { books, status, error, reload } = useBooks({ enabled: authStatus === 'authenticated' })
   const {
     pendingDraft,
     scanError,
@@ -58,13 +65,13 @@ function App() {
     handleCancelDraft,
   } = useAssistantSession({
     reloadBooks: reload,
-    isAuthenticated: auth.status === 'authenticated',
+    isAuthenticated: authStatus === 'authenticated',
   })
   const {
     vocabulary,
     isLoading: metadataLoading,
     error: metadataError,
-  } = useMetadataVocabulary(auth.status === 'authenticated')
+  } = useMetadataVocabulary(authStatus === 'authenticated')
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
@@ -298,12 +305,28 @@ function App() {
   const tokenParam = searchParams.get('token') ?? ''
 
   useEffect(() => {
-    if (authAction === 'password-change' && auth.status !== 'authenticated') {
+    if (!isAuthDisabled && authAction === 'password-change' && authStatus !== 'authenticated') {
       navigate('/auth/login')
     }
-  }, [authAction, auth.status, navigate])
+  }, [authAction, authStatus, isAuthDisabled, navigate])
 
-  if (auth.status === 'checking') {
+  if (appConfig.status === 'loading') {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-950 text-center text-sm text-white">
+        Loading app configuration…
+      </div>
+    )
+  }
+
+  if (appConfig.status === 'error') {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-950 text-center text-sm text-white">
+        {appConfig.error ?? 'Unable to load app configuration.'}
+      </div>
+    )
+  }
+
+  if (authStatus === 'checking') {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-950 text-center text-sm text-white">
         Checking your session…
@@ -311,7 +334,8 @@ function App() {
     )
   }
 
-  if (auth.status !== 'authenticated' || isAuthRoute) {
+  const shouldShowAuth = !isAuthDisabled && (authStatus !== 'authenticated' || isAuthRoute)
+  if (shouldShowAuth) {
     let title = 'Sign in to Chrollo'
     let subtitle = 'Securely review assistant-detected books'
     let screen = (

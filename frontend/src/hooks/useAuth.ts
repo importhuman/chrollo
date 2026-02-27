@@ -13,11 +13,18 @@ export type AuthPayload = {
   revoke_token?: string
 }
 
-export default function useAuth() {
+export type UseAuthOptions = {
+  enabled?: boolean
+}
+
+export default function useAuth(options?: UseAuthOptions) {
+  // Allow callers (like no-auth mode) to skip the session check entirely.
+  const enabled = options?.enabled ?? true
   const [status, setStatus] = useState<AuthStatusState>('checking')
   const [error, setError] = useState<string | null>(null)
 
   const checkSession = useCallback(async () => {
+    if (!enabled) return
     try {
       const response = await fetchWithCredentials('/api/auth/me')
       if (response.ok) {
@@ -31,11 +38,13 @@ export default function useAuth() {
   }, [])
 
   useEffect(() => {
+    if (!enabled) return
+    setStatus('checking')
     const handle = window.setTimeout(() => {
       void checkSession()
     }, 0)
     return () => window.clearTimeout(handle)
-  }, [checkSession])
+  }, [checkSession, enabled])
 
   const createPayload = useCallback(async (response: Response) => {
     const payload = (await response.json()) as AuthPayload

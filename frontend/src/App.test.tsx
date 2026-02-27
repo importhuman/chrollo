@@ -36,6 +36,11 @@ const stubAuthAwareFetch = (
 ) =>
   vi.fn().mockImplementation((url, init) => {
     const resolvedUrl = typeof url === 'string' ? url : url.toString()
+    if (resolvedUrl === '/api/config') {
+      return Promise.resolve(
+        createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+      )
+    }
     if (resolvedUrl === '/api/auth/me') {
       return Promise.resolve(createResponse({ status: 'authenticated', message: 'Session valid' }))
     }
@@ -80,6 +85,11 @@ describe('App', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
         if (url === '/api/auth/me') {
           return Promise.resolve(new Response(null, { status: 401 }))
         }
@@ -89,6 +99,28 @@ describe('App', () => {
 
     renderApp()
     expect(await screen.findByRole('heading', { name: /sign in to chrollo/i })).toBeInTheDocument()
+  })
+
+  it('skips login UI when auth is disabled', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'disabled', auth_verification_required: false }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse([]))
+      }),
+    )
+
+    renderApp()
+    expect(
+      await screen.findByRole('heading', { name: /how can i help you today\?/i }),
+    ).toBeInTheDocument()
   })
 
   it('renders the chat hero copy', async () => {
@@ -696,6 +728,11 @@ describe('App', () => {
     }
 
     const fetchStub = vi.fn((url, init) => {
+      if (url === '/api/config') {
+        return Promise.resolve(
+          createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+        )
+      }
       if (url === '/api/auth/me') {
         return Promise.resolve(
           createResponse({ status: 'authenticated', message: 'Session valid' }),
