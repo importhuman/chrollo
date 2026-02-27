@@ -24,6 +24,7 @@ type ConversationDetailResponse = {
 
 type UseAssistantSessionParams = {
   reloadBooks: () => Promise<void>
+  isAuthenticated: boolean
 }
 
 const createClientId = () => {
@@ -152,7 +153,10 @@ const fetchConversationSummaries = async (): Promise<ConversationSummary[]> => {
   }
 }
 
-export default function useAssistantSession({ reloadBooks }: UseAssistantSessionParams) {
+export default function useAssistantSession({
+  reloadBooks,
+  isAuthenticated,
+}: UseAssistantSessionParams) {
   const [pendingDraft, setPendingDraft] = useState<PendingDraft | null>(null)
   const [scanError, setScanError] = useState<string | null>(null)
   const [persistError, setPersistError] = useState<string | null>(null)
@@ -216,6 +220,15 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     let isMounted = true
 
     const loadConversations = async () => {
+      if (!isAuthenticated) {
+        conversationSummariesCache = null
+        conversationSummariesPromise = null
+        setConversations([])
+        setSelectedConversationId(null)
+        setPendingDraft(null)
+        return
+      }
+
       try {
         const summaries = await fetchConversationSummaries()
         if (!isMounted) return
@@ -229,7 +242,7 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [isAuthenticated])
 
   const startVerification = useCallback(
     (draftId: string, conversationId: string | null) => {
@@ -328,6 +341,11 @@ export default function useAssistantSession({ reloadBooks }: UseAssistantSession
         })
 
         if (!response.ok) {
+          if (response.status === 410) {
+            setSelectedConversationId(null)
+            setPendingDraft(null)
+            conversationSummariesCache = null
+          }
           throw new Error('Unable to start the scan.')
         }
 

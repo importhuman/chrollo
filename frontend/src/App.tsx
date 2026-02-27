@@ -56,7 +56,10 @@ function App() {
     onDraftRemove,
     updateDraftMetadata,
     handleCancelDraft,
-  } = useAssistantSession({ reloadBooks: reload })
+  } = useAssistantSession({
+    reloadBooks: reload,
+    isAuthenticated: auth.status === 'authenticated',
+  })
   const {
     vocabulary,
     isLoading: metadataLoading,

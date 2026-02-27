@@ -50,7 +50,7 @@ check: format lint type-check test
 
 BACKEND_DIR := backend
 FRONTEND_DIR := frontend
-BUN ?= $(HOME)/.bun/bin/bun
+BUN ?= bun
 
 backend-install:
 	uv sync

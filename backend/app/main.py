@@ -278,6 +278,15 @@ def _create_covers_subapp() -> FastAPI:
     )
 
     @covers_app.middleware("http")
+    async def _covers_auth(request: Request, call_next):
+        try:
+            require_user(request, Response())
+        except HTTPException as exc:
+            detail = exc.detail if isinstance(exc.detail, str) else None
+            return Response(status_code=exc.status_code, content=detail)
+        return await call_next(request)
+
+    @covers_app.middleware("http")
     async def _covers_guard(request: Request, call_next):
         if not request.url.path.endswith(".jpg"):
             return Response(status_code=404)
