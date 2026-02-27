@@ -736,6 +736,20 @@ def test_session_limit_returns_revoke_token(api_client):
     assert retry.json()["status"] == "authenticated"
 
 
+def test_password_reset_confirm_checks_token_before_password(api_client):
+    client, _, _, _ = api_client
+    response = client.post(
+        "/api/auth/password-reset/confirm",
+        json={
+            "token": "invalid",
+            "password": "short",
+            "confirm_password": "mismatch",
+        },
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid or expired token"
+
+
 def test_books_requires_auth(api_client):
     client, _, _, _ = api_client
     response = client.get("/api/books")

@@ -12,6 +12,7 @@
 - **Review/save CTA falls back when switching conversations** — The pending draft prompt now disappears when the user switches conversations and then returns, because the CTA state is only tracked in localStorage. Capture this in the backend (or in the conversation transcript) so the review/save workflow is consistent across tabs and reloads.
 - **Rate limiting + observability** — Add per-user/IP rate limiting for `/api/assistant` and auth endpoints, plus structured request/tool timing logs.
 - **Real email delivery setup** — Replace no-op email delivery with a real provider (SMTP or API), wired through config and testable mocks.
+- **Revoke oldest session requires revoke token** — `/api/auth/sessions/revoke-oldest` should be an authenticated request that revokes the oldest session without requiring a client-provided revoke token.
 - **Session cache invalidation on logout/revoke** — `_SESSION_CACHE` can keep a session valid after it is revoked; evict cache entries when sessions are revoked or force a DB recheck on cache hits.
 - **Session cache blocks rolling expiry** — Cache hits do not extend `expires_at`, so active sessions can still hard-expire; refresh TTL on cache hits or update expiry in the background.
 - **Session cache race on read** — `_SESSION_CACHE` reads happen without a lock while writes are locked; align reads with locking or use a thread-safe cache to avoid races in multi-threaded servers.

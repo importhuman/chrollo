@@ -8,9 +8,7 @@ import tempfile
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
 from fastapi import (
@@ -64,6 +62,13 @@ from backend.app.services import auth as auth_service
 from backend.app.services import metadata as metadata_service
 from backend.app.services import users
 from backend.app.services.assistant import run_assistant_turn, sanitize_message
+from backend.app.services.auth_helpers import (
+    _consume_revoke_token,
+    _future_iso,
+    _set_session_cookie,
+    _store_revoke_token,
+    _token_expired,
+)
 from backend.app.services.conversations import (
     ConversationError,
     ConversationExpiredError,
@@ -97,7 +102,7 @@ from backend.app.services.library import (
 from backend.app.services.library import (
     update_book as library_update_book,
 )
-from backend.app.services.persistence import persist_detection_success
+from backend.app.services.persistence import persist_book, persist_detection_success
 
 ALLOWED_ORIGINS = ["http://localhost:5173"]
 USER_DATA_ROOT = Path(config.get_conversations_dir()).parent / "users"
@@ -189,54 +194,6 @@ def _store_conversation_assets(
 
 
 REQUIRE_USER_DEP = Depends(require_user)
-
-
-REVOKE_TOKEN_TTL_SECONDS = 60 * 15
-_REVOKE_TOKENS: dict[str, tuple[int, datetime]] = {}
-_REVOKE_LOCK = Lock()
-
-
-def _future_iso(seconds: int) -> str:
-    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
-
-
-def _token_expired(timestamp: str) -> bool:
-    if timestamp.endswith("Z"):
-        timestamp = timestamp[:-1]
-    return datetime.fromisoformat(timestamp) < datetime.now(timezone.utc)
-
-
-def _set_session_cookie(response: Response, token: str) -> None:
-    max_age = config.get_session_ttl_seconds()
-    response.set_cookie(
-        key=SESSION_COOKIE_NAME,
-        value=token,
-        httponly=True,
-        samesite="lax",
-        secure=config.get_secure_cookies(),
-        max_age=max_age,
-        expires=max_age,
-        path="/",
-    )
-
-
-def _store_revoke_token(user_id: int) -> str:
-    token = auth_service.generate_token()
-    expires = datetime.now(timezone.utc) + timedelta(seconds=REVOKE_TOKEN_TTL_SECONDS)
-    with _REVOKE_LOCK:
-        _REVOKE_TOKENS[token] = (user_id, expires)
-    return token
-
-
-def _consume_revoke_token(token: str) -> int | None:
-    with _REVOKE_LOCK:
-        data = _REVOKE_TOKENS.pop(token, None)
-    if data is None:
-        return None
-    user_id, expires = data
-    if expires < datetime.now(timezone.utc):
-        return None
-    return user_id
 
 
 def _verification_key(user_id: int, draft_id: str) -> str:
@@ -486,11 +443,7 @@ def create_app() -> FastAPI:
         user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> Book:
         # Create book via persistence service
-        from backend.app.schemas import Book as BookSchema
-        from backend.app.schemas import DetectionResult
-        from backend.app.services.persistence import persist_book
-
-        book = BookSchema(
+        book = Book(
             title=request.title,
             author=request.author,
             isbn=request.isbn,
@@ -923,17 +876,16 @@ def create_app() -> FastAPI:
 
     @app.post("/api/auth/password-reset/confirm", response_model=AuthStatusResponse)
     def confirm_password_reset(payload: PasswordResetConfirmRequest, response: Response) -> AuthStatusResponse:
-        if payload.password != payload.confirm_password:
-            raise HTTPException(status_code=400, detail="Passwords must match")
-        if len(payload.password) < 8:
-            raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
-
         token_hash = auth_service.hash_token(payload.token)
         db_path = config.get_db_path()
         with connect(db_path) as conn:
             record = users.get_password_reset_token(conn, token_hash)
             if record is None or _token_expired(record.expires_at):
                 raise HTTPException(status_code=400, detail="Invalid or expired token")
+            if payload.password != payload.confirm_password:
+                raise HTTPException(status_code=400, detail="Passwords must match")
+            if len(payload.password) < 8:
+                raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
             salt = auth_service.generate_salt()
             password_hash = auth_service.hash_password(payload.password, salt=salt)
             users.update_user_password(conn, record.user_id, password_hash, salt)
