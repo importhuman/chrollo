@@ -294,6 +294,12 @@ function App() {
   const searchParams = getSearchParams()
   const tokenParam = searchParams.get('token') ?? ''
 
+  useEffect(() => {
+    if (authAction === 'password-change' && auth.status !== 'authenticated') {
+      navigate('/auth/login')
+    }
+  }, [authAction, auth.status, navigate])
+
   if (auth.status === 'checking') {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-950 text-center text-sm text-white">
