@@ -1,0 +1,389 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Callable
+
+from backend.app import config
+from backend.app.database import (
+    connect,
+    list_books,
+    list_books_by_detection,
+    list_books_by_ids,
+    soft_delete_books_by_ids,
+)
+from backend.app.schemas import Book
+from backend.app.services import metadata as metadata_service
+from backend.app.services.library import _row_to_book
+from backend.app.services.library import get_book as library_get_book
+from backend.app.services.library import update_book as library_update_book
+from backend.app.services.persistence import create_manual_detection
+
+
+@dataclass(frozen=True)
+class ToolExecution:
+    tool: str
+    books: list[Book]
+    payload: dict[str, object]
+
+
+def tool_definitions(allowed_tools: set[str]) -> list[dict[str, object]]:
+    definitions: list[dict[str, object]] = []
+    registry = _tool_definition_registry()
+    for name in registry:
+        if name not in allowed_tools:
+            continue
+        definitions.append(registry[name])
+    return definitions
+
+
+def tool_execution_log(execution: ToolExecution) -> dict[str, object]:
+    return {
+        "tool": execution.tool,
+        "image": None,
+        "books": [book.model_dump() for book in execution.books],
+        "raw_response": json.dumps(execution.payload),
+    }
+
+
+def tool_execution_summary(execution: ToolExecution) -> str:
+    if execution.tool == "add_books":
+        return f"add_books created {len(execution.books)} book(s)."
+    if execution.tool == "update_books":
+        return f"update_books updated {len(execution.books)} book(s)."
+    if execution.tool == "delete_books":
+        return f"delete_books removed {len(execution.books)} book(s)."
+    if execution.tool == "list_books":
+        return f"list_books returned {len(execution.books)} book(s)."
+    return f"{execution.tool} completed."
+
+
+def tool_execution_result(execution: ToolExecution) -> str:
+    return json.dumps(
+        {
+            "tool": execution.tool,
+            "books": [book.model_dump() for book in execution.books],
+            "payload": execution.payload,
+        }
+    )
+
+
+def _tool_definition_registry() -> dict[str, dict[str, object]]:
+    return {
+        "add_books": {
+            "type": "function",
+            "function": {
+                "name": "add_books",
+                "description": "Add multiple books to the library.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "books": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "title": {"type": "string"},
+                                    "author": {"type": "string"},
+                                    "isbn": {"type": "string"},
+                                    "notes": {"type": "string"},
+                                    "metadata": {
+                                        "type": "object",
+                                        "properties": {
+                                            "reading_status": {"type": "string"},
+                                            "tags": {
+                                                "type": "array",
+                                                "items": {"type": "string"},
+                                            },
+                                            "genres": {
+                                                "type": "array",
+                                                "items": {"type": "string"},
+                                            },
+                                        },
+                                    },
+                                },
+                                "required": ["title"],
+                            },
+                        }
+                    },
+                    "required": ["books"],
+                },
+            },
+        },
+        "update_books": {
+            "type": "function",
+            "function": {
+                "name": "update_books",
+                "description": "Update multiple books by id.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "books": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {"type": "integer"},
+                                    "title": {"type": "string"},
+                                    "author": {"type": "string"},
+                                    "isbn": {"type": "string"},
+                                    "notes": {"type": "string"},
+                                    "metadata": {
+                                        "type": "object",
+                                        "properties": {
+                                            "reading_status": {"type": "string"},
+                                            "tags": {
+                                                "type": "array",
+                                                "items": {"type": "string"},
+                                            },
+                                            "genres": {
+                                                "type": "array",
+                                                "items": {"type": "string"},
+                                            },
+                                        },
+                                    },
+                                },
+                                "required": ["id"],
+                            },
+                        }
+                    },
+                    "required": ["books"],
+                },
+            },
+        },
+        "delete_books": {
+            "type": "function",
+            "function": {
+                "name": "delete_books",
+                "description": "Delete multiple books by id.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "ids": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        }
+                    },
+                    "required": ["ids"],
+                },
+            },
+        },
+        "list_books": {
+            "type": "function",
+            "function": {
+                "name": "list_books",
+                "description": "List all saved books for the user.",
+                "parameters": {"type": "object", "properties": {}},
+            },
+        },
+    }
+
+
+def dispatch_tool(tool: str, payload: dict[str, object], *, user_id: int) -> ToolExecution:
+    registry = _tool_registry()
+    handler = registry.get(tool)
+    if not handler:
+        return ToolExecution(tool=tool, books=[], payload={"status": "unknown_tool"})
+    return handler(payload, user_id=user_id)
+
+
+def _tool_registry() -> dict[str, Callable[[dict[str, object], int], ToolExecution]]:
+    return {
+        "add_books": _add_books,
+        "update_books": _update_books,
+        "delete_books": _delete_books,
+        "list_books": _list_books,
+    }
+
+
+def _normalize_title(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    return cleaned or None
+
+
+def _validate_update_title(payload: dict[str, object]) -> bool:
+    if "title" not in payload:
+        return True
+    value = payload.get("title")
+    if value is None:
+        return True
+    return _normalize_title(value) is not None
+
+
+def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
+    raw_books = payload.get("books")
+    if not isinstance(raw_books, list) or not raw_books:
+        return ToolExecution(tool="add_books", books=[], payload={"status": "invalid"})
+
+    books_to_insert: list[Book] = []
+    for entry in raw_books:
+        if not isinstance(entry, dict):
+            return ToolExecution(tool="add_books", books=[], payload={"status": "invalid"})
+        title = _normalize_title(entry.get("title"))
+        if title is None:
+            return ToolExecution(tool="add_books", books=[], payload={"status": "invalid"})
+        author = entry.get("author") if isinstance(entry.get("author"), str) else None
+        isbn = entry.get("isbn") if isinstance(entry.get("isbn"), str) else None
+        notes = entry.get("notes") if isinstance(entry.get("notes"), str) else None
+        metadata_payload = entry.get("metadata")
+        metadata = metadata_payload if isinstance(metadata_payload, dict) else {}
+        books_to_insert.append(
+            Book(
+                title=title,
+                author=author,
+                isbn=isbn,
+                notes=notes,
+                metadata=metadata,
+            )
+        )
+
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        detection_id = create_manual_detection(conn, user_id=user_id)
+        from backend.app.database import insert_books
+
+        insert_books(conn, detection_id, books_to_insert, user_id=user_id)
+        rows = list_books_by_detection(conn, detection_id, user_id=user_id)
+
+    books = [_row_to_book(row) for row in rows]
+    return ToolExecution(
+        tool="add_books",
+        books=books,
+        payload={"status": "created", "count": len(books)},
+    )
+
+
+def _update_books(payload: dict[str, object], user_id: int) -> ToolExecution:
+    raw_books = payload.get("books")
+    if not isinstance(raw_books, list) or not raw_books:
+        return ToolExecution(tool="update_books", books=[], payload={"status": "invalid"})
+
+    for entry in raw_books:
+        if not isinstance(entry, dict):
+            return ToolExecution(tool="update_books", books=[], payload={"status": "invalid"})
+        if not _validate_update_title(entry):
+            return ToolExecution(tool="update_books", books=[], payload={"status": "invalid"})
+
+    updated_books: list[Book] = []
+    for entry in raw_books:
+        book_id = entry.get("id")
+        if not isinstance(book_id, int):
+            continue
+
+        current = library_get_book(book_id, user_id=user_id)
+        if not current:
+            continue
+
+        current_title = current.title
+        new_title = entry.get("title")
+        if new_title is not None:
+            normalized = _normalize_title(new_title)
+            if normalized is not None:
+                current_title = normalized
+
+        current_author = current.author
+        if "author" in entry:
+            new_author = entry.get("author")
+            if new_author is None:
+                current_author = ""
+            elif isinstance(new_author, str):
+                current_author = new_author
+            else:
+                current_author = ""
+
+        current_isbn = current.isbn
+        if "isbn" in entry:
+            new_isbn = entry.get("isbn")
+            if new_isbn is None:
+                current_isbn = None
+            elif isinstance(new_isbn, str):
+                current_isbn = new_isbn
+            else:
+                current_isbn = None
+
+        current_notes = current.notes
+        if "notes" in entry:
+            new_notes = entry.get("notes")
+            if new_notes is not None:
+                current_notes = new_notes if isinstance(new_notes, str) else None
+
+        current_metadata = current.metadata.model_dump()
+        metadata_payload = entry.get("metadata", {})
+        if isinstance(metadata_payload, dict):
+            if "reading_status" in metadata_payload:
+                value = metadata_payload.get("reading_status")
+                if value is not None:
+                    sanitized = metadata_service.sanitize_metadata({"reading_status": value})
+                    current_metadata["reading_status"] = sanitized["reading_status"]
+            if "tags" in metadata_payload:
+                value = metadata_payload.get("tags")
+                if value is not None:
+                    sanitized = metadata_service.sanitize_metadata({"tags": value})
+                    current_metadata["tags"] = sanitized["tags"]
+            if "genres" in metadata_payload:
+                value = metadata_payload.get("genres")
+                if value is not None:
+                    sanitized = metadata_service.sanitize_metadata({"genres": value})
+                    current_metadata["genres"] = sanitized["genres"]
+
+        updated = library_update_book(
+            book_id,
+            title=current_title,
+            author=current_author,
+            isbn=current_isbn,
+            notes=current_notes,
+            reading_status=current_metadata.get("reading_status"),
+            tags=current_metadata.get("tags"),
+            genres=current_metadata.get("genres"),
+            user_id=user_id,
+        )
+        if updated:
+            updated_books.append(updated)
+
+    return ToolExecution(
+        tool="update_books",
+        books=updated_books,
+        payload={"status": "updated", "count": len(updated_books)},
+    )
+
+
+def _delete_books(payload: dict[str, object], user_id: int) -> ToolExecution:
+    ids = payload.get("ids")
+    if not isinstance(ids, list) or not ids:
+        return ToolExecution(tool="delete_books", books=[], payload={"status": "invalid"})
+
+    valid_ids = []
+    for book_id in ids:
+        try:
+            valid_ids.append(int(book_id))
+        except ValueError, TypeError:
+            pass
+
+    if not valid_ids:
+        return ToolExecution(tool="delete_books", books=[], payload={"status": "invalid_ids"})
+
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        rows = list_books_by_ids(conn, valid_ids, user_id=user_id)
+        if rows:
+            soft_delete_books_by_ids(conn, valid_ids, user_id=user_id)
+
+    books = [_row_to_book(row) for row in rows]
+    return ToolExecution(
+        tool="delete_books",
+        books=books,
+        payload={"status": "deleted", "count": len(books)},
+    )
+
+
+def _list_books(payload: dict[str, object], user_id: int) -> ToolExecution:
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        rows = list_books(conn, user_id=user_id)
+    books = [_row_to_book(row) for row in rows]
+    return ToolExecution(tool="list_books", books=books, payload={"count": len(books)})
+
+
+# End of tools.py

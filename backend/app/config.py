@@ -5,10 +5,23 @@ from pathlib import Path
 
 DEFAULT_DB_PATH = Path("data/library.db")
 DEFAULT_UPLOADS_DIR = Path("data/uploads")
-DEFAULT_ALLOWED_TOOLS = ("detect_books",)
+DEFAULT_ALLOWED_TOOLS = (
+    "detect_books",
+    "add_books",
+    "update_books",
+    "delete_books",
+    "list_books",
+)
 DEFAULT_CONVERSATIONS_DIR = Path("data/conversations")
 DEFAULT_CONVERSATION_TTL_SECONDS = 24 * 60 * 60
 DEFAULT_ASSISTANT_MODEL = "gemini/gemini-3-flash-preview"
+DEFAULT_COVERS_DIR = Path("data/covers")
+DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
+DEFAULT_VERIFICATION_TTL_SECONDS = 60 * 60 * 24
+DEFAULT_RESET_TTL_SECONDS = 60 * 30
+DEFAULT_FRONTEND_BASE_URL = "http://localhost:5173"
+DEFAULT_SECURE_COOKIES = False
+DEFAULT_LOG_LEVEL = "INFO"
 
 
 def get_db_path() -> str:
@@ -35,6 +48,60 @@ def get_conversation_ttl_seconds() -> int:
         return DEFAULT_CONVERSATION_TTL_SECONDS
 
 
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, str(default)))
+    except ValueError:  # pragma: no cover - defensive
+        return default
+
+
+def get_password_pepper() -> str:
+    """Return the password pepper. Raises RuntimeError if not set."""
+    value = os.environ.get("CHROLLO_PASSWORD_PEPPER", "")
+    if not value:
+        raise RuntimeError("CHROLLO_PASSWORD_PEPPER must be set in the environment. ")
+    return value
+
+
+def get_llm_api_key() -> str:
+    """Return the API key for hosted LLM."""
+    return os.environ.get("CHROLLO_API_KEY", "")
+
+
+def get_image_model() -> str:
+    """Return the model override for image detection."""
+    return os.environ.get("IMAGE_MODEL", "")
+
+
+def get_image_model_key() -> str:
+    """Return the API key override for image detection."""
+    return os.environ.get("IMAGE_MODEL_KEY", "")
+
+
+def get_local_llm_url() -> str:
+    """Return the base URL for local LLM (e.g., http://localhost:11434)."""
+    return os.environ.get("LOCAL_LLM_URL", "").strip()
+
+
+def get_session_ttl_seconds() -> int:
+    return _int_env("CHROLLO_SESSION_TTL_SECONDS", DEFAULT_SESSION_TTL_SECONDS)
+
+
+def get_verification_ttl_seconds() -> int:
+    return _int_env(
+        "CHROLLO_VERIFICATION_TTL_SECONDS",
+        DEFAULT_VERIFICATION_TTL_SECONDS,
+    )
+
+
+def get_reset_ttl_seconds() -> int:
+    return _int_env("CHROLLO_RESET_TTL_SECONDS", DEFAULT_RESET_TTL_SECONDS)
+
+
+def get_frontend_base_url() -> str:
+    return os.environ.get("CHROLLO_FRONTEND_BASE_URL", DEFAULT_FRONTEND_BASE_URL)
+
+
 def get_allowed_tools() -> set[str]:
     raw = os.environ.get("CHROLLO_ALLOWED_TOOLS")
     if not raw:
@@ -44,3 +111,21 @@ def get_allowed_tools() -> set[str]:
 
 def get_assistant_model() -> str:
     return os.environ.get("CHROLLO_ASSISTANT_MODEL", DEFAULT_ASSISTANT_MODEL)
+
+
+def get_covers_dir() -> str:
+    return os.environ.get("CHROLLO_COVERS_DIR", str(DEFAULT_COVERS_DIR))
+
+
+def get_secure_cookies() -> bool:
+    raw = os.environ.get("CHROLLO_SECURE_COOKIES")
+    if raw is not None:
+        return raw.strip().lower() in {"1", "true", "yes"}
+    env = os.environ.get("CHROLLO_ENV", "").lower()
+    return env == "production" or DEFAULT_SECURE_COOKIES
+
+
+def get_log_level() -> str:
+    raw = os.environ.get("LOG_LEVEL", DEFAULT_LOG_LEVEL)
+    normalized = raw.strip().upper()
+    return normalized or DEFAULT_LOG_LEVEL

@@ -15,3 +15,9 @@ def copy_image_to_uploads(source_path: str, uploads_dir: str) -> str:
 
     shutil.copy2(source, dest)
     return str(dest)
+
+
+def cover_path(covers_dir: str, isbn: str) -> Path:
+    covers_path = Path(covers_dir)
+    covers_path.mkdir(parents=True, exist_ok=True)
+    return covers_path / f"{isbn}.jpg"

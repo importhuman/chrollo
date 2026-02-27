@@ -4,8 +4,10 @@ A local-first library organization application.
 
 ## General
 - For python, use uv to manage the project.
-- Use `agent-browser` CLI and skill for browser automation and checking the UI.
-- Ensure the following Makefile targets always pass: `lint, format, test`.
+- For typescript and frontend, use bun for managing and running. Other tools like npm, yarn etc. are strictly forbidden.
+- Always work in git worktrees. Never work in main branch.
+- Use `agent-browser` CLI and skill for browser automation and checking the UI. Also use chrome devtools MCP if required.
+- Ensure the following Makefile targets always pass: `check`.
 - Always use skills when applicable, especially superpowers.
 - Use Indian Standard Time (IST) for PROGRESS.md.
     - Most recent dates first.
@@ -23,14 +25,18 @@ A local-first library organization application.
 - **Backend:** FastAPI, LiteLLM, Pydantic, Raw SQL (SQLite).
 - **Frontend:** React, Vite, TypeScript, Tailwind CSS.
 
+## More Python guidelines
+- Always close a DB connection.
+
 ## Frontend Code Guidelines
 - Use and follow skills for guidelines.
 - Break large pages into focused components (chat, sidebar, library, draft modal) so each file has one responsibility.
 - Prefer shared types/util ties (`frontend/src/types.ts`) for domain models (DetectedBook, PendingDraft, LoadStatus).
 - Keep markup semantic (sections/articles) and extract repeated class sets or helpers when reuse grows.
+- Ensure box contents never spill outside their container on small viewports; favor wrapping layouts, `min-w-0`, and word-breaking for user-generated text.
 - When porting design/theme updates, apply token-based styles end-to-end (including nested controls, empty/loading states, and modal/footer actions) and avoid leaving hardcoded Tailwind color classes mixed with CSS variables.
 - Tests should drive the same user flows as the UI (Vitest + user-event) and assert both API calls and rendered states.
-- Run the frontend lint/build targets (`npm --prefix frontend run lint/test/build` or `make frontend-*`) before marking work complete.
+- Run the frontend lint/build targets (`bun --cwd frontend run lint/test/build` or `make frontend-*`) before marking work complete.
 
 ## Phase 4 Assistant Contracts
 - `/api/assistant` is the canonical assistant entrypoint (multipart form: `message`, optional repeated `images`, optional `conversation_id`).

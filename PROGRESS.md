@@ -1,9 +1,98 @@
 # Chrollo Project Progress
 
-**Current Status:** Phase 3 (Agentic Interface & Rough UI)
-**Overall Completion:** ~60%
+**Current Status:** Phase 5 (Multi-User & Security)
+**Overall Completion:** ~63%
 
 ---
+
+## 📅 Log: 2026-02-24
+- [x] **Auth UX:** Stabilized draft metadata inputs by keying tag/genre add fields to book ids and routed assistant/draft/conversation fetches through `fetchWithCredentials` for auth consistency; `make check` passing.
+- [x] **Infra:** Made `test_lifespan_requires_llm_api_key` deterministic by clearing `LOCAL_LLM_URL` in the test and re-ran `make check`.
+- [x] **Assistant UI:** Removed the helper hint under the unified chat input and centered the theme toggle in the sidebar.
+- [x] **Assistant UI:** Support attaching multiple images, append selections, and remove individual attachments before sending; ensured only remaining files are sent to `/api/assistant` with new App-level test coverage.
+- [x] **Assistant UI:** Swapped the pending-attachment remove badge to a scoped opaque red pill with a white cross icon for visibility; kept library delete buttons unchanged. (No tests run for this style tweak.)
+
+## 📅 Log: 2026-02-23
+- [x] **Library UI:** Added bulk edit modal for selected books to set reading status and add/remove tags/genres via `/api/books/bulk-metadata`, with App-level test coverage.
+- [x] **UI resilience:** Prevented controls from spilling outside cards on small viewports by adding wrap/min-width/word-break guards across library cards, modals, and top-level panes; codified the rule in AGENTS.
+- [x] **Library UI:** Fixed inline notes editing—removed the toggle so every edit-mode card immediately shows the notes textarea (grid + list share the same behavior), keeping metadata chips and notes separate for clarity.
+- [x] **Library UI:** Fixed bulk-delete feedback so the "Delete Selected" control disappears and the remaining cards reload once `/api/books` returns 204; updated the client to expect 204 and added Vitest coverage for the entire flow.
+- [x] **Library UI:** Inline edit mode now exposes reading status, genre, and tag controls powered by `LibraryMetadataEditor`, with metadata vocab support + tests for each interaction.
+- [x] **Tests:** `bun --cwd frontend test src/components/LibraryGrid.test.tsx --run`, `bun --cwd frontend test src/components/LibraryList.test.tsx --run`, `bun --cwd frontend test src/App.test.tsx --run`
+
+## 📅 Log: 2026-02-17
+- [x] **Phase 5 - Task 11 (Library Edit Mode):** Re-implemented and fixed subtasks 11.1-11.7 across backend/frontend, including soft delete scoping, API contract alignment, edit-mode UI controls, inline editing, and test coverage updates.
+- [x] **Phase 5 - Task 11 (Library Edit Mode):** Implemented subtasks 11.1-11.7:
+  - 11.7: Created EditBookModal.tsx, added checkbox selection and delete button to LibraryGrid
+  - 11.6: Added Edit Library button in Sidebar with Cancel/Delete controls
+  - 11.5: Added edit mode state in App.tsx (isLibraryEditing, selectedBookIds)
+  - 11.4: Added frontend API functions (updateBook, deleteBook, deleteBooks, updateBooksMetadata, createBook)
+  - 11.3: Added API endpoints (PUT/DELETE/PATCH/POST /api/books), request schemas
+  - 11.2: Created `update_book()` function in library.py, refactored tools.py
+  - 11.1: Added `deleted_at` column for soft delete in schema, updated list_books filter
+- [x] UI: Added resizable split view for unified view - draggable divider between chat and library panes, persists to localStorage, bounds 30%-70%
+- [x] UI: Fixed placeholder covers - backend returns 404 for missing cover files, frontend shows emoji when 404
+
+---
+
+## 📅 Log: 2026-02-16
+- [x] Added local LLM support via Ollama - new `LOCAL_LLM_URL` env var, config helper, and litellm base_url integration for both assistant and detection services.
+- [x] Refactored API key check to lifespan - now validates API key is required only when LOCAL_LLM_URL is not set, keeping config functions distinct (single responsibility).
+- [x] Removed find_duplicates tool - LLM handles duplicates via list_books.
+- [x] UI: Removed auto-switch logic - library pane hides on small screens, no view switching
+- [x] UI: Changed library panel breakpoint from lg (1024px) to md (768px) so library shows when DevTools/Network panel is open.
+- [x] UI: Auto-switch to assistant view on narrow screens (< 768px), unified button disabled on mobile, save view preference to localStorage.
+- [x] UI: Show actual genre/tag values instead of counts in LibraryGrid
+- [x] UI: Add color coding for reading status badges (read=green, to be read=blue, abandoned=red).
+- [x] UI: Change send message icon from plane to right arrow.
+
+---
+
+## 📅 Log: 2026-02-14
+- [x] Removed list_books successive calls guard from assistant tool loop.
+- [x] Fixed cover loading issue - confirmed working (was browser cache issue, not code bug).
+- [x] Fixed tool_execution_result to pass actual book data to LLM via tool result messages instead of just summary, so LLM can synthesize responses properly.
+- [x] Fixed delete_books to accept string IDs (LLM passes strings) and updated tool schema to accept string array.
+- [x] Fixed tool logs not persisting across conversation turns - now returns state.tool_logs + new tool_logs.
+- [x] Fixed JSON string argument handling in _dispatch_tool_calls - LLM returns arguments as JSON string, not dict; added json.loads parsing.
+- [x] Updated system prompt to guide LLM to call delete_books when user asks to remove books.
+
+---
+
+## 📅 Log: 2026-02-13
+- [x] Added Docker-based dev/prod workflow (backend + frontend) with Bun-based frontend image, compose targets in Makefile, LOG_LEVEL config, and dev proxy fix for containerized Vite; logged prod compose proxy gap in tech debt.
+- [x] Implemented assistant tool loop with bounded iterations + list_books soft guard, and externalized/cached the system prompt in markdown with tests.
+- [x] **Phase 5 – Task 9:** Added `CHROLLO_API_KEY` (required for every LLM call) with a config helper, test fixture default, enforced passing the key to assistant and detection completions, and added a lifespan guard to fail fast when missing (uv run pytest backend/tests/test_config.py backend/tests/test_detection_service.py backend/tests/test_assistant_service.py backend/tests/test_main.py::test_lifespan_requires_llm_api_key).
+
+## 📅 Log: 2026-02-12
+- [x] **Phase 5 – Task 9:** Updated assistant tool call processing to trust the raw LiteLLM response, dispatching dict or object-based tool calls directly, added guards/logs for non-dict args, and covered object-style `list_books` calls with new tests (uv run pytest backend/tests/test_assistant_service.py).
+- [x] **Phase 5 – Task 9 follow-up:** Removed single-book assistant tools; consolidated tests and tool registry around batch-only CRUD functions (make check).
+- [x] **Phase 5 – Task 9 follow-up:** Registered assistant CRUD/list/duplicate tools as LLM function definitions and verified the tool registry is passed to the LLM (make check).
+- [x] **Phase 5 – Task 9 follow-up:** Added batch assistant tools (`add_books`, `update_books`, `delete_books`) plus empty-title validation for add/update paths; updated allowlist defaults and tests (uv run pytest backend/tests/test_assistant_tools.py -v).
+- [x] **Phase 5 – Task 9:** Added assistant tool registry/dispatch for CRUD + list + duplicate detection with allowlist coverage, handled tool-call execution, made author optional in schema + model with tool clears mapped to empty string, and logged JSON export deferral in tech debt (uv run pytest backend/tests/test_assistant_tools.py backend/tests/test_assistant_service.py backend/tests/test_enrichment.py backend/tests/test_schemas.py -v).
+- [x] **Phase 5 – Task 8:** Unified and standalone library views now share the same controls (grid/list toggle with filter/sort placeholders) and the grid/list UI renders in unified mode too, fixing the shared-behavior gap for future updates.
+- [x] **Phase 5 – Task 8:** Added the view selector tabs for unified/assistant/library modes, introduced the library grid with cover tiles plus list/grid toggles and filter/sort stubs, and added UI coverage for view switching (bun run test -- --run App.test.tsx).
+- Added backend tests for cover downloads, verification helpers, and LLM error formatting plus improved fetch_cover coverage, and tightened the frontend verification polling interval and draft persistence/storage cleanup.
+
+## 📅 Log: 2026-02-10
+- [x] **Phase 5 – Task 7:** Cached cover downloads via async Open Library fetches with 14-day error markers, queued background cover fetches after persistence, and exposed `/covers` through an auth-gated static mount that only emits `.jpg` requests and falls back to a bundled placeholder image.
+- [x] **Phase 5 – Task 6:** Added verification endpoints that emit the "Verifying details" message, background enrichment work that appends the summary + “Review or Save?” question to the saved transcript, gated the hero review CTA on `pendingDraft.isVerified`, and refreshed both backend/frontend tests so past conversations surface the tool + verification story.
+- [x] **Phase 5 – Task 7:** Built cover download pipeline, async verification polling, `/covers` endpoint + placeholder guard, and resiliency for verification rehydration/state persistence and LLM error messaging.
+
+## 📅 Log: 2026-02-09
+- [x] **Phase 5 – Task 5b:** Added dedicated metadata unit tests (34 tests covering sanitize_metadata, parse_metadata, unknown-key stripping, type coercion, vocabulary scoping/deduplication), frontend test for metadata dropdown/genre-toggle/tag-add interactions, replaced all hardcoded Tailwind color classes in EditDraftModal with CSS variable styles for theme compliance, and synced FALLBACK_GENRES with backend's 21 defaults. `make check` passes (105 backend, 14 frontend).
+- [x] **Test coverage tooling:** Added `make coverage` / `make coverage-baseline` targets (pytest-cov + vitest v8) with a diff script that compares current vs baseline percentages. Fixed unclosed `sqlite3` connections across all test files (wrapped with `contextlib.closing`), and configured pytest to treat `ResourceWarning` as errors so leaked connections fail tests immediately.
+- [x] **Phase 5 – Tasks 4/5 finishers:** Fixed backend metadata access (`library.list_books` used dict `.get()` on `BookMetadata` Pydantic models — switched to attribute access), fixed `test_database` test to use valid Pydantic inputs for tag sanitization, and updated all 9 failing frontend tests to mock `/api/auth/me` via `stubAuthAwareFetch` and use async `findBy*` queries so the auth gate resolves before assertions. `make check` passes (70 backend, 13 frontend, lint/format green).
+- [x] Built the metadata validation service (regex/coercion), added the metadata vocabulary API, and wired metadata sanitization into backend flows so status/tags/genres stay normalized before persistence.
+- [x] Rebuilt the frontend into an auth-gated experience with login/signup/verify/reset/change screens, metadata-aware review modal, `fetchWithCredentials` helpers, and new hooks (`useAuth`, `useMetadataVocabulary`) driven by the sanitized vocabulary responses.
+
+## 📅 Log: 2026-02-08
+- [x] **Phase 5 – Task 5:** Enforced `require_user` across the assistant, chat, conversations, drafts, and books endpoints, scoped persistence/listing helpers to `user_id`, moved drafts/conversations into `data/users/<user_id>/*`, and verified with `uv run pytest backend/tests/test_api.py -v`, backend regression suites, and `make check`.
+- [x] **Phase 5 – Task 4:** Added the auth schemas/endpoints (signup/login/verify/reset/password change/logout), Argon2 hashing/pepper helpers, session/revoke-token management, and dedicated `backend/tests/test_api.py` coverage for the flows plus CLI/security updates.
+- [x] **Phase 5 – Task 3:** Added the auth data-access layer (`backend/app/services/users.py`) with normalized email lookups, session creation/listing, capped session enforcement, and verification/reset token helpers plus tests that drive the behavior (`backend/tests/test_users_service.py`, `uv run pytest backend/tests/test_users_service.py -v`).
+- [x] **Phase 5 – Task 2:** Added auth config knobs (password pepper, auth TTLs, frontend base URL), introduced `backend/app/services/auth.py` with Argon2 hash/verify + token/salt generators, added `argon2-cffi`, and covered behavior with new auth/config tests.
+- [x] **Phase 5 – Task 1:** Added multi-user schema primitives (`users`, `sessions`, `email_verification_tokens`, `password_reset_tokens`) and `user_id` ownership columns/indexes for images/detections/books, then updated database helper signatures (`insert_image`, `insert_detection`, `insert_books`) plus tests to enforce user-scoped writes.
+- [x] **Phase 5 – Task 0:** Created the `phase-5` worktree, ran `make install` + `make check` (after a small assistant logging lint tweak), installed Bun, reran the frontend commands via `bun run lint`, `bun run test`, and `bun run dev -- --help`, swapped the Makefile/README/AGENTS references to Bun, removed the leftover `package-lock.json`/`node_modules`, and added the new `frontend/bun.lock`.
 
 ## 📅 Log: 2026-02-06
 - [x] Added backend conversation detail loading + frontend hydration/selection flow, fixed the conversation rendering path so historical `null` assistant content no longer crashes the UI, and added debug logging for non-text provider replies for easier diagnosis.
@@ -129,7 +218,7 @@
 - [x] Task 12: Unified Makefile & README for frontend
 - [x] Task 13: Full verification pass
 
-- [x] Phase 4: Verification & Polished UI
+### [x] Phase 4: Verification & Polished UI
 - [x] Task 0: Worktree + baseline verification
 - [x] Task 1: PoC for enrichment + ISBN detection
 - [x] Task 2: Conversation state + TTL enforcement
@@ -140,5 +229,19 @@
 - [x] Task 7: Design review + polish
 - [x] Task 8: Testing, docs, and onboarding notes
 
-### [ ] Phase 5: Multi-User & Security
-- [ ] Auth & User-isolated data
+### [x] Phase 5: Multi-User & Security
+- [x] Task 0: Worktree setup + Bun migration
+- [x] Task 1: Multi-user tables + user_id ownership columns
+- [x] Task 2: Auth config + Argon2 hashing helpers
+- [x] Task 3: Auth DAL (users/sessions/tokens)
+- [x] Task 4: Auth API endpoints + schemas
+- [x] Task 4b: Frontend auth screens (minimal)
+- [x] Task 4c: Frontend auth screens (polish)
+- [x] Task 5: Require auth and scope data by user
+- [x] Task 5b: Strict metadata rules + UI options
+- [x] Task 6: Verification flow + enrichment status messaging
+- [x] Task 7: Cover download pipeline + `/covers` static serving
+- [x] Task 8: UI view selector and library tiles
+- [x] Task 9: Assistant tool expansion (CRUD). Duplicates - abandoned. Export - deferred.
+- [x] Task 10: Resizable split view for unified view
+- [x] Task 11: Library Edit Mode (inline editing, bulk operations, add/delete)

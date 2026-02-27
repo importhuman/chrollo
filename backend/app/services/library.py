@@ -2,29 +2,16 @@
 
 from __future__ import annotations
 
-import json
 import sqlite3
-from typing import Iterable
 
-from backend.app import config
+from backend.app import config, database
 from backend.app.database import connect
-from backend.app.database import list_books as db_list_books
 from backend.app.schemas import Book
+from backend.app.services import metadata as metadata_service
 
 
-def _parse_metadata(value: str | None) -> dict[str, object | None]:
-    if not value:
-        return {"status": None, "tags": []}
-    try:
-        decoded = json.loads(value)
-    except json.JSONDecodeError:
-        return {"status": None, "tags": []}
-
-    tags = decoded.get("tags")
-    return {
-        "status": decoded.get("status"),
-        "tags": list(tags) if isinstance(tags, Iterable) else [],
-    }
+def _parse_metadata(value: str | None) -> dict[str, object]:
+    return metadata_service.parse_metadata(value)
 
 
 def _row_to_book(row: sqlite3.Row) -> Book:
@@ -35,73 +22,69 @@ def _row_to_book(row: sqlite3.Row) -> Book:
     return Book(**payload)
 
 
-def _metadata_json(status: str | None, tags: list[str] | None) -> str:
-    payload = {
-        "status": status,
-        "tags": tags or [],
-    }
-    return json.dumps(payload)
-
-
-def list_books(status: str | None = None, tag: str | None = None) -> list[Book]:
+def list_books(status: str | None = None, tag: str | None = None, *, user_id: int) -> list[Book]:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        rows = db_list_books(conn)
+        rows = database.list_books(conn, user_id=user_id)
         books: list[Book] = []
         for row in rows:
             book = _row_to_book(row)
-            metadata = book.metadata
-            if status and metadata.get("status") != status:
+            if status and book.metadata.reading_status != status:
                 continue
-            tags = metadata.get("tags")
-            normalized_tags = list(tags) if isinstance(tags, Iterable) else []
-            if tag and tag not in normalized_tags:
+            if tag and tag not in book.metadata.tags:
                 continue
             books.append(book)
         return books
 
 
-def update_book_metadata(
+def get_book(book_id: int, user_id: int) -> Book | None:
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        row = database.get_book_row(conn, book_id, user_id=user_id)
+        if not row:
+            return None
+        return _row_to_book(row)
+
+
+def update_book(
     book_id: int,
     *,
-    isbn: str | None = None,
-    status: str | None = None,
-    notes: str | None = None,
-    tags: list[str] | None = None,
-) -> int:
-    db_path = config.get_db_path()
-    with connect(db_path) as conn:
-        cursor = conn.execute("SELECT metadata FROM books WHERE id = ?", (book_id,))
-        row = cursor.fetchone()
-        if not row:
-            return 0
-
-        metadata = _parse_metadata(row[0])
-        if status is not None:
-            metadata["status"] = status
-        if tags is not None:
-            metadata["tags"] = tags
-
-        updates = ["metadata = ?"]
-        params: list[object | None] = [
-            _metadata_json(metadata["status"], metadata["tags"])
-        ]
-        if notes is not None:
-            updates.append("notes = ?")
-            params.append(notes)
-        if isbn is not None:
-            updates.append("isbn = ?")
-            params.append(isbn)
-        params.append(book_id)
-
-        cursor = conn.execute(
-            f"UPDATE books SET {', '.join(updates)} WHERE id = ?", params
+    title: str,
+    author: str | None,
+    isbn: str | None,
+    notes: str | None,
+    reading_status: str | None,
+    tags: list[str] | None,
+    genres: list[str] | None,
+    user_id: int,
+) -> Book | None:
+    metadata_json = metadata_service.metadata_json(
+        metadata_service.sanitize_metadata(
+            {
+                "reading_status": reading_status,
+                "tags": tags,
+                "genres": genres,
+            }
         )
-        return cursor.rowcount
-
-
-def delete_book(book_id: int) -> int:
+    )
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        cursor = conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
-        return cursor.rowcount
+        updated_row = database.update_book_row(
+            conn,
+            book_id,
+            title=title,
+            author=author,
+            isbn=isbn,
+            notes=notes,
+            metadata_json=metadata_json,
+            user_id=user_id,
+        )
+        if not updated_row:
+            return None
+        return _row_to_book(updated_row)
+
+
+def delete_book(book_id: int, *, user_id: int) -> int:
+    db_path = config.get_db_path()
+    with connect(db_path) as conn:
+        return database.soft_delete_book(conn, book_id, user_id=user_id)

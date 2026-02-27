@@ -9,10 +9,12 @@ dependencies = [
     "pydantic==2.12.5",
     "python-multipart==0.0.21",
     "python-dotenv==1.2.1",
+    "argon2-cffi>=25.1.0",
+    "email-validator>=2.0.0",
 ]
 
 [tool.ruff]
-line-length = 88
+line-length = 120
 target-version = "py314"
 
 [tool.ruff.lint]
@@ -22,8 +24,12 @@ ignore = []
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
+    "pytest-cov>=7.0.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = "."
 markers = ["integration: marks tests that require network access"]
+filterwarnings = [
+    "error::ResourceWarning",
+]

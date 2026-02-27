@@ -3,12 +3,13 @@ import { fetchBooks } from '../api'
 import type { BookRow } from '../api'
 import type { LoadStatus } from '../types'
 
-export default function useBooks() {
+export default function useBooks({ enabled = true }: { enabled?: boolean } = {}) {
   const [books, setBooks] = useState<BookRow[]>([])
-  const [status, setStatus] = useState<LoadStatus>('loading')
+  const [status, setStatus] = useState<LoadStatus>(enabled ? 'loading' : 'loaded')
   const [error, setError] = useState<string>()
 
   const reload = useCallback(async () => {
+    if (!enabled) return
     setStatus('loading')
     setError(undefined)
     try {
@@ -19,9 +20,10 @@ export default function useBooks() {
       setError(cause instanceof Error ? cause.message : 'Unable to load books')
       setStatus('error')
     }
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
+    if (!enabled) return
     const handle = setTimeout(() => {
       void reload()
     }, 0)
@@ -29,7 +31,7 @@ export default function useBooks() {
     return () => {
       clearTimeout(handle)
     }
-  }, [reload])
+  }, [reload, enabled])
 
   return { books, status, error, reload }
 }

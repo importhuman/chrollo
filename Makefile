@@ -1,10 +1,11 @@
 .PHONY: help install lint format test check type-check \
 	backend-install backend-lint backend-format backend-test backend-dev \
-	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-prod frontend-typecheck \
+	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-build frontend-prod frontend-typecheck \
+	compose-dev compose-prod \
+	backend-coverage frontend-coverage coverage coverage-baseline \
 	db-init clean
 
 # Default target
-# TODO: replace npm
 help:
 	@echo "Available targets:"
 	@echo "  install          Install backend + frontend dependencies"
@@ -18,14 +19,21 @@ help:
 	@echo "  backend-format   Format backend with uvx ruff"
 	@echo "  backend-test     Run backend pytest suite"
 	@echo "  backend-dev      Run backend FastAPI server with reload"
-	@echo "  frontend-install Install frontend dependencies (npm install)"
-	@echo "  frontend-lint    Lint frontend with npm run lint (skips if missing)"
+	@echo "  frontend-install Install frontend dependencies (bun install)"
+	@echo "  frontend-lint    Lint frontend with bun run lint (skips if missing)"
 	@echo "  frontend-format  Format frontend with Prettier"
-	@echo "  frontend-test    Run frontend tests with npm run test"
+	@echo "  frontend-test    Run frontend tests with bun run test"
 	@echo "  frontend-typecheck Run TypeScript compiler checks"
 	@echo "  frontend-dev     Start Vite dev server"
+	@echo "  frontend-build   Build frontend production bundle"
 	@echo "  frontend-prod    Build and serve production bundle locally"
+	@echo "  compose-dev      Run backend + frontend in Docker (dev)"
+	@echo "  compose-prod     Run backend + frontend in Docker (prod)"
 	@echo "  db-init          Initialize the SQLite database"
+	@echo "  coverage         Run tests with coverage and compare to baseline"
+	@echo "  coverage-baseline Save current coverage as baseline"
+	@echo "  backend-coverage Run backend tests with coverage"
+	@echo "  frontend-coverage Run frontend tests with coverage"
 	@echo "  clean            Remove temporary build artifacts"
 
 install: backend-install frontend-install
@@ -38,10 +46,11 @@ test: backend-test frontend-test
 
 type-check: frontend-typecheck
 
-check: lint type-check test
+check: format lint type-check test
 
 BACKEND_DIR := backend
 FRONTEND_DIR := frontend
+BUN ?= bun
 
 backend-install:
 	uv sync
@@ -61,55 +70,101 @@ backend-test-integration:
 
 frontend-install:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" install; \
+		"$(BUN)" install --cwd "$(FRONTEND_DIR)"; \
 	else \
 		echo "Skipping frontend-install: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-lint:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run lint; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" lint; \
 	else \
 		echo "Skipping frontend-lint: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-format:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run format; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" format; \
 	else \
 		echo "Skipping frontend-format: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-test:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run test -- --run; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" test -- --run; \
 	else \
 		echo "Skipping frontend-test: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 frontend-typecheck:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run type-check; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" type-check; \
 	else \
 		echo "Skipping frontend-typecheck: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 backend-dev:
-	uv run uvicorn backend.app.main:app --reload --port 8000
+	uv run uvicorn backend.app.main:app --reload --port 8000 --log-level $${LOG_LEVEL:-info}
 
 frontend-dev:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run dev; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" dev; \
 	else \
 		echo "Skipping frontend-dev: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
+frontend-build:
+	@if [ -d "$(FRONTEND_DIR)" ]; then \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" build; \
+	else \
+		echo "Skipping frontend-build: $(FRONTEND_DIR) directory does not exist."; \
+	fi
+
 frontend-prod:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		npm --prefix "$(FRONTEND_DIR)" run build && npm --prefix "$(FRONTEND_DIR)" run preview; \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" build && "$(BUN)" run --cwd "$(FRONTEND_DIR)" preview; \
 	else \
 		echo "Skipping frontend-prod: $(FRONTEND_DIR) directory does not exist."; \
 	fi
+
+compose-dev:
+	LOG_LEVEL=$${LOG_LEVEL:-info} docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+compose-prod:
+	LOG_LEVEL=$${LOG_LEVEL:-info} docker compose -f docker-compose.yml up --build
+
+# ── Coverage ──────────────────────────────────────────────────
+
+COVERAGE_BACKEND_JSON := .coverage-output/backend.json
+COVERAGE_FRONTEND_JSON := .coverage-output/frontend/coverage-summary.json
+
+backend-coverage:
+	@mkdir -p .coverage-output
+	uv run pytest $(BACKEND_DIR)/tests -v \
+		--cov=$(BACKEND_DIR)/app \
+		--cov-report=term \
+		--cov-report=json:$(COVERAGE_BACKEND_JSON)
+
+frontend-coverage:
+	@if [ -d "$(FRONTEND_DIR)" ]; then \
+		mkdir -p .coverage-output/frontend && \
+		"$(BUN)" run --cwd "$(FRONTEND_DIR)" test -- --run \
+			--coverage \
+			--coverage.reporter=text \
+			--coverage.reporter=json-summary \
+			--coverage.reportsDirectory=../.coverage-output/frontend; \
+	else \
+		echo "Skipping frontend-coverage: $(FRONTEND_DIR) directory does not exist."; \
+	fi
+
+coverage: backend-coverage frontend-coverage
+	@./scripts/coverage-diff.sh $(COVERAGE_BACKEND_JSON) $(COVERAGE_FRONTEND_JSON)
+
+coverage-baseline: coverage
+	@mkdir -p .coverage-baseline
+	@cp $(COVERAGE_BACKEND_JSON) .coverage-baseline/backend.json
+	@cp $(COVERAGE_FRONTEND_JSON) .coverage-baseline/frontend.json
+	@echo "Baseline saved to .coverage-baseline/"
 
 db-init:
 	@mkdir -p data data/uploads

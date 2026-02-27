@@ -27,3 +27,4 @@ This document outlines the phased development plan for the Chrollo library organ
 - **Goal**: Support multiple accounts.
 - **Database**: Add `users` table and link `books` via `user_id`. Expand connection pooling logic.
 - **Auth**: Implement secure login/session management and signup UI.
+
