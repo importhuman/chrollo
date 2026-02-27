@@ -379,3 +379,11 @@ Commit if required.
 - No backward compatibility for `CHROLLO_*` env vars.
 - In no-auth mode, do not require `PASSWORD_PEPPER` at startup.
 - Frontend must read config from backend on load; do not add frontend-only flags.
+
+## Release plan (when ready)
+
+- Use GitHub releases as reference points for feature sets, without binaries.
+- Start at `v1.0.0` and follow SemVer for future releases.
+- Maintain a `CHANGELOG.md` with an Unreleased section; move items into the tagged release.
+- Before tagging, ensure `make check` passes and README reflects current behavior.
+- Create an annotated tag and publish a GitHub release with a short summary + highlights.
