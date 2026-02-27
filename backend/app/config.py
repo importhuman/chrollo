@@ -6,7 +6,6 @@ from pathlib import Path
 DEFAULT_DB_PATH = Path("data/library.db")
 DEFAULT_UPLOADS_DIR = Path("data/uploads")
 DEFAULT_ALLOWED_TOOLS = (
-    "detect_books",
     "add_books",
     "update_books",
     "delete_books",

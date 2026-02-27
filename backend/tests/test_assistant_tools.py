@@ -25,11 +25,11 @@ def _init_db(tmp_path, monkeypatch):
     return db_path
 
 
-def test_default_allowed_tools_include_assistant_tools(monkeypatch):
+def test_default_allowed_tools_exclude_detect_books(monkeypatch):
     monkeypatch.delenv("ALLOWED_TOOLS", raising=False)
     allowed = config.get_allowed_tools()
+    assert "detect_books" not in allowed
     assert {
-        "detect_books",
         "add_books",
         "update_books",
         "delete_books",

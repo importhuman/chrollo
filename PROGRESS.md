@@ -13,6 +13,7 @@
 - [x] Added frontend runtime config gating (`useAppConfig`) to skip auth UI when auth is disabled, with App test coverage.
 - [x] Updated legacy `CHROLLO_*` environment variable references across tests/docs, and adjusted lifespan to allow missing `PASSWORD_PEPPER` when auth is disabled.
 - [x] Refreshed README to document auth modes, configuration knobs, and current limitations.
+- [x] Removed `detect_books` from the default assistant tool allowlist since it is not an LLM tool.
 
 ## 📅 Log: 2026-02-24
 - [x] **Auth UX:** Stabilized draft metadata inputs by keying tag/genre add fields to book ids and routed assistant/draft/conversation fetches through `fetchWithCredentials` for auth consistency; `make check` passing.
