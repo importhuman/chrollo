@@ -161,8 +161,8 @@ def test_database_book_helpers(tmp_path):
         assert updated_row is not None
         assert updated_row["title"] == "Updated"
 
-    deleted = database.soft_delete_book(conn, rows[1]["id"], user_id=1)
-    assert deleted == 1
+        deleted = database.soft_delete_book(conn, rows[1]["id"], user_id=1)
+        assert deleted == 1
 
 
 def test_database_bulk_book_helpers(tmp_path):
@@ -194,8 +194,8 @@ def test_database_bulk_book_helpers(tmp_path):
         assert len(selected) == 2
 
         database.soft_delete_books_by_ids(conn, ids, user_id=1)
-    remaining = database.list_books_by_ids(conn, ids, user_id=1)
-    assert remaining == []
+        remaining = database.list_books_by_ids(conn, ids, user_id=1)
+        assert remaining == []
 
 
 def test_database_metadata_and_session_helpers(tmp_path):
