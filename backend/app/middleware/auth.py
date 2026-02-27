@@ -7,7 +7,7 @@ from threading import Lock
 from fastapi import HTTPException, Request, Response
 
 from backend.app import config
-from backend.app.database import connect
+from backend.app.database import connect, update_session_expiry
 from backend.app.services import users
 
 SESSION_COOKIE_NAME = "chrollo_session"
@@ -87,10 +87,7 @@ def require_user(request: Request, response: Response) -> AuthenticatedUser:
         needs_extension = expires_at_dt - now <= _SESSION_EXTENSION_THRESHOLD
         if needs_extension:
             new_expires = (now + timedelta(seconds=ttl_seconds)).isoformat()
-            conn.execute(
-                "UPDATE sessions SET expires_at = ? WHERE session_token = ?",
-                (new_expires, token),
-            )
+            update_session_expiry(conn, token, new_expires)
             expires_at_value = new_expires
         else:
             expires_at_value = session.expires_at

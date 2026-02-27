@@ -260,3 +260,16 @@ def soft_delete_books_by_ids(
         (*ids, user_id),
     )
     return cursor.rowcount
+
+
+def list_book_metadata_by_user(conn: sqlite3.Connection, *, user_id: int) -> list[str | None]:
+    cursor = conn.execute("SELECT metadata FROM books WHERE user_id = ?", (user_id,))
+    return [row[0] for row in cursor.fetchall()]
+
+
+def update_session_expiry(conn: sqlite3.Connection, token: str, expires_at: str) -> int:
+    cursor = conn.execute(
+        "UPDATE sessions SET expires_at = ? WHERE session_token = ?",
+        (expires_at, token),
+    )
+    return cursor.rowcount

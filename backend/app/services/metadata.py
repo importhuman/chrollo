@@ -3,6 +3,8 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Iterable
 
+from backend.app import database
+
 DEFAULT_READING_STATUSES = [
     "reading",
     "to read",
@@ -113,10 +115,10 @@ def _collect_metadata_from_row(
 
 
 def get_user_metadata_vocabulary(conn: sqlite3.Connection, *, user_id: int) -> dict[str, list[str]]:
-    cursor = conn.execute("SELECT metadata FROM books WHERE user_id = ?", (user_id,))
+    metadata_rows = database.list_book_metadata_by_user(conn, user_id=user_id)
     reading_statuses: list[str] = []
     genres: list[str] = []
-    for (metadata_value,) in cursor:
+    for metadata_value in metadata_rows:
         reading_status, _, row_genres = _collect_metadata_from_row(metadata_value)
         if reading_status:
             reading_statuses.append(reading_status)
