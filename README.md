@@ -28,6 +28,14 @@ make frontend-dev
 
 Backend runs at `http://localhost:8000` and frontend at `http://localhost:5173`.
 
+## Auth modes
+
+The backend is the source of truth for auth mode and the frontend reads it from `/api/config` on startup.
+
+- `AUTH_MODE=disabled` (default): no login/signup UI, a local user/session is bootstrapped on `/api/auth/me`, and `PASSWORD_PEPPER` is not required.
+- `AUTH_MODE=enabled` + `AUTH_VERIFICATION_REQUIRED=false`: signup/login immediately authenticate and verification is skipped; `PASSWORD_PEPPER` is required.
+- `AUTH_MODE=enabled` + `AUTH_VERIFICATION_REQUIRED=true`: signup returns a verification token response and login requires verified users.
+
 ## Configuration
 
 See `backend/.env.example` for the full list. Common knobs:
@@ -69,6 +77,12 @@ Notes:
 - Enrichment and ISBN attachment are best-effort and may be incomplete or ambiguous.
 - Missing ISBN or uncertain metadata should not block persistence.
 - Optional network integration tests are gated behind `OPENLIBRARY_NETWORK=1`.
+
+## Limitations / WIP
+
+- Verification tokens are surfaced in API responses instead of email delivery.
+- Logout UI is not implemented; sessions are server-managed.
+- Email delivery, password reset UX, and richer assistant tools remain unfinished.
 
 ## Verification commands
 
