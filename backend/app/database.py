@@ -141,3 +141,79 @@ def list_books(conn: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
         return cursor.fetchall()
     finally:
         conn.row_factory = previous_row_factory
+
+
+def list_books_by_detection(
+    conn: sqlite3.Connection,
+    detection_id: int,
+    *,
+    user_id: int,
+) -> list[sqlite3.Row]:
+    previous_row_factory = conn.row_factory
+    try:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            (
+                "SELECT id, title, author, isbn, notes, metadata FROM books "
+                "WHERE detection_id = ? AND user_id = ? AND deleted_at IS NULL ORDER BY id"
+            ),
+            (detection_id, user_id),
+        ).fetchall()
+        return rows
+    finally:
+        conn.row_factory = previous_row_factory
+
+
+def get_book_row(
+    conn: sqlite3.Connection,
+    book_id: int,
+    *,
+    user_id: int,
+) -> sqlite3.Row | None:
+    previous_row_factory = conn.row_factory
+    try:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            (
+                "SELECT id, title, author, isbn, notes, metadata FROM books "
+                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+            ),
+            (book_id, user_id),
+        ).fetchone()
+        return row
+    finally:
+        conn.row_factory = previous_row_factory
+
+
+def update_book_row(
+    conn: sqlite3.Connection,
+    book_id: int,
+    *,
+    title: str,
+    author: str | None,
+    isbn: str | None,
+    notes: str | None,
+    metadata_json: str,
+    user_id: int,
+) -> sqlite3.Row | None:
+    cursor = conn.execute(
+        (
+            "UPDATE books SET title = ?, author = ?, isbn = ?, notes = ?, metadata = ? "
+            "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+        ),
+        (title, author, isbn, notes, metadata_json, book_id, user_id),
+    )
+    if cursor.rowcount == 0:
+        return None
+    return get_book_row(conn, book_id, user_id=user_id)
+
+
+def soft_delete_book(conn: sqlite3.Connection, book_id: int, *, user_id: int) -> int:
+    cursor = conn.execute(
+        (
+            "UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+            "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
+        ),
+        (book_id, user_id),
+    )
+    return cursor.rowcount

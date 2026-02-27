@@ -117,3 +117,49 @@ def test_insert_books_sanitizes_metadata(tmp_path):
         "tags": ["fiction"],
         "genres": [],
     }
+
+
+def test_database_book_helpers(tmp_path):
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+
+    with database.connect(str(db_path)) as conn:
+        _insert_user(conn, 1)
+        image_id = database.insert_image(conn, "data/uploads/test.jpg", user_id=1)
+        detection_id = database.insert_detection(
+            conn,
+            image_id,
+            "gemini/gemini-3-flash-preview",
+            '{"books": []}',
+            user_id=1,
+        )
+        database.insert_books(
+            conn,
+            detection_id,
+            [Book(title="T1", author="A1"), Book(title="T2", author="A2")],
+            user_id=1,
+        )
+
+        rows = database.list_books_by_detection(conn, detection_id, user_id=1)
+        assert [row["title"] for row in rows] == ["T1", "T2"]
+
+        row = database.get_book_row(conn, rows[0]["id"], user_id=1)
+        assert row is not None
+
+        updated_row = database.update_book_row(
+            conn,
+            rows[0]["id"],
+            title="Updated",
+            author="Author",
+            isbn=None,
+            notes=None,
+            metadata_json="{}",
+            user_id=1,
+        )
+        assert updated_row is not None
+        assert updated_row["title"] == "Updated"
+
+        deleted = database.soft_delete_book(conn, rows[1]["id"], user_id=1)
+        assert deleted == 1
