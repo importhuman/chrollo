@@ -703,6 +703,16 @@ def test_auth_me_bootstraps_local_user(api_client, monkeypatch):
     assert user_row is not None
 
 
+def test_signup_skips_verification_when_disabled(api_client, monkeypatch):
+    client, _, _, _ = api_client
+    monkeypatch.setattr(config, "get_auth_mode", lambda: "enabled")
+    monkeypatch.setattr(config, "get_auth_verification_required", lambda: False)
+    response = client.post("/api/auth/signup", json={"email": _random_email(), "password": "password123"})
+    assert response.status_code == 200
+    assert response.json()["status"] == "authenticated"
+    assert "chrollo_session" in response.cookies
+
+
 def test_verify_creates_session_and_marks_user(api_client):
     client, db_path, _, _ = api_client
     signup_response, email, _ = _signup_user(client)

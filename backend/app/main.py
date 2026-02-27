@@ -766,7 +766,7 @@ def create_app() -> FastAPI:
         return AuthStatusResponse(status="authenticated", message="Session valid")
 
     @app.post("/api/auth/signup", response_model=AuthStatusResponse)
-    def signup(payload: SignupRequest) -> AuthStatusResponse:
+    def signup(payload: SignupRequest, response: Response) -> AuthStatusResponse:
         if len(payload.password) < 8:
             raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
@@ -781,16 +781,30 @@ def create_app() -> FastAPI:
                     password_hash=password_hash,
                     password_salt=salt,
                 )
-                verification_token = auth_service.generate_token()
-                users.create_email_verification_token(
-                    conn,
-                    user_id=user_id,
-                    token_hash=auth_service.hash_token(verification_token),
-                    expires_at=_future_iso(config.get_verification_ttl_seconds()),
-                )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(status_code=400, detail="Email already registered") from exc
 
+        if not config.get_auth_verification_required():
+            with connect(db_path) as conn:
+                users.mark_user_verified(conn, user_id)
+                session_token = auth_service.generate_token()
+                users.create_session(
+                    conn,
+                    user_id=user_id,
+                    token=session_token,
+                    expires_at=_future_iso(config.get_session_ttl_seconds()),
+                )
+            _set_session_cookie(response, session_token)
+            return AuthStatusResponse(status="authenticated", message="Signed up")
+
+        with connect(db_path) as conn:
+            verification_token = auth_service.generate_token()
+            users.create_email_verification_token(
+                conn,
+                user_id=user_id,
+                token_hash=auth_service.hash_token(verification_token),
+                expires_at=_future_iso(config.get_verification_ttl_seconds()),
+            )
         verification_url = f"{config.get_frontend_base_url()}/auth/verify?token={verification_token}"
         return AuthStatusResponse(
             status="pending_verification",
@@ -809,10 +823,12 @@ def create_app() -> FastAPI:
             if not auth_service.verify_password(payload.password, user["password_hash"], salt=user["password_salt"]):
                 return _invalid_credentials_response()
             if not user["is_verified"]:
-                return AuthStatusResponse(
-                    status="check_email",
-                    message="Verify your email before logging in.",
-                )
+                if config.get_auth_verification_required():
+                    return AuthStatusResponse(
+                        status="check_email",
+                        message="Verify your email before logging in.",
+                    )
+                users.mark_user_verified(conn, user["id"])
 
             token = auth_service.generate_token()
             expires_at = _future_iso(config.get_session_ttl_seconds())
