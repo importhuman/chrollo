@@ -3,8 +3,10 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from backend.app.schemas import DetectionResult
-from backend.app.services.persistence import persist_detection_success
+import pytest
+
+from backend.app.schemas import Book, DetectionResult
+from backend.app.services.persistence import persist_book, persist_detection_success
 
 
 def make_detection_result():
@@ -68,6 +70,36 @@ def test_persistence_success(tmp_path, monkeypatch):
         assert conn.execute("SELECT COUNT(*) FROM detections WHERE id = ?", (detection_id,)).fetchone()[0] == 1
 
 
+def test_persist_detection_requires_user_id(tmp_path, monkeypatch):
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.execute(
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+        conn.commit()
+
+    uploads = tmp_path / "uploads"
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads))
+
+    image_path = tmp_path / "image.jpg"
+    image_path.write_bytes(b"fake image data")
+
+    detection_result = make_detection_result()
+    raw_json = '{"books": [{"title": "Alpha", "author": "Beta"}]}'
+
+    with pytest.raises(TypeError):
+        persist_detection_success(
+            str(image_path),
+            "gemini/gemini-3-flash-preview",
+            raw_json,
+            detection_result,
+        )
+
+
 def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
     db_path = tmp_path / "library.db"
     schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
@@ -107,6 +139,31 @@ def test_persistence_ignores_blank_books(tmp_path, monkeypatch):
     with closing(sqlite3.connect(db_path)) as conn:
         rows = conn.execute("SELECT title, author FROM books").fetchall()
     assert rows == [("Non-empty", "Author")]
+
+
+def test_persist_book_uses_manual_image_path(tmp_path, monkeypatch):
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.execute(
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+        conn.commit()
+
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+
+    created = persist_book(
+        Book(title="Manual", author="Author"),
+        user_id=1,
+    )
+    assert created.title == "Manual"
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        stored_path = conn.execute("SELECT stored_path FROM images").fetchone()[0]
+
+    assert stored_path == "assistant://manual"
 
 
 def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):

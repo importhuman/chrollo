@@ -19,7 +19,7 @@ def _fake_require_user(*_args, **_kwargs) -> AuthenticatedUser:
     )
 
 
-def test_covers_subapp_serves_placeholder_for_missing_and_non_jpg(tmp_path: Path, monkeypatch) -> None:
+def test_covers_subapp_rejects_missing_and_non_jpg(tmp_path: Path, monkeypatch) -> None:
     covers_dir = tmp_path / "covers"
     covers_dir.mkdir()
     monkeypatch.setenv("CHROLLO_COVERS_DIR", str(covers_dir))
@@ -28,15 +28,11 @@ def test_covers_subapp_serves_placeholder_for_missing_and_non_jpg(tmp_path: Path
     app = main_module._create_covers_subapp()
     client = TestClient(app)
 
-    placeholder_bytes = Path(main_module.COVERS_PLACEHOLDER_PATH).read_bytes()
-
     missing_response = client.get("/missing.jpg")
     assert missing_response.status_code == 404
 
     non_jpg_response = client.get("/not-an-image")
-    assert non_jpg_response.status_code == 200
-    assert non_jpg_response.headers["content-type"] == "image/jpeg"
-    assert non_jpg_response.content == placeholder_bytes
+    assert non_jpg_response.status_code == 404
 
 
 def test_covers_subapp_returns_actual_cover_when_present(tmp_path: Path, monkeypatch) -> None:

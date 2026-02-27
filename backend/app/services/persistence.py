@@ -19,7 +19,7 @@ def persist_detection_success(
     raw_json: str,
     result: DetectionResult,
     *,
-    user_id: int = 1,
+    user_id: int,
 ) -> tuple[int, list[str]]:
     db_path = config.get_db_path()
     stored_path = copy_image_to_uploads(original_image_path, config.get_uploads_dir())

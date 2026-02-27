@@ -101,7 +101,6 @@ from backend.app.services.persistence import persist_detection_success
 
 ALLOWED_ORIGINS = ["http://localhost:5173"]
 USER_DATA_ROOT = Path(config.get_conversations_dir()).parent / "users"
-COVERS_PLACEHOLDER_PATH = Path(__file__).resolve().parent / "static" / "placeholder-cover.jpg"
 DEFAULT_USER_MESSAGE = "Please identify the books in this image."
 CHAT_IMAGE_DEP = File(...)
 ASSISTANT_IMAGES_DEP = File(default=None)
@@ -324,7 +323,7 @@ def _create_covers_subapp() -> FastAPI:
     @covers_app.middleware("http")
     async def _covers_guard(request: Request, call_next):
         if not request.url.path.endswith(".jpg"):
-            return FileResponse(COVERS_PLACEHOLDER_PATH, media_type="image/jpeg")
+            return Response(status_code=404)
 
         # Extract filename from path like /covers/9780783897868.jpg -> 9780783897868.jpg
         filename = request.url.path.split("/")[-1]

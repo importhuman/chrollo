@@ -73,6 +73,7 @@ def test_dispatch_add_books_creates_single(tmp_path, monkeypatch):
 
     with closing(sqlite3.connect(db_path)) as conn:
         row = conn.execute("SELECT title, author, isbn, notes, metadata, user_id FROM books").fetchone()
+        image_row = conn.execute("SELECT stored_path FROM images").fetchone()
     metadata = json.loads(row[4])
     assert row[0] == "Dune"
     assert row[1] == "Frank Herbert"
@@ -81,6 +82,7 @@ def test_dispatch_add_books_creates_single(tmp_path, monkeypatch):
     assert metadata["reading_status"] == "reading"
     assert metadata["tags"] == ["sci-fi"]
     assert row[5] == 1
+    assert image_row[0] == "assistant://manual"
 
 
 def test_dispatch_add_books_creates_multiple(tmp_path, monkeypatch):

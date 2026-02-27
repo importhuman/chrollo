@@ -5,6 +5,7 @@
   - Add a `source` field on assistant responses (e.g., `detect_books`, `library`, `manual_add`) and only set `pendingDraft` for `detect_books` or explicit enrichment.
   - Only set `pendingDraft` when `draft_id` is present, requiring draft creation for text flows that should offer review/verify.
   - Introduce an `enrichment_candidate` payload for text-driven flows and set `pendingDraft` only when it exists.
+- **Manual book cover lookup** — Manual additions store `assistant://manual` in `images.stored_path`; we should trigger cover lookup for these entries, create the cover file, and then update the image record to the actual cover path once available.
 - **Prod compose lacks API proxy** — `docker-compose.yml` runs `vite preview` without a reverse proxy, so `/api` and `/covers` requests won’t reach the backend. Need a prod proxy (nginx/Caddy) or a configurable frontend API base URL.
 
 ## P2
