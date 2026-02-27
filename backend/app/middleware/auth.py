@@ -24,12 +24,6 @@ class AuthenticatedUser:
     expires_at: str
 
 
-def _parse_iso(value: str) -> datetime:
-    if value.endswith("Z"):
-        value = value[:-1]
-    return datetime.fromisoformat(value)
-
-
 def _should_secure_cookies() -> bool:
     return config.get_secure_cookies()
 
@@ -68,7 +62,7 @@ def require_user(request: Request, response: Response) -> AuthenticatedUser:
 
     cached = _SESSION_CACHE.get(token)
     if cached:
-        expires_at = _parse_iso(cached["expires_at"])
+        expires_at = users.parse_iso(cached["expires_at"])
         if expires_at >= now:
             _set_cookie(response, token)
             return AuthenticatedUser(
@@ -84,7 +78,7 @@ def require_user(request: Request, response: Response) -> AuthenticatedUser:
         session = users.get_session_by_token(conn, token)
         if session is None:
             raise HTTPException(status_code=401, detail="Invalid session")
-        expires_at_dt = _parse_iso(session.expires_at)
+        expires_at_dt = users.parse_iso(session.expires_at)
         if expires_at_dt < now:
             users.delete_session(conn, token)
             raise HTTPException(status_code=401, detail="Session expired")

@@ -23,7 +23,7 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _parse_iso(value: str) -> datetime:
+def parse_iso(value: str) -> datetime:
     if value.endswith("Z"):
         value = value[:-1]
     return datetime.fromisoformat(value)
@@ -102,7 +102,7 @@ def _active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session]:
     now = _now()
     sessions = []
     for row in rows:
-        expires = _parse_iso(row["expires_at"])
+        expires = parse_iso(row["expires_at"])
         if expires >= now:
             sessions.append(
                 Session(
@@ -231,7 +231,7 @@ def _get_active_token_for_user(conn: sqlite3.Connection, table_key: str, user_id
     )
     if row is None:
         return None
-    expires = _parse_iso(row["expires_at"])
+    expires = parse_iso(row["expires_at"])
     if expires < _now():
         return None
     return TokenRecord(row["user_id"], row["token_hash"], row["expires_at"])

@@ -22,21 +22,6 @@ def _row_to_book(row: sqlite3.Row) -> Book:
     return Book(**payload)
 
 
-def _metadata_json(
-    reading_status: str | None,
-    tags: list[str] | None,
-    genres: list[str] | None,
-) -> str:
-    payload = metadata_service.sanitize_metadata(
-        {
-            "reading_status": reading_status,
-            "tags": tags,
-            "genres": genres,
-        }
-    )
-    return metadata_service.metadata_json(payload)
-
-
 def list_books(status: str | None = None, tag: str | None = None, *, user_id: int) -> list[Book]:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
@@ -91,7 +76,15 @@ def update_book(
     genres: list[str] | None,
     user_id: int,
 ) -> Book | None:
-    metadata_json = _metadata_json(reading_status, tags, genres)
+    metadata_json = metadata_service.metadata_json(
+        metadata_service.sanitize_metadata(
+            {
+                "reading_status": reading_status,
+                "tags": tags,
+                "genres": genres,
+            }
+        )
+    )
     db_path = config.get_db_path()
     with connect(db_path) as conn:
         cursor = conn.execute(

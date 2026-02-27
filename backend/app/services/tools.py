@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from typing import Callable
 
 from backend.app import config
-from backend.app.database import connect, insert_detection, insert_image, list_books
+from backend.app.database import connect, list_books
 from backend.app.schemas import Book
 from backend.app.services import metadata as metadata_service
+from backend.app.services.library import _row_to_book
 from backend.app.services.library import get_book as library_get_book
 from backend.app.services.library import update_book as library_update_book
+from backend.app.services.persistence import create_manual_detection
 
 
 @dataclass(frozen=True)
@@ -189,23 +191,6 @@ def _tool_registry() -> dict[str, Callable[[dict[str, object], int], ToolExecuti
     }
 
 
-def _row_to_book(row: sqlite3.Row) -> Book:
-    payload = dict(row)
-    metadata = metadata_service.parse_metadata(payload.get("metadata"))
-    payload["metadata"] = metadata
-    return Book(**payload)
-
-
-def _create_manual_detection(conn: sqlite3.Connection, *, user_id: int) -> int:
-    image_id = insert_image(conn, "assistant://manual", user_id=user_id)
-    return insert_detection(conn, image_id, "assistant", "{}", user_id=user_id)
-
-
-def _metadata_json(payload: dict[str, object]) -> str:
-    sanitized = metadata_service.sanitize_metadata(payload)
-    return metadata_service.metadata_json(sanitized)
-
-
 def _normalize_title(value: object) -> str | None:
     if not isinstance(value, str):
         return None
@@ -251,7 +236,7 @@ def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
 
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        detection_id = _create_manual_detection(conn, user_id=user_id)
+        detection_id = create_manual_detection(conn, user_id=user_id)
         from backend.app.database import insert_books
 
         insert_books(conn, detection_id, books_to_insert, user_id=user_id)

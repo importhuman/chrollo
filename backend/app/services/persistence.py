@@ -45,7 +45,7 @@ def _collect_isbns(books: list[Book]) -> list[str]:
 def persist_book(book: Book, user_id: int) -> Book:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        detection_id = _create_manual_detection(conn, user_id=user_id)
+        detection_id = create_manual_detection(conn, user_id=user_id)
         insert_books(conn, detection_id, [book], user_id=user_id)
         conn.row_factory = sqlite3.Row
         row = conn.execute(
@@ -67,6 +67,6 @@ def persist_book(book: Book, user_id: int) -> Book:
         )
 
 
-def _create_manual_detection(conn: sqlite3.Connection, *, user_id: int) -> int:
+def create_manual_detection(conn: sqlite3.Connection, *, user_id: int) -> int:
     image_id = insert_image(conn, "assistant://manual", user_id=user_id)
     return insert_detection(conn, image_id, "assistant", "{}", user_id=user_id)
