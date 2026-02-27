@@ -86,6 +86,18 @@ def _create_book(client, payload: dict) -> dict:
     return response.json()
 
 
+def test_get_config_returns_auth_mode(api_client, monkeypatch):
+    client, _, _, _ = api_client
+    monkeypatch.setattr(config, "get_auth_mode", lambda: "disabled")
+    monkeypatch.setattr(config, "get_auth_verification_required", lambda: False)
+    response = client.get("/api/config")
+    assert response.status_code == 200
+    assert response.json() == {
+        "auth_mode": "disabled",
+        "auth_verification_required": False,
+    }
+
+
 def test_get_books_returns_rows(api_client):
     client, db_path, _, _ = api_client
     signup_response, email, _ = _signup_user(client)
@@ -677,6 +689,18 @@ def test_signup_requires_verification(api_client):
             (user_id,),
         ).fetchone()[0]
         assert token_count == 1
+
+
+def test_auth_me_bootstraps_local_user(api_client, monkeypatch):
+    client, db_path, _, _ = api_client
+    monkeypatch.setattr(config, "get_auth_mode", lambda: "disabled")
+    response = client.get("/api/auth/me")
+    assert response.status_code == 200
+    assert response.json()["status"] == "authenticated"
+    assert "chrollo_session" in response.cookies
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_row = conn.execute("SELECT email FROM users").fetchone()
+    assert user_row is not None
 
 
 def test_verify_creates_session_and_marks_user(api_client):

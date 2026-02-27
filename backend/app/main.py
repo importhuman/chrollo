@@ -40,6 +40,7 @@ from backend.app.schemas import (
     Book,
     BulkDeleteRequest,
     BulkMetadataRequest,
+    ConfigResponse,
     CreateBookRequest,
     DetectionResult,
     DraftResponse,
@@ -356,6 +357,13 @@ def create_app() -> FastAPI:
         allow_credentials=True,
     )
     app.add_middleware(SecurityMiddleware, allowed_tools=config.get_allowed_tools())
+
+    @app.get("/api/config", response_model=ConfigResponse)
+    def get_config() -> ConfigResponse:
+        return ConfigResponse(
+            auth_mode=config.get_auth_mode(),
+            auth_verification_required=config.get_auth_verification_required(),
+        )
 
     @app.get("/api/books")
     def get_books(
@@ -743,7 +751,18 @@ def create_app() -> FastAPI:
         )
 
     @app.get("/api/auth/me", response_model=AuthStatusResponse)
-    def auth_me(user: AuthenticatedUser = REQUIRE_USER_DEP) -> AuthStatusResponse:
+    def auth_me(request: Request, response: Response) -> AuthStatusResponse:
+        if config.get_auth_mode() == "disabled":
+            db_path = config.get_db_path()
+            with connect(db_path) as conn:
+                user_id = users.get_or_create_local_user(conn)
+                session_token = auth_service.generate_token()
+                expires_at = _future_iso(config.get_session_ttl_seconds())
+                users.create_session(conn, user_id=user_id, token=session_token, expires_at=expires_at)
+            _set_session_cookie(response, session_token)
+            return AuthStatusResponse(status="authenticated", message="Session valid")
+
+        require_user(request, response)
         return AuthStatusResponse(status="authenticated", message="Session valid")
 
     @app.post("/api/auth/signup", response_model=AuthStatusResponse)
