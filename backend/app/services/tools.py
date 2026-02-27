@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 from dataclasses import dataclass
 from typing import Callable
 
 from backend.app import config
-from backend.app.database import connect, list_books
+from backend.app.database import (
+    connect,
+    list_books,
+    list_books_by_detection,
+    list_books_by_ids,
+    soft_delete_books_by_ids,
+)
 from backend.app.schemas import Book
 from backend.app.services import metadata as metadata_service
 from backend.app.services.library import _row_to_book
@@ -240,14 +245,7 @@ def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
         from backend.app.database import insert_books
 
         insert_books(conn, detection_id, books_to_insert, user_id=user_id)
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(
-            (
-                "SELECT id, title, author, isbn, notes, metadata FROM books "
-                "WHERE detection_id = ? AND user_id = ? AND deleted_at IS NULL ORDER BY id"
-            ),
-            (detection_id, user_id),
-        ).fetchall()
+        rows = list_books_by_detection(conn, detection_id, user_id=user_id)
 
     books = [_row_to_book(row) for row in rows]
     return ToolExecution(
@@ -368,23 +366,9 @@ def _delete_books(payload: dict[str, object], user_id: int) -> ToolExecution:
 
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        conn.row_factory = sqlite3.Row
-        placeholders = ", ".join(["?"] * len(valid_ids))
-        rows = conn.execute(
-            (
-                "SELECT id, title, author, isbn, notes, metadata "
-                f"FROM books WHERE id IN ({placeholders}) AND user_id = ? AND deleted_at IS NULL"
-            ),
-            (*valid_ids, user_id),
-        ).fetchall()
+        rows = list_books_by_ids(conn, valid_ids, user_id=user_id)
         if rows:
-            conn.execute(
-                (
-                    "UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
-                    f"WHERE id IN ({placeholders}) AND user_id = ? AND deleted_at IS NULL"
-                ),
-                (*valid_ids, user_id),
-            )
+            soft_delete_books_by_ids(conn, valid_ids, user_id=user_id)
 
     books = [_row_to_book(row) for row in rows]
     return ToolExecution(

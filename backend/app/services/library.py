@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from backend.app import config
+from backend.app import config, database
 from backend.app.database import connect
 from backend.app.schemas import Book
 from backend.app.services import metadata as metadata_service
@@ -25,18 +25,7 @@ def _row_to_book(row: sqlite3.Row) -> Book:
 def list_books(status: str | None = None, tag: str | None = None, *, user_id: int) -> list[Book]:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        previous_row_factory = conn.row_factory
-        try:
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute(
-                (
-                    "SELECT id, title, author, isbn, notes, metadata FROM books "
-                    "WHERE user_id = ? AND deleted_at IS NULL ORDER BY id DESC"
-                ),
-                (user_id,),
-            ).fetchall()
-        finally:
-            conn.row_factory = previous_row_factory
+        rows = database.list_books(conn, user_id=user_id)
         books: list[Book] = []
         for row in rows:
             book = _row_to_book(row)
@@ -51,14 +40,7 @@ def list_books(status: str | None = None, tag: str | None = None, *, user_id: in
 def get_book(book_id: int, user_id: int) -> Book | None:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        conn.row_factory = sqlite3.Row
-        row = conn.execute(
-            (
-                "SELECT id, title, author, isbn, notes, metadata FROM books "
-                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
-            ),
-            (book_id, user_id),
-        ).fetchone()
+        row = database.get_book_row(conn, book_id, user_id=user_id)
         if not row:
             return None
         return _row_to_book(row)
@@ -87,24 +69,16 @@ def update_book(
     )
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        cursor = conn.execute(
-            (
-                "UPDATE books SET title = ?, author = ?, isbn = ?, notes = ?, metadata = ? "
-                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
-            ),
-            (title, author, isbn, notes, metadata_json, book_id, user_id),
+        updated_row = database.update_book_row(
+            conn,
+            book_id,
+            title=title,
+            author=author,
+            isbn=isbn,
+            notes=notes,
+            metadata_json=metadata_json,
+            user_id=user_id,
         )
-        if cursor.rowcount == 0:
-            return None
-
-        conn.row_factory = sqlite3.Row
-        updated_row = conn.execute(
-            (
-                "SELECT id, title, author, isbn, notes, metadata FROM books "
-                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
-            ),
-            (book_id, user_id),
-        ).fetchone()
         if not updated_row:
             return None
         return _row_to_book(updated_row)
@@ -113,11 +87,4 @@ def update_book(
 def delete_book(book_id: int, *, user_id: int) -> int:
     db_path = config.get_db_path()
     with connect(db_path) as conn:
-        cursor = conn.execute(
-            (
-                "UPDATE books SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
-                "WHERE id = ? AND user_id = ? AND deleted_at IS NULL"
-            ),
-            (book_id, user_id),
-        )
-        return cursor.rowcount
+        return database.soft_delete_book(conn, book_id, user_id=user_id)

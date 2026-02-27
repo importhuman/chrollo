@@ -8,6 +8,7 @@ from backend.app.database import (
     insert_books,
     insert_detection,
     insert_image,
+    list_books_by_detection,
 )
 from backend.app.schemas import Book, DetectionResult
 from backend.app.services.storage import copy_image_to_uploads
@@ -47,14 +48,8 @@ def persist_book(book: Book, user_id: int) -> Book:
     with connect(db_path) as conn:
         detection_id = create_manual_detection(conn, user_id=user_id)
         insert_books(conn, detection_id, [book], user_id=user_id)
-        conn.row_factory = sqlite3.Row
-        row = conn.execute(
-            (
-                "SELECT id, title, author, isbn, notes, metadata FROM books "
-                "WHERE detection_id = ? AND user_id = ? AND deleted_at IS NULL"
-            ),
-            (detection_id, user_id),
-        ).fetchone()
+        rows = list_books_by_detection(conn, detection_id, user_id=user_id)
+        row = rows[0] if rows else None
         if not row:
             raise ValueError("Failed to create book")
         return Book(

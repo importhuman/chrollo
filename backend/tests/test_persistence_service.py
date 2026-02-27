@@ -221,3 +221,19 @@ def test_metadata_sanitization_keeps_allowed_keys(tmp_path, monkeypatch):
         "tags": ["tag"],
         "genres": ["cozy mystery"],
     }
+
+
+def test_library_and_tools_use_database_helpers(tmp_path, monkeypatch):
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.execute(
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
+            (1, "seed@example.com", "hash", "salt"),
+        )
+        conn.commit()
+
+    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    created = persist_book(Book(title="Manual", author="Author"), user_id=1)
+    assert created.title == "Manual"
