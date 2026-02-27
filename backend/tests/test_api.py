@@ -716,6 +716,25 @@ def test_login_sets_cookie_after_verification(api_client):
     assert login_response.cookies.get("chrollo_session")
 
 
+def test_logout_invalidates_cached_session(api_client):
+    client, _, _, _ = api_client
+    email, password, _ = _create_and_verify_account(client)
+
+    login_response = client.post("/api/auth/login", json={"email": email, "password": password})
+    token = login_response.cookies.get("chrollo_session")
+    assert token
+
+    cached_response = client.get("/api/books")
+    assert cached_response.status_code == 200
+
+    logout_response = client.post("/api/auth/logout")
+    assert logout_response.status_code == 200
+
+    client.cookies.set("chrollo_session", token, path="/")
+    stale_response = client.get("/api/books")
+    assert stale_response.status_code == 401
+
+
 def test_session_limit_returns_revoke_token(api_client):
     client, _, _, _ = api_client
     email, password, _ = _create_and_verify_account(client)

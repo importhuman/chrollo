@@ -64,6 +64,18 @@ def require_user(request: Request, response: Response) -> AuthenticatedUser:
     if cached:
         expires_at = users.parse_iso(cached["expires_at"])
         if expires_at >= now:
+            db_path = config.get_db_path()
+            with connect(db_path) as conn:
+                session = users.get_session_by_token(conn, token)
+                if session is None:
+                    _prune_cache(token)
+                    raise HTTPException(status_code=401, detail="Invalid session")
+                expires_at_dt = users.parse_iso(session.expires_at)
+                if expires_at_dt < now:
+                    users.delete_session(conn, token)
+                    _prune_cache(token)
+                    raise HTTPException(status_code=401, detail="Session expired")
+
             _set_cookie(response, token)
             return AuthenticatedUser(
                 user_id=int(cached["user_id"]),

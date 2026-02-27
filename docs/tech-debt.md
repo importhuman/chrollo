@@ -13,12 +13,11 @@
 - **Rate limiting + observability** — Add per-user/IP rate limiting for `/api/assistant` and auth endpoints, plus structured request/tool timing logs.
 - **Real email delivery setup** — Replace no-op email delivery with a real provider (SMTP or API), wired through config and testable mocks.
 - **Revoke oldest session requires revoke token** — `/api/auth/sessions/revoke-oldest` should be an authenticated request that revokes the oldest session without requiring a client-provided revoke token.
-- **Session cache invalidation on logout/revoke** — `_SESSION_CACHE` can keep a session valid after it is revoked; evict cache entries when sessions are revoked or force a DB recheck on cache hits.
-- **Session cache blocks rolling expiry** — Cache hits do not extend `expires_at`, so active sessions can still hard-expire; refresh TTL on cache hits or update expiry in the background.
-- **Session cache race on read** — `_SESSION_CACHE` reads happen without a lock while writes are locked; align reads with locking or use a thread-safe cache to avoid races in multi-threaded servers.
 - **Change password route accessible while logged out** — `ChangePasswordScreen` is reachable from the unauthenticated flow; gate it behind auth or redirect to reset flow to avoid 401-only UX.
 
 ## P3
+- **Session cache blocks rolling expiry** — Cache hits do not extend `expires_at`, so active sessions can still hard-expire; refresh TTL on cache hits or update expiry in the background.
+- **Session cache race on read** — `_SESSION_CACHE` reads happen without a lock while writes are locked; align reads with locking or use a thread-safe cache to avoid races in multi-threaded servers.
 - **Assistant export tool deferred** — Skip JSON export for now; define the export payload schema and add the export tool when the assistant tooling surface stabilizes.
 - **LiteLLM provider warning for OpenRouter models** — Using models without an explicit provider prefix (e.g., OpenRouter) triggers repeated debug warnings about missing provider metadata. Consider enforcing provider prefixes or setting `custom_llm_provider` to reduce log noise.
 - **Conversation preview text** — Generate a conversation summary based on the first message using the LLM. Show preview text instead of just conversation ID in the sidebar.
