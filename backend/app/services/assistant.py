@@ -158,7 +158,7 @@ def _dispatch_tool_calls(
 
         execution = tools.dispatch_tool(tool_name, payload, user_id=user_id)
         tool_logs.append(tools.tool_execution_log(execution))
-        tool_books.extend(execution.books)
+        tool_books = list(execution.books)
 
         tool_call_id = None
         if isinstance(call, dict):

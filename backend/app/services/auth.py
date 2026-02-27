@@ -8,10 +8,14 @@ from argon2 import PasswordHasher
 from backend.app import config
 
 _hasher = PasswordHasher()
+_PEPPER: str | None = None
 
 
 def _pepper() -> str:
-    return config.get_password_pepper()
+    global _PEPPER
+    if _PEPPER is None:
+        _PEPPER = config.get_password_pepper()
+    return _PEPPER
 
 
 def hash_password(password: str, *, salt: str) -> str:
