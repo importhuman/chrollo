@@ -40,7 +40,9 @@ function App() {
   // When auth is disabled, treat the app as authenticated to skip auth-only screens.
   const isAuthDisabled = appConfig.status === 'ready' && appConfig.authMode === 'disabled'
   // Only check sessions when auth is enabled to avoid pointless auth calls in no-auth mode.
-  const auth = useAuth({ enabled: appConfig.status === 'ready' && appConfig.authMode === 'enabled' })
+  const auth = useAuth({
+    enabled: appConfig.status === 'ready' && appConfig.authMode === 'enabled',
+  })
   const authStatus = isAuthDisabled ? 'authenticated' : auth.status
   const { books, status, error, reload } = useBooks({ enabled: authStatus === 'authenticated' })
   const {

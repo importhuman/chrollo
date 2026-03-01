@@ -1,3 +1,7 @@
+import importlib
+import os
+from pathlib import Path
+
 import pytest
 
 from backend.app import config
@@ -73,3 +77,31 @@ def test_auth_mode_defaults(monkeypatch):
     monkeypatch.delenv("AUTH_VERIFICATION_REQUIRED", raising=False)
     assert config.get_auth_mode() == "disabled"
     assert config.get_auth_verification_required() is False
+
+
+def test_env_file_loaded_from_repo_root(monkeypatch):
+    repo_root = Path(__file__).resolve().parents[2]
+    env_path = repo_root / ".env"
+    keys = ["DB_PATH", "LLM_API_KEY"]
+    original_env = {key: os.environ.get(key) for key in keys}
+    original_content = env_path.read_text(encoding="utf-8") if env_path.exists() else None
+
+    for key in keys:
+        os.environ.pop(key, None)
+
+    try:
+        env_path.write_text("DB_PATH=/tmp/from-env\nLLM_API_KEY=from-env\n", encoding="utf-8")
+        importlib.reload(config)
+        assert config.get_db_path() == "/tmp/from-env"
+        assert config.get_llm_api_key() == "from-env"
+    finally:
+        if original_content is None:
+            env_path.unlink(missing_ok=True)
+        else:
+            env_path.write_text(original_content, encoding="utf-8")
+        for key, value in original_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        importlib.reload(config)

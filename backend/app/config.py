@@ -23,6 +23,27 @@ DEFAULT_SECURE_COOKIES = False
 DEFAULT_LOG_LEVEL = "INFO"
 
 
+def _load_env_file() -> None:
+    env_path = Path(__file__).resolve().parents[2] / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, value = stripped.split("=", 1)
+        key = key.strip()
+        if not key or key in os.environ:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+            value = value[1:-1]
+        os.environ[key] = value
+
+
+_load_env_file()
+
+
 def get_db_path() -> str:
     return os.environ.get("DB_PATH", str(DEFAULT_DB_PATH))
 

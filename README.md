@@ -46,7 +46,7 @@ The backend is the source of truth for auth mode and the frontend reads it from 
 
 ## Configuration ⚙️
 
-See `backend/.env.example` for the full list. Common knobs:
+See `.env.example` for the full list. Common knobs:
 
 - `LLM_API_KEY` (required unless `LOCAL_LLM_URL` is set)
 - `PASSWORD_PEPPER` (required when `AUTH_MODE=enabled`)

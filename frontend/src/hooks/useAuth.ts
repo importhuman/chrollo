@@ -25,6 +25,7 @@ export default function useAuth(options?: UseAuthOptions) {
 
   const checkSession = useCallback(async () => {
     if (!enabled) return
+    setStatus('checking')
     try {
       const response = await fetchWithCredentials('/api/auth/me')
       if (response.ok) {
@@ -35,11 +36,10 @@ export default function useAuth(options?: UseAuthOptions) {
     } catch {
       setStatus('unauthenticated')
     }
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
     if (!enabled) return
-    setStatus('checking')
     const handle = window.setTimeout(() => {
       void checkSession()
     }, 0)

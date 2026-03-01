@@ -5,6 +5,9 @@
 
 ---
 
+## 📅 Log: 2026-03-01
+- [x] Moved `.env.example` to repo root and added backend loading for root `.env` values.
+
 ## 📅 Log: 2026-02-27
 - [x] Added auth mode config helpers, renamed env vars, and updated config tests to use the new names.
 - [x] Exposed `/api/config` with `auth_mode` + `auth_verification_required` and covered it in API tests.
