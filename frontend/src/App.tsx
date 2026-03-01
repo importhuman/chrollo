@@ -16,6 +16,7 @@ import ResetConfirmScreen from './components/auth/ResetConfirmScreen'
 import ChangePasswordScreen from './components/auth/ChangePasswordScreen'
 import { Agentation } from 'agentation'
 import './App.css'
+import { fetchWithCredentials } from './api'
 import useBooks from './hooks/useBooks'
 import useAssistantSession from './hooks/useAssistantSession'
 import useAuth from './hooks/useAuth'
@@ -39,11 +40,27 @@ function App() {
   const appConfig = useAppConfig()
   // When auth is disabled, treat the app as authenticated to skip auth-only screens.
   const isAuthDisabled = appConfig.status === 'ready' && appConfig.authMode === 'disabled'
+  // Track when the backend has issued the no-auth session cookie.
+  const [noAuthBootstrapped, setNoAuthBootstrapped] = useState(false)
   // Only check sessions when auth is enabled to avoid pointless auth calls in no-auth mode.
   const auth = useAuth({
     enabled: appConfig.status === 'ready' && appConfig.authMode === 'enabled',
   })
-  const authStatus = isAuthDisabled ? 'authenticated' : auth.status
+  // Ensure no-auth mode always requests /api/auth/me once before protected calls.
+  useEffect(() => {
+    if (!isAuthDisabled || noAuthBootstrapped) return
+    const handle = window.setTimeout(() => {
+      void fetchWithCredentials('/api/auth/me').finally(() => {
+        setNoAuthBootstrapped(true)
+      })
+    }, 0)
+    return () => window.clearTimeout(handle)
+  }, [isAuthDisabled, noAuthBootstrapped])
+  const authStatus = isAuthDisabled
+    ? noAuthBootstrapped
+      ? 'authenticated'
+      : 'checking'
+    : auth.status
   const { books, status, error, reload } = useBooks({ enabled: authStatus === 'authenticated' })
   const {
     pendingDraft,

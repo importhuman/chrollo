@@ -3,21 +3,10 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+    env_file:
+      - .env
     ports:
       - "8000:8000"
-    environment:
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      LLM_API_KEY: ${LLM_API_KEY:?}
-      PASSWORD_PEPPER: ${PASSWORD_PEPPER:?}
-      DB_PATH: /app/data/library.db
-      UPLOADS_DIR: /app/data/uploads
-      CONVERSATIONS_DIR: /app/data/conversations
-      COVERS_DIR: /app/data/covers
-      FRONTEND_BASE_URL: http://localhost:5173
-      AUTH_MODE: ${AUTH_MODE:-disabled}
-      AUTH_VERIFICATION_REQUIRED: ${AUTH_VERIFICATION_REQUIRED:-false}
-      IMAGE_MODEL: ${IMAGE_MODEL:-}
-      IMAGE_MODEL_KEY: ${IMAGE_MODEL_KEY:-}
     volumes:
       - ./data:/app/data
     command: >
@@ -28,6 +17,8 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+    env_file:
+      - .env
     ports:
       - "5173:5173"
     command: bun run preview -- --host 0.0.0.0 --port 5173

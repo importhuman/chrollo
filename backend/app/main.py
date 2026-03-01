@@ -254,6 +254,11 @@ def _invalid_credentials_response() -> AuthStatusResponse:
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Validate required config before the app starts serving."""
+    _log.info(
+        "Startup config auth_mode=%s auth_verification_required=%s",
+        config.get_auth_mode(),
+        config.get_auth_verification_required(),
+    )
     try:
         if config.get_auth_mode() == "enabled":
             config.get_password_pepper()

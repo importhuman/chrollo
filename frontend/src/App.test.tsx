@@ -123,6 +123,50 @@ describe('App', () => {
     ).toBeInTheDocument()
   })
 
+  it('bootstraps a session before loading data when auth is disabled', async () => {
+    const calls: string[] = []
+    const fetchMock = vi.fn((url: RequestInfo | URL) => {
+      const resolvedUrl = typeof url === 'string' ? url : url.toString()
+      calls.push(resolvedUrl)
+      if (resolvedUrl === '/api/config') {
+        return Promise.resolve(
+          createResponse({ auth_mode: 'disabled', auth_verification_required: false }),
+        )
+      }
+      if (resolvedUrl === '/api/auth/me') {
+        return Promise.resolve(
+          createResponse({ status: 'authenticated', message: 'Session valid' }),
+        )
+      }
+      if (resolvedUrl === '/api/metadata/vocabulary') {
+        return Promise.resolve(createResponse(metadataVocabularyPayload))
+      }
+      if (resolvedUrl === '/api/conversations') {
+        return Promise.resolve(createResponse([]))
+      }
+      if (resolvedUrl === '/api/books') {
+        return Promise.resolve(createResponse(mockBooks))
+      }
+      return Promise.resolve(createResponse([]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderApp()
+
+    expect(await screen.findAllByText('The Fellowship of the Ring')).toHaveLength(1)
+
+    const authIndex = calls.indexOf('/api/auth/me')
+    expect(authIndex).toBeGreaterThanOrEqual(0)
+
+    const protectedEndpoints = ['/api/books', '/api/conversations', '/api/metadata/vocabulary']
+    for (const endpoint of protectedEndpoints) {
+      const endpointIndex = calls.indexOf(endpoint)
+      if (endpointIndex >= 0) {
+        expect(authIndex).toBeLessThan(endpointIndex)
+      }
+    }
+  })
+
   it('renders the chat hero copy', async () => {
     vi.stubGlobal(
       'fetch',
