@@ -354,9 +354,9 @@ function App() {
   }
 
   const shouldShowAuth = !isAuthDisabled && (authStatus !== 'authenticated' || isAuthRoute)
+  // Keep the Agentation dev toolbar visible even on auth-only screens.
+  const devToolbar = import.meta.env.DEV ? <Agentation /> : null
   if (shouldShowAuth) {
-    let title = 'Sign in to Chrollo'
-    let subtitle = 'Securely review assistant-detected books'
     let screen = (
       <LoginScreen
         onSubmit={handleLogin}
@@ -368,8 +368,6 @@ function App() {
     )
 
     if (authAction === 'signup') {
-      title = 'Create an account'
-      subtitle = 'Start capturing your collection'
       screen = (
         <SignupScreen
           onSubmit={handleSignup}
@@ -380,8 +378,6 @@ function App() {
         />
       )
     } else if (authAction === 'verify') {
-      title = 'Verify your email'
-      subtitle = 'Enter the token from your inbox'
       screen = (
         <VerifyScreen
           onVerify={handleVerify}
@@ -393,8 +389,6 @@ function App() {
         />
       )
     } else if (authAction === 'reset' && authSubAction === 'confirm') {
-      title = 'Reset your password'
-      subtitle = 'Create a strong new password'
       screen = (
         <ResetConfirmScreen
           onSubmit={handleResetConfirm}
@@ -406,8 +400,6 @@ function App() {
         />
       )
     } else if (authAction === 'reset') {
-      title = 'Reset your password'
-      subtitle = 'We will send a recovery link'
       screen = (
         <ResetRequestScreen
           onSubmit={handleResetRequest}
@@ -418,8 +410,6 @@ function App() {
         />
       )
     } else if (authAction === 'password-change') {
-      title = 'Change your password'
-      subtitle = 'Keep your account secure'
       screen = (
         <ChangePasswordScreen
           onSubmit={handleChangePassword}
@@ -432,13 +422,10 @@ function App() {
     }
 
     return (
-      <AuthPageLayout
-        title={title}
-        subtitle={subtitle}
-        footer="Powered by your local library assistant"
-      >
-        {screen}
-      </AuthPageLayout>
+      <>
+        <AuthPageLayout>{screen}</AuthPageLayout>
+        {devToolbar}
+      </>
     )
   }
 
@@ -569,7 +556,7 @@ function App() {
         onApply={handleBulkEditApply}
         onClose={() => setIsBulkEditOpen(false)}
       />
-      {import.meta.env.DEV && <Agentation />}
+      {devToolbar}
     </div>
   )
 }

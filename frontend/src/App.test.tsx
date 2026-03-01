@@ -7,6 +7,12 @@ import { ThemeProvider } from './theme'
 import type { DetectedBook } from './types'
 import { resetConversationSummariesCacheForTests } from './hooks/useAssistantSession'
 
+vi.mock('agentation', () => ({
+  // Replace the third-party toolbar with a stable test fixture so we can
+  // assert when it should be present without relying on its internal markup.
+  Agentation: () => <div data-testid="agentation-toolbar" />,
+}))
+
 const mockBooks = [
   {
     id: 1,
@@ -63,6 +69,7 @@ describe('App', () => {
     vi.restoreAllMocks()
     vi.clearAllMocks()
     resetConversationSummariesCacheForTests()
+    window.history.pushState(null, '', '/')
   })
 
   const renderApp = () =>
@@ -81,7 +88,7 @@ describe('App', () => {
       </StrictMode>,
     )
 
-  it('shows the login screen when unauthenticated', async () => {
+  it('shows the auth branding when unauthenticated', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url) => {
@@ -98,7 +105,76 @@ describe('App', () => {
     )
 
     renderApp()
-    expect(await screen.findByRole('heading', { name: /sign in to chrollo/i })).toBeInTheDocument()
+    expect(await screen.findByText('Chrollo')).toBeInTheDocument()
+    expect(screen.getByText('AI-powered library assistant')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /sign in to chrollo/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('Powered by your local library assistant')).not.toBeInTheDocument()
+  })
+
+  it('keeps the login screen focused on sign-in actions', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    expect(await screen.findByText('Chrollo')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /change password/i })).not.toBeInTheDocument()
+  })
+
+  it('labels the signup email field as email address', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    window.history.pushState(null, '', '/auth/signup')
+
+    renderApp()
+
+    expect(await screen.findByLabelText('Email Address')).toBeInTheDocument()
+  })
+
+  it('shows the agentation toolbar on auth screens in dev mode', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+    expect(await screen.findByText('Chrollo')).toBeInTheDocument()
+    expect(screen.getByTestId('agentation-toolbar')).toBeInTheDocument()
   })
 
   it('skips login UI when auth is disabled', async () => {

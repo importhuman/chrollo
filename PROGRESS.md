@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-03-01
+- [x] Updated pre-auth UI branding (single Chrollo headline + AI-powered tagline), removed login change-password action, and renamed signup email label; verified with `make test`.
 - [x] Verified dev and prod compose flows with `AUTH_MODE=disabled`.
 - [x] Ensured no-auth mode bootstraps `/api/auth/me` before protected data loads.
 - [x] Moved `.env.example` to repo root and added backend loading for root `.env` values.

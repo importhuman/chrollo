@@ -29,7 +29,7 @@ export default function SignupScreen({
       {statusMessage && <p className="text-center text-sm text-emerald-600">{statusMessage}</p>}
       {errorMessage && <p className="text-center text-sm text-rose-500">{errorMessage}</p>}
       <label className="block text-[11px] font-semibold uppercase tracking-[0.4em] text-slate-500">
-        Work email
+        Email Address
         <input
           type="email"
           value={email}
