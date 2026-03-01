@@ -62,7 +62,7 @@ See `.env.example` for the full list. Common knobs:
 - `IMAGE_MODEL_KEY` (optional; overrides API key for detection)
 - `LOG_LEVEL` (optional; defaults to `INFO`)
 - `APP_ENV` (optional; influences secure cookie defaults)
-- `SECURE_COOKIES` (optional; overrides cookie security)
+- `SECURE_COOKIES` (optional; defaults to `false`, enable when serving over HTTPS)
 - `VITE_PROXY_TARGET` (optional; defaults to `http://localhost:8000`, required for docker-compose to reach `http://backend:8000`)
 - `DB_PATH`, `UPLOADS_DIR`, `CONVERSATIONS_DIR`, `COVERS_DIR` (optional; filesystem paths)
 - `FRONTEND_BASE_URL`, `ALLOWED_TOOLS` (optional)
