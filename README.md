@@ -68,9 +68,12 @@ See `.env.example` for the full list. Common knobs:
 - `FRONTEND_BASE_URL`, `ALLOWED_TOOLS` (optional)
 - `SESSION_TTL_SECONDS`, `VERIFICATION_TTL_SECONDS`, `RESET_TTL_SECONDS`, `CONVERSATION_TTL_SECONDS` (optional)
 
+⚠️ Passwords are hashed server-side with Argon2 + per-user salt + a server-side pepper, but they are sent as plaintext in auth requests. Run Chrollo over HTTPS or only on trusted networks.
+
 ## Limitations / WIP 🧪
 
 - Verification tokens are surfaced in API responses instead of email delivery.
 - Logout UI is not implemented; sessions are server-managed.
 - Email delivery, password reset UX, and richer assistant tools remain unfinished.
 - Filter/sort in library are non-functional currently.
+- Password reset/change APIs present but not integrated.

@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-03-01
+- [x] Updated README quick start steps and documented secure-cookie/password transport guidance.
 - [x] Updated pre-auth UI branding (single Chrollo headline + AI-powered tagline), removed login change-password action, and renamed signup email label; verified with `make test`.
 - [x] Verified dev and prod compose flows with `AUTH_MODE=disabled`.
 - [x] Ensured no-auth mode bootstraps `/api/auth/me` before protected data loads.
