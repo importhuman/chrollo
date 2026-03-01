@@ -24,14 +24,18 @@ make install
 make db-init
 ```
 
-3. Run backend + frontend in separate terminals:
+3. Set up your environment file (copy `.env.example` to `.env` and fill in required values; see [Configuration](#configuration-) for details).
+
+4. Run backend + frontend together:
 
 ```bash
-make backend-dev
+make -j2 backend-prod frontend-prod
 ```
 
+Docker alternative:
+
 ```bash
-make frontend-dev
+make compose-prod
 ```
 
 Backend runs at `http://localhost:8000` and frontend at `http://localhost:5173`.
