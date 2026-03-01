@@ -49,12 +49,20 @@ The backend is the source of truth for auth mode and the frontend reads it from 
 See `.env.example` for the full list. Common knobs:
 
 - `LLM_API_KEY` (required unless `LOCAL_LLM_URL` is set)
+- `LOCAL_LLM_URL` (optional; set to use a local LLM instead of `LLM_API_KEY`)
 - `PASSWORD_PEPPER` (required when `AUTH_MODE=enabled`)
-- `AUTH_MODE` (`disabled` or `enabled`)
-- `AUTH_VERIFICATION_REQUIRED` (`true` or `false`)
-- `DB_PATH`, `UPLOADS_DIR`, `CONVERSATIONS_DIR`, `COVERS_DIR`
-- `FRONTEND_BASE_URL`, `ASSISTANT_MODEL`, `ALLOWED_TOOLS`
-- `SESSION_TTL_SECONDS`, `VERIFICATION_TTL_SECONDS`, `RESET_TTL_SECONDS`, `CONVERSATION_TTL_SECONDS`
+- `AUTH_MODE` (optional; `disabled` or `enabled`, defaults to `disabled`)
+- `AUTH_VERIFICATION_REQUIRED` (optional; `true` or `false`, defaults to `false`)
+- `ASSISTANT_MODEL` (optional; defaults to `gemini/gemini-3-flash-preview`)
+- `IMAGE_MODEL` (optional; overrides assistant model for detection)
+- `IMAGE_MODEL_KEY` (optional; overrides API key for detection)
+- `LOG_LEVEL` (optional; defaults to `INFO`)
+- `APP_ENV` (optional; influences secure cookie defaults)
+- `SECURE_COOKIES` (optional; overrides cookie security)
+- `VITE_PROXY_TARGET` (optional; defaults to `http://localhost:8000`, required for docker-compose to reach `http://backend:8000`)
+- `DB_PATH`, `UPLOADS_DIR`, `CONVERSATIONS_DIR`, `COVERS_DIR` (optional; filesystem paths)
+- `FRONTEND_BASE_URL`, `ALLOWED_TOOLS` (optional)
+- `SESSION_TTL_SECONDS`, `VERIFICATION_TTL_SECONDS`, `RESET_TTL_SECONDS`, `CONVERSATION_TTL_SECONDS` (optional)
 
 ## Limitations / WIP 🧪
 
