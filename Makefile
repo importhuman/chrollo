@@ -1,5 +1,5 @@
-.PHONY: help install lint format test check type-check \
-	backend-install backend-lint backend-format backend-test backend-dev \
+.PHONY: help install lint format test check type-check dev prod \
+	backend-install backend-lint backend-format backend-test backend-dev backend-prod \
 	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-build frontend-prod frontend-typecheck \
 	compose-dev compose-prod \
 	backend-coverage frontend-coverage coverage coverage-baseline \
@@ -14,11 +14,14 @@ help:
 	@echo "  test             Run backend + frontend tests"
 	@echo "  check            Run all checks (lint + type-check + test)"
 	@echo "  type-check       Run static type checks"
+	@echo "  dev              Run backend + frontend dev servers"
+	@echo "  prod             Run backend + frontend local preview"
 	@echo "  backend-install  Install backend dependencies (uv sync)"
 	@echo "  backend-lint     Lint backend with uvx ruff"
 	@echo "  backend-format   Format backend with uvx ruff"
 	@echo "  backend-test     Run backend pytest suite"
 	@echo "  backend-dev      Run backend FastAPI server with reload"
+	@echo "  backend-prod     Run backend FastAPI server"
 	@echo "  frontend-install Install frontend dependencies (bun install)"
 	@echo "  frontend-lint    Lint frontend with bun run lint (skips if missing)"
 	@echo "  frontend-format  Format frontend with Prettier"
@@ -47,6 +50,12 @@ test: backend-test frontend-test
 type-check: frontend-typecheck
 
 check: format lint type-check test
+
+dev:
+	@$(MAKE) -j2 backend-dev frontend-dev
+
+prod:
+	@$(MAKE) -j2 backend-prod frontend-prod
 
 BACKEND_DIR := backend
 FRONTEND_DIR := frontend
@@ -104,11 +113,14 @@ frontend-typecheck:
 	fi
 
 backend-dev:
-	uv run uvicorn backend.app.main:app --reload --port 8000 --log-level $${LOG_LEVEL:-info}
+	uv run uvicorn backend.app.main:app --reload --port 8000 --log-level $${LOG_LEVEL:-debug}
+
+backend-prod:
+	uv run uvicorn backend.app.main:app --port 8000 --log-level $${LOG_LEVEL:-info}
 
 frontend-dev:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		"$(BUN)" run --cwd "$(FRONTEND_DIR)" dev; \
+		LOG_LEVEL=$${LOG_LEVEL:-debug} "$(BUN)" run --cwd "$(FRONTEND_DIR)" dev; \
 	else \
 		echo "Skipping frontend-dev: $(FRONTEND_DIR) directory does not exist."; \
 	fi
@@ -122,16 +134,17 @@ frontend-build:
 
 frontend-prod:
 	@if [ -d "$(FRONTEND_DIR)" ]; then \
-		"$(BUN)" run --cwd "$(FRONTEND_DIR)" build && "$(BUN)" run --cwd "$(FRONTEND_DIR)" preview; \
+		LOG_LEVEL=$${LOG_LEVEL:-info} "$(BUN)" run --cwd "$(FRONTEND_DIR)" build && \
+		LOG_LEVEL=$${LOG_LEVEL:-info} "$(BUN)" run --cwd "$(FRONTEND_DIR)" preview; \
 	else \
 		echo "Skipping frontend-prod: $(FRONTEND_DIR) directory does not exist."; \
 	fi
 
 compose-dev:
-	LOG_LEVEL=$${LOG_LEVEL:-info} docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 compose-prod:
-	LOG_LEVEL=$${LOG_LEVEL:-info} docker compose -f docker-compose.yml up --build
+	docker compose -f docker-compose.yml up --build
 
 # ── Coverage ──────────────────────────────────────────────────
 

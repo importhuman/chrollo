@@ -71,13 +71,6 @@ export default function LoginScreen({
           Forgot password
         </button>
       </div>
-      <button
-        type="button"
-        onClick={() => onNavigate('/auth/password-change')}
-        className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-center text-xs font-semibold uppercase tracking-[0.4em] text-slate-600"
-      >
-        Change password
-      </button>
     </form>
   )
 }

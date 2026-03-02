@@ -1,6 +1,9 @@
 # Technical Debt Log
 
 ## P1
+- **Assistant composer auto-resize** — When typing long messages, the input should expand vertically to show the latest lines instead of staying at 2–3 lines. Cap height at 30vh.
+- **Unified view library refresh** — After manual edits or unified view edits, the library UI should reflect the latest data without manual refresh. If needed, add an API re-fetch of `/api/books` on save.
+- **Hide tool logs in chat UI** — Tool logs should remain in backend/API responses but should not be rendered as part of the user-visible conversation.
 - **pendingDraft UI rendered whenever non-empty books returned** — This causes list_books (and any other book-returning flows) to show the scan UI. Options:
   - Add a `source` field on assistant responses (e.g., `detect_books`, `library`, `manual_add`) and only set `pendingDraft` for `detect_books` or explicit enrichment.
   - Only set `pendingDraft` when `draft_id` is present, requiring draft creation for text flows that should offer review/verify.

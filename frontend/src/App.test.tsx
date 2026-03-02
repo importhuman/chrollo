@@ -7,6 +7,12 @@ import { ThemeProvider } from './theme'
 import type { DetectedBook } from './types'
 import { resetConversationSummariesCacheForTests } from './hooks/useAssistantSession'
 
+vi.mock('agentation', () => ({
+  // Replace the third-party toolbar with a stable test fixture so we can
+  // assert when it should be present without relying on its internal markup.
+  Agentation: () => <div data-testid="agentation-toolbar" />,
+}))
+
 const mockBooks = [
   {
     id: 1,
@@ -36,6 +42,11 @@ const stubAuthAwareFetch = (
 ) =>
   vi.fn().mockImplementation((url, init) => {
     const resolvedUrl = typeof url === 'string' ? url : url.toString()
+    if (resolvedUrl === '/api/config') {
+      return Promise.resolve(
+        createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+      )
+    }
     if (resolvedUrl === '/api/auth/me') {
       return Promise.resolve(createResponse({ status: 'authenticated', message: 'Session valid' }))
     }
@@ -58,6 +69,7 @@ describe('App', () => {
     vi.restoreAllMocks()
     vi.clearAllMocks()
     resetConversationSummariesCacheForTests()
+    window.history.pushState(null, '', '/')
   })
 
   const renderApp = () =>
@@ -76,10 +88,15 @@ describe('App', () => {
       </StrictMode>,
     )
 
-  it('shows the login screen when unauthenticated', async () => {
+  it('shows the auth branding when unauthenticated', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
         if (url === '/api/auth/me') {
           return Promise.resolve(new Response(null, { status: 401 }))
         }
@@ -88,7 +105,142 @@ describe('App', () => {
     )
 
     renderApp()
-    expect(await screen.findByRole('heading', { name: /sign in to chrollo/i })).toBeInTheDocument()
+    expect(await screen.findByText('Chrollo')).toBeInTheDocument()
+    expect(screen.getByText('AI-powered library assistant')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /sign in to chrollo/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('Powered by your local library assistant')).not.toBeInTheDocument()
+  })
+
+  it('keeps the login screen focused on sign-in actions', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    expect(await screen.findByText('Chrollo')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /change password/i })).not.toBeInTheDocument()
+  })
+
+  it('labels the signup email field as email address', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    window.history.pushState(null, '', '/auth/signup')
+
+    renderApp()
+
+    expect(await screen.findByLabelText('Email Address')).toBeInTheDocument()
+  })
+
+  it('shows the agentation toolbar on auth screens in dev mode', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+    expect(await screen.findByText('Chrollo')).toBeInTheDocument()
+    expect(screen.getByTestId('agentation-toolbar')).toBeInTheDocument()
+  })
+
+  it('skips login UI when auth is disabled', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'disabled', auth_verification_required: false }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(createResponse([]))
+      }),
+    )
+
+    renderApp()
+    expect(
+      await screen.findByRole('heading', { name: /how can i help you today\?/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('bootstraps a session before loading data when auth is disabled', async () => {
+    const calls: string[] = []
+    const fetchMock = vi.fn((url: RequestInfo | URL) => {
+      const resolvedUrl = typeof url === 'string' ? url : url.toString()
+      calls.push(resolvedUrl)
+      if (resolvedUrl === '/api/config') {
+        return Promise.resolve(
+          createResponse({ auth_mode: 'disabled', auth_verification_required: false }),
+        )
+      }
+      if (resolvedUrl === '/api/auth/me') {
+        return Promise.resolve(
+          createResponse({ status: 'authenticated', message: 'Session valid' }),
+        )
+      }
+      if (resolvedUrl === '/api/metadata/vocabulary') {
+        return Promise.resolve(createResponse(metadataVocabularyPayload))
+      }
+      if (resolvedUrl === '/api/conversations') {
+        return Promise.resolve(createResponse([]))
+      }
+      if (resolvedUrl === '/api/books') {
+        return Promise.resolve(createResponse(mockBooks))
+      }
+      return Promise.resolve(createResponse([]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderApp()
+
+    expect(await screen.findAllByText('The Fellowship of the Ring')).toHaveLength(1)
+
+    const authIndex = calls.indexOf('/api/auth/me')
+    expect(authIndex).toBeGreaterThanOrEqual(0)
+
+    const protectedEndpoints = ['/api/books', '/api/conversations', '/api/metadata/vocabulary']
+    for (const endpoint of protectedEndpoints) {
+      const endpointIndex = calls.indexOf(endpoint)
+      if (endpointIndex >= 0) {
+        expect(authIndex).toBeLessThan(endpointIndex)
+      }
+    }
   })
 
   it('renders the chat hero copy', async () => {
@@ -696,6 +848,11 @@ describe('App', () => {
     }
 
     const fetchStub = vi.fn((url, init) => {
+      if (url === '/api/config') {
+        return Promise.resolve(
+          createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+        )
+      }
       if (url === '/api/auth/me') {
         return Promise.resolve(
           createResponse({ status: 'authenticated', message: 'Session valid' }),

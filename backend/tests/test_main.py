@@ -22,7 +22,7 @@ def _fake_require_user(*_args, **_kwargs) -> AuthenticatedUser:
 def test_covers_subapp_rejects_missing_and_non_jpg(tmp_path: Path, monkeypatch) -> None:
     covers_dir = tmp_path / "covers"
     covers_dir.mkdir()
-    monkeypatch.setenv("CHROLLO_COVERS_DIR", str(covers_dir))
+    monkeypatch.setenv("COVERS_DIR", str(covers_dir))
     monkeypatch.setattr(main_module, "require_user", _fake_require_user)
 
     app = main_module._create_covers_subapp()
@@ -41,7 +41,7 @@ def test_covers_subapp_returns_actual_cover_when_present(tmp_path: Path, monkeyp
     cover_path = covers_dir / "example.jpg"
     cover_path.write_bytes(b"cover-bytes")
 
-    monkeypatch.setenv("CHROLLO_COVERS_DIR", str(covers_dir))
+    monkeypatch.setenv("COVERS_DIR", str(covers_dir))
     monkeypatch.setattr(main_module, "require_user", _fake_require_user)
 
     app = main_module._create_covers_subapp()
@@ -102,9 +102,19 @@ def test_execute_verification_appends_failure_message(tmp_path: Path, monkeypatc
 
 @pytest.mark.anyio
 async def test_lifespan_requires_llm_api_key(monkeypatch) -> None:
-    monkeypatch.setenv("CHROLLO_PASSWORD_PEPPER", "pepper")
-    monkeypatch.delenv("CHROLLO_API_KEY", raising=False)
+    monkeypatch.setenv("PASSWORD_PEPPER", "pepper")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("LOCAL_LLM_URL", raising=False)
     with pytest.raises(SystemExit):
         async with main_module._lifespan(FastAPI()):
             pass
+
+
+@pytest.mark.anyio
+async def test_lifespan_allows_missing_pepper_when_auth_disabled(monkeypatch) -> None:
+    monkeypatch.setenv("AUTH_MODE", "disabled")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.delenv("PASSWORD_PEPPER", raising=False)
+    monkeypatch.delenv("LOCAL_LLM_URL", raising=False)
+    async with main_module._lifespan(FastAPI()):
+        pass

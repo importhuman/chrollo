@@ -21,15 +21,15 @@ def _init_db(tmp_path, monkeypatch):
             (2, "other@example.com", "hash", "salt"),
         )
         conn.commit()
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("DB_PATH", str(db_path))
     return db_path
 
 
-def test_default_allowed_tools_include_assistant_tools(monkeypatch):
-    monkeypatch.delenv("CHROLLO_ALLOWED_TOOLS", raising=False)
+def test_default_allowed_tools_exclude_detect_books(monkeypatch):
+    monkeypatch.delenv("ALLOWED_TOOLS", raising=False)
     allowed = config.get_allowed_tools()
+    assert "detect_books" not in allowed
     assert {
-        "detect_books",
         "add_books",
         "update_books",
         "delete_books",

@@ -16,11 +16,13 @@ import ResetConfirmScreen from './components/auth/ResetConfirmScreen'
 import ChangePasswordScreen from './components/auth/ChangePasswordScreen'
 import { Agentation } from 'agentation'
 import './App.css'
+import { fetchWithCredentials } from './api'
 import useBooks from './hooks/useBooks'
 import useAssistantSession from './hooks/useAssistantSession'
 import useAuth from './hooks/useAuth'
 import type { AuthPayload } from './hooks/useAuth'
 import useMetadataVocabulary from './hooks/useMetadataVocabulary'
+import useAppConfig from './hooks/useAppConfig'
 import type { BulkMetadataOperations } from './api'
 
 const getInitialPath = () => (typeof window === 'undefined' ? '/' : window.location.pathname)
@@ -34,8 +36,32 @@ type ViewMode = 'unified' | 'assistant' | 'library'
 type LibraryLayout = 'grid' | 'list'
 
 function App() {
-  const auth = useAuth()
-  const { books, status, error, reload } = useBooks({ enabled: auth.status === 'authenticated' })
+  // Load runtime configuration first so the UI can gate auth routes consistently.
+  const appConfig = useAppConfig()
+  // When auth is disabled, treat the app as authenticated to skip auth-only screens.
+  const isAuthDisabled = appConfig.status === 'ready' && appConfig.authMode === 'disabled'
+  // Track when the backend has issued the no-auth session cookie.
+  const [noAuthBootstrapped, setNoAuthBootstrapped] = useState(false)
+  // Only check sessions when auth is enabled to avoid pointless auth calls in no-auth mode.
+  const auth = useAuth({
+    enabled: appConfig.status === 'ready' && appConfig.authMode === 'enabled',
+  })
+  // Ensure no-auth mode always requests /api/auth/me once before protected calls.
+  useEffect(() => {
+    if (!isAuthDisabled || noAuthBootstrapped) return
+    const handle = window.setTimeout(() => {
+      void fetchWithCredentials('/api/auth/me').finally(() => {
+        setNoAuthBootstrapped(true)
+      })
+    }, 0)
+    return () => window.clearTimeout(handle)
+  }, [isAuthDisabled, noAuthBootstrapped])
+  const authStatus = isAuthDisabled
+    ? noAuthBootstrapped
+      ? 'authenticated'
+      : 'checking'
+    : auth.status
+  const { books, status, error, reload } = useBooks({ enabled: authStatus === 'authenticated' })
   const {
     pendingDraft,
     scanError,
@@ -58,13 +84,13 @@ function App() {
     handleCancelDraft,
   } = useAssistantSession({
     reloadBooks: reload,
-    isAuthenticated: auth.status === 'authenticated',
+    isAuthenticated: authStatus === 'authenticated',
   })
   const {
     vocabulary,
     isLoading: metadataLoading,
     error: metadataError,
-  } = useMetadataVocabulary(auth.status === 'authenticated')
+  } = useMetadataVocabulary(authStatus === 'authenticated')
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
@@ -298,12 +324,28 @@ function App() {
   const tokenParam = searchParams.get('token') ?? ''
 
   useEffect(() => {
-    if (authAction === 'password-change' && auth.status !== 'authenticated') {
+    if (!isAuthDisabled && authAction === 'password-change' && authStatus !== 'authenticated') {
       navigate('/auth/login')
     }
-  }, [authAction, auth.status, navigate])
+  }, [authAction, authStatus, isAuthDisabled, navigate])
 
-  if (auth.status === 'checking') {
+  if (appConfig.status === 'loading') {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-950 text-center text-sm text-white">
+        Loading app configuration…
+      </div>
+    )
+  }
+
+  if (appConfig.status === 'error') {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-950 text-center text-sm text-white">
+        {appConfig.error ?? 'Unable to load app configuration.'}
+      </div>
+    )
+  }
+
+  if (authStatus === 'checking') {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-950 text-center text-sm text-white">
         Checking your session…
@@ -311,9 +353,10 @@ function App() {
     )
   }
 
-  if (auth.status !== 'authenticated' || isAuthRoute) {
-    let title = 'Sign in to Chrollo'
-    let subtitle = 'Securely review assistant-detected books'
+  const shouldShowAuth = !isAuthDisabled && (authStatus !== 'authenticated' || isAuthRoute)
+  // Keep the Agentation dev toolbar visible even on auth-only screens.
+  const devToolbar = import.meta.env.DEV ? <Agentation /> : null
+  if (shouldShowAuth) {
     let screen = (
       <LoginScreen
         onSubmit={handleLogin}
@@ -325,8 +368,6 @@ function App() {
     )
 
     if (authAction === 'signup') {
-      title = 'Create an account'
-      subtitle = 'Start capturing your collection'
       screen = (
         <SignupScreen
           onSubmit={handleSignup}
@@ -337,8 +378,6 @@ function App() {
         />
       )
     } else if (authAction === 'verify') {
-      title = 'Verify your email'
-      subtitle = 'Enter the token from your inbox'
       screen = (
         <VerifyScreen
           onVerify={handleVerify}
@@ -350,8 +389,6 @@ function App() {
         />
       )
     } else if (authAction === 'reset' && authSubAction === 'confirm') {
-      title = 'Reset your password'
-      subtitle = 'Create a strong new password'
       screen = (
         <ResetConfirmScreen
           onSubmit={handleResetConfirm}
@@ -363,8 +400,6 @@ function App() {
         />
       )
     } else if (authAction === 'reset') {
-      title = 'Reset your password'
-      subtitle = 'We will send a recovery link'
       screen = (
         <ResetRequestScreen
           onSubmit={handleResetRequest}
@@ -375,8 +410,6 @@ function App() {
         />
       )
     } else if (authAction === 'password-change') {
-      title = 'Change your password'
-      subtitle = 'Keep your account secure'
       screen = (
         <ChangePasswordScreen
           onSubmit={handleChangePassword}
@@ -389,13 +422,10 @@ function App() {
     }
 
     return (
-      <AuthPageLayout
-        title={title}
-        subtitle={subtitle}
-        footer="Powered by your local library assistant"
-      >
-        {screen}
-      </AuthPageLayout>
+      <>
+        <AuthPageLayout>{screen}</AuthPageLayout>
+        {devToolbar}
+      </>
     )
   }
 
@@ -526,7 +556,7 @@ function App() {
         onApply={handleBulkEditApply}
         onClose={() => setIsBulkEditOpen(false)}
       />
-      {import.meta.env.DEV && <Agentation />}
+      {devToolbar}
     </div>
   )
 }

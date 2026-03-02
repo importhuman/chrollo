@@ -36,6 +36,8 @@ def api_client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "get_conversations_dir", lambda: str(conversations_dir))
     monkeypatch.setattr(config, "get_conversation_ttl_seconds", lambda: 86400)
     monkeypatch.setattr(config, "get_password_pepper", lambda: "test-pepper")
+    monkeypatch.setattr(config, "get_auth_mode", lambda: "enabled")
+    monkeypatch.setattr(config, "get_auth_verification_required", lambda: True)
     user_data_root = tmp_path / "users"
     user_data_root.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr("backend.app.main.USER_DATA_ROOT", user_data_root)

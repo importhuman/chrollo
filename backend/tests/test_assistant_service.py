@@ -306,7 +306,7 @@ def test_run_assistant_turn_executes_tool_calls(tmp_path: Path, monkeypatch: pyt
         )
         conn.commit()
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("DB_PATH", str(db_path))
     monkeypatch.setattr(config, "get_allowed_tools", lambda: {"add_books"})
     responses = [
         _FakeCompletionWithTools(
@@ -352,7 +352,7 @@ def test_run_assistant_turn_executes_tool_calls_from_object_response(
         conn.executescript(schema)
         conn.commit()
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("DB_PATH", str(db_path))
     monkeypatch.setattr(config, "get_allowed_tools", lambda: {"list_books"})
 
     tool_call = SimpleNamespace(function=SimpleNamespace(name="list_books", arguments="{}"))
@@ -393,7 +393,7 @@ def test_run_assistant_turn_tool_loop_executes_then_replies(tmp_path: Path, monk
         )
         conn.commit()
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("DB_PATH", str(db_path))
     monkeypatch.setattr(config, "get_allowed_tools", lambda: {"add_books"})
 
     responses = [
@@ -442,7 +442,7 @@ def test_run_assistant_turn_tool_loop_caps_iterations(tmp_path: Path, monkeypatc
         )
         conn.commit()
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("DB_PATH", str(db_path))
     monkeypatch.setattr(config, "get_allowed_tools", lambda: {"list_books"})
 
     call_count = 0
@@ -486,7 +486,7 @@ def test_run_assistant_turn_executes_tool_calls_with_json_string_arguments(
         )
         conn.commit()
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
+    monkeypatch.setenv("DB_PATH", str(db_path))
     monkeypatch.setattr(config, "get_allowed_tools", lambda: {"add_books"})
 
     responses = [

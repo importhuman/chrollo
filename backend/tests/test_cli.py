@@ -46,8 +46,8 @@ def test_cli_persists_detection(mock_detect, tmp_path, monkeypatch):
     uploads_dir = tmp_path / "uploads"
     os.makedirs(uploads_dir, exist_ok=True)
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads_dir))
+    monkeypatch.setenv("DB_PATH", str(db_path))
+    monkeypatch.setenv("UPLOADS_DIR", str(uploads_dir))
     monkeypatch.setenv("PYTHONPATH", str(repo_root))
 
     schema = repo_root / "backend" / "sql" / "schema.sql"
@@ -82,8 +82,8 @@ def test_cli_requires_initialized_db(mock_detect, tmp_path, monkeypatch, capsys)
     uploads_dir = tmp_path / "uploads"
     os.makedirs(uploads_dir, exist_ok=True)
 
-    monkeypatch.setenv("CHROLLO_DB_PATH", str(db_path))
-    monkeypatch.setenv("CHROLLO_UPLOADS_DIR", str(uploads_dir))
+    monkeypatch.setenv("DB_PATH", str(db_path))
+    monkeypatch.setenv("UPLOADS_DIR", str(uploads_dir))
     monkeypatch.setenv("PYTHONPATH", str(repo_root))
 
     image_path = tmp_path / "dummy.jpg"

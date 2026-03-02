@@ -125,6 +125,11 @@ class AuthStatusResponse(BaseModel):
     revoke_token: str | None = None
 
 
+class ConfigResponse(BaseModel):
+    auth_mode: Literal["disabled", "enabled"]
+    auth_verification_required: bool
+
+
 class MetadataVocabularyEntry(BaseModel):
     defaults: list[str]
     custom: list[str]

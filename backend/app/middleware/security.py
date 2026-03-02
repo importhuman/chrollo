@@ -18,6 +18,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
     def __init__(self, app, *, allowed_tools: Iterable[str]) -> None:
         super().__init__(app)
         self.allowed_tools = set(allowed_tools)
+        self.allowed_tools.add("detect_books")
 
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)

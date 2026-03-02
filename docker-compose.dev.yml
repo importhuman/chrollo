@@ -1,9 +1,7 @@
 services:
   backend:
-    environment:
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      IMAGE_MODEL: ${IMAGE_MODEL:-}
-      IMAGE_MODEL_KEY: ${IMAGE_MODEL_KEY:-}
+    env_file:
+      - .env
     volumes:
       - ./:/app
       - backend_venv:/app/.venv
@@ -12,13 +10,14 @@ services:
       --log-level ${LOG_LEVEL:-info}
 
   frontend:
-    environment:
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      VITE_PROXY_TARGET: http://backend:8000
+    env_file:
+      - .env
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
-    command: bun run dev -- --host 0.0.0.0 --port 5173
+    ports:
+      - "5173:5173"
+    command: bun run dev -- --host 0.0.0.0
 
 volumes:
   backend_venv:

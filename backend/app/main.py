@@ -40,6 +40,7 @@ from backend.app.schemas import (
     Book,
     BulkDeleteRequest,
     BulkMetadataRequest,
+    ConfigResponse,
     CreateBookRequest,
     DetectionResult,
     DraftResponse,
@@ -253,10 +254,16 @@ def _invalid_credentials_response() -> AuthStatusResponse:
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Validate required config before the app starts serving."""
+    _log.info(
+        "Startup config auth_mode=%s auth_verification_required=%s",
+        config.get_auth_mode(),
+        config.get_auth_verification_required(),
+    )
     try:
-        config.get_password_pepper()
+        if config.get_auth_mode() == "enabled":
+            config.get_password_pepper()
         if not config.get_local_llm_url() and not config.get_llm_api_key():
-            raise RuntimeError("CHROLLO_API_KEY must be set in the environment.")
+            raise RuntimeError("LLM_API_KEY must be set in the environment.")
     except RuntimeError as exc:
         _log.fatal("FATAL: %s", exc)
         # Suppress traceback so only the FATAL line is visible,
@@ -356,6 +363,13 @@ def create_app() -> FastAPI:
         allow_credentials=True,
     )
     app.add_middleware(SecurityMiddleware, allowed_tools=config.get_allowed_tools())
+
+    @app.get("/api/config", response_model=ConfigResponse)
+    def get_config() -> ConfigResponse:
+        return ConfigResponse(
+            auth_mode=config.get_auth_mode(),
+            auth_verification_required=config.get_auth_verification_required(),
+        )
 
     @app.get("/api/books")
     def get_books(
@@ -743,11 +757,22 @@ def create_app() -> FastAPI:
         )
 
     @app.get("/api/auth/me", response_model=AuthStatusResponse)
-    def auth_me(user: AuthenticatedUser = REQUIRE_USER_DEP) -> AuthStatusResponse:
+    def auth_me(request: Request, response: Response) -> AuthStatusResponse:
+        if config.get_auth_mode() == "disabled":
+            db_path = config.get_db_path()
+            with connect(db_path) as conn:
+                user_id = users.get_or_create_local_user(conn)
+                session_token = auth_service.generate_token()
+                expires_at = _future_iso(config.get_session_ttl_seconds())
+                users.create_session(conn, user_id=user_id, token=session_token, expires_at=expires_at)
+            _set_session_cookie(response, session_token)
+            return AuthStatusResponse(status="authenticated", message="Session valid")
+
+        require_user(request, response)
         return AuthStatusResponse(status="authenticated", message="Session valid")
 
     @app.post("/api/auth/signup", response_model=AuthStatusResponse)
-    def signup(payload: SignupRequest) -> AuthStatusResponse:
+    def signup(payload: SignupRequest, response: Response) -> AuthStatusResponse:
         if len(payload.password) < 8:
             raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
@@ -762,16 +787,30 @@ def create_app() -> FastAPI:
                     password_hash=password_hash,
                     password_salt=salt,
                 )
-                verification_token = auth_service.generate_token()
-                users.create_email_verification_token(
-                    conn,
-                    user_id=user_id,
-                    token_hash=auth_service.hash_token(verification_token),
-                    expires_at=_future_iso(config.get_verification_ttl_seconds()),
-                )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(status_code=400, detail="Email already registered") from exc
 
+        if not config.get_auth_verification_required():
+            with connect(db_path) as conn:
+                users.mark_user_verified(conn, user_id)
+                session_token = auth_service.generate_token()
+                users.create_session(
+                    conn,
+                    user_id=user_id,
+                    token=session_token,
+                    expires_at=_future_iso(config.get_session_ttl_seconds()),
+                )
+            _set_session_cookie(response, session_token)
+            return AuthStatusResponse(status="authenticated", message="Signed up")
+
+        with connect(db_path) as conn:
+            verification_token = auth_service.generate_token()
+            users.create_email_verification_token(
+                conn,
+                user_id=user_id,
+                token_hash=auth_service.hash_token(verification_token),
+                expires_at=_future_iso(config.get_verification_ttl_seconds()),
+            )
         verification_url = f"{config.get_frontend_base_url()}/auth/verify?token={verification_token}"
         return AuthStatusResponse(
             status="pending_verification",
@@ -790,10 +829,12 @@ def create_app() -> FastAPI:
             if not auth_service.verify_password(payload.password, user["password_hash"], salt=user["password_salt"]):
                 return _invalid_credentials_response()
             if not user["is_verified"]:
-                return AuthStatusResponse(
-                    status="check_email",
-                    message="Verify your email before logging in.",
-                )
+                if config.get_auth_verification_required():
+                    return AuthStatusResponse(
+                        status="check_email",
+                        message="Verify your email before logging in.",
+                    )
+                users.mark_user_verified(conn, user["id"])
 
             token = auth_service.generate_token()
             expires_at = _future_iso(config.get_session_ttl_seconds())

@@ -44,6 +44,8 @@ def api_client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "get_conversations_dir", lambda: str(conversations_dir))
     monkeypatch.setattr(config, "get_conversation_ttl_seconds", lambda: 86400)
     monkeypatch.setattr(config, "get_password_pepper", lambda: "test-pepper")
+    monkeypatch.setattr(config, "get_auth_mode", lambda: "enabled")
+    monkeypatch.setattr(config, "get_auth_verification_required", lambda: True)
     user_data_root = tmp_path / "users"
     user_data_root.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr("backend.app.main.USER_DATA_ROOT", user_data_root)
@@ -84,6 +86,18 @@ def _create_book(client, payload: dict) -> dict:
     response = client.post("/api/books", json=payload)
     assert response.status_code == 201
     return response.json()
+
+
+def test_get_config_returns_auth_mode(api_client, monkeypatch):
+    client, _, _, _ = api_client
+    monkeypatch.setattr(config, "get_auth_mode", lambda: "disabled")
+    monkeypatch.setattr(config, "get_auth_verification_required", lambda: False)
+    response = client.get("/api/config")
+    assert response.status_code == 200
+    assert response.json() == {
+        "auth_mode": "disabled",
+        "auth_verification_required": False,
+    }
 
 
 def test_get_books_returns_rows(api_client):
@@ -677,6 +691,28 @@ def test_signup_requires_verification(api_client):
             (user_id,),
         ).fetchone()[0]
         assert token_count == 1
+
+
+def test_auth_me_bootstraps_local_user(api_client, monkeypatch):
+    client, db_path, _, _ = api_client
+    monkeypatch.setattr(config, "get_auth_mode", lambda: "disabled")
+    response = client.get("/api/auth/me")
+    assert response.status_code == 200
+    assert response.json()["status"] == "authenticated"
+    assert "chrollo_session" in response.cookies
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_row = conn.execute("SELECT email FROM users").fetchone()
+    assert user_row is not None
+
+
+def test_signup_skips_verification_when_disabled(api_client, monkeypatch):
+    client, _, _, _ = api_client
+    monkeypatch.setattr(config, "get_auth_mode", lambda: "enabled")
+    monkeypatch.setattr(config, "get_auth_verification_required", lambda: False)
+    response = client.post("/api/auth/signup", json={"email": _random_email(), "password": "password123"})
+    assert response.status_code == 200
+    assert response.json()["status"] == "authenticated"
+    assert "chrollo_session" in response.cookies
 
 
 def test_verify_creates_session_and_marks_user(api_client):

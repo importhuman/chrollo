@@ -5,6 +5,23 @@
 
 ---
 
+## 📅 Log: 2026-03-01
+- [x] Updated README quick start steps and documented secure-cookie/password transport guidance.
+- [x] Updated pre-auth UI branding (single Chrollo headline + AI-powered tagline), removed login change-password action, and renamed signup email label; verified with `make test`.
+- [x] Verified dev and prod compose flows with `AUTH_MODE=disabled`.
+- [x] Ensured no-auth mode bootstraps `/api/auth/me` before protected data loads.
+- [x] Moved `.env.example` to repo root and added backend loading for root `.env` values.
+
+## 📅 Log: 2026-02-27
+- [x] Added auth mode config helpers, renamed env vars, and updated config tests to use the new names.
+- [x] Exposed `/api/config` with `auth_mode` + `auth_verification_required` and covered it in API tests.
+- [x] Bootstrapped no-auth sessions by creating a local user on `/api/auth/me` when auth is disabled.
+- [x] Allowed signup/login flows without email verification when verification is disabled.
+- [x] Added frontend runtime config gating (`useAppConfig`) to skip auth UI when auth is disabled, with App test coverage.
+- [x] Updated legacy `CHROLLO_*` environment variable references across tests/docs, and adjusted lifespan to allow missing `PASSWORD_PEPPER` when auth is disabled.
+- [x] Refreshed README to document auth modes, configuration knobs, and current limitations.
+- [x] Removed `detect_books` from the default assistant tool allowlist since it is not an LLM tool.
+
 ## 📅 Log: 2026-02-24
 - [x] **Auth UX:** Stabilized draft metadata inputs by keying tag/genre add fields to book ids and routed assistant/draft/conversation fetches through `fetchWithCredentials` for auth consistency; `make check` passing.
 - [x] **Infra:** Made `test_lifespan_requires_llm_api_key` deterministic by clearing `LOCAL_LLM_URL` in the test and re-ran `make check`.

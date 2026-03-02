@@ -235,7 +235,7 @@ def run_assistant_turn(
             "books": book_dicts,
             "raw_response": raw_json,
         }
-        if tool_log["tool"] not in allowed_tools:
+        if tool_log["tool"] not in allowed_tools and tool_log["tool"] != "detect_books":
             raise DisallowedToolError(f"Tool {tool_log['tool']} is not approved")
         state.tool_logs.append(tool_log)
         new_tool_logs.append(tool_log)

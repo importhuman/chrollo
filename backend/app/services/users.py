@@ -7,6 +7,9 @@ from datetime import datetime, timezone
 from typing import Iterable, Optional
 
 _SESSION_LIMIT = 4
+_LOCAL_USER_EMAIL = "local@chrollo.app"
+_LOCAL_USER_PASSWORD_HASH = "local-password-hash"
+_LOCAL_USER_PASSWORD_SALT = "local-password-salt"
 
 
 @contextmanager
@@ -80,6 +83,18 @@ def create_user(
     cursor = conn.execute(
         "INSERT INTO users (email, password_hash, password_salt) VALUES (?, ?, ?)",
         (normalized, password_hash, password_salt),
+    )
+    return cursor.lastrowid
+
+
+def get_or_create_local_user(conn: sqlite3.Connection) -> int:
+    normalized = normalize_email(_LOCAL_USER_EMAIL)
+    row = _fetch_row(conn, "SELECT id FROM users WHERE email = ?", [normalized])
+    if row is not None:
+        return int(row["id"])
+    cursor = conn.execute(
+        "INSERT INTO users (email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, 1)",
+        (normalized, _LOCAL_USER_PASSWORD_HASH, _LOCAL_USER_PASSWORD_SALT),
     )
     return cursor.lastrowid
 
