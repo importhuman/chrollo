@@ -1,5 +1,6 @@
 import importlib
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -82,7 +83,68 @@ def test_auth_mode_defaults(monkeypatch):
 def test_env_file_loaded_from_repo_root(monkeypatch):
     repo_root = Path(__file__).resolve().parents[2]
     env_path = repo_root / ".env"
-    keys = ["DB_PATH", "LLM_API_KEY"]
+    keys = ["DB_PATH", "LLM_API_KEY", "PYTEST_CURRENT_TEST"]
+    original_env = {key: os.environ.get(key) for key in keys}
+    original_content = env_path.read_text(encoding="utf-8") if env_path.exists() else None
+    original_pytest_module = sys.modules.pop("pytest", None)
+
+    for key in keys:
+        os.environ.pop(key, None)
+
+    try:
+        env_path.write_text("DB_PATH=/tmp/from-env\nLLM_API_KEY=from-env\n", encoding="utf-8")
+        os.environ.pop("PYTEST_CURRENT_TEST", None)
+        importlib.reload(config)
+        assert config.get_db_path() == "/tmp/from-env"
+        assert config.get_llm_api_key() == "from-env"
+    finally:
+        if original_content is None:
+            env_path.unlink(missing_ok=True)
+        else:
+            env_path.write_text(original_content, encoding="utf-8")
+        if original_pytest_module is not None:
+            sys.modules["pytest"] = original_pytest_module
+        for key, value in original_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        importlib.reload(config)
+
+
+def test_env_file_ignored_during_tests(monkeypatch):
+    repo_root = Path(__file__).resolve().parents[2]
+    env_path = repo_root / ".env"
+    keys = ["DB_PATH", "LLM_API_KEY", "PYTEST_CURRENT_TEST"]
+    original_env = {key: os.environ.get(key) for key in keys}
+    original_content = env_path.read_text(encoding="utf-8") if env_path.exists() else None
+
+    for key in keys:
+        os.environ.pop(key, None)
+
+    try:
+        env_path.write_text("DB_PATH=/tmp/from-env\nLLM_API_KEY=from-env\n", encoding="utf-8")
+        os.environ["PYTEST_CURRENT_TEST"] = "1"
+        importlib.reload(config)
+        assert config.get_db_path() == "data/library.db"
+        assert config.get_llm_api_key() == ""
+    finally:
+        if original_content is None:
+            env_path.unlink(missing_ok=True)
+        else:
+            env_path.write_text(original_content, encoding="utf-8")
+        for key, value in original_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        importlib.reload(config)
+
+
+def test_env_file_ignored_when_pytest_loaded(monkeypatch):
+    repo_root = Path(__file__).resolve().parents[2]
+    env_path = repo_root / ".env"
+    keys = ["DB_PATH", "LLM_API_KEY", "PYTEST_CURRENT_TEST"]
     original_env = {key: os.environ.get(key) for key in keys}
     original_content = env_path.read_text(encoding="utf-8") if env_path.exists() else None
 
@@ -92,8 +154,8 @@ def test_env_file_loaded_from_repo_root(monkeypatch):
     try:
         env_path.write_text("DB_PATH=/tmp/from-env\nLLM_API_KEY=from-env\n", encoding="utf-8")
         importlib.reload(config)
-        assert config.get_db_path() == "/tmp/from-env"
-        assert config.get_llm_api_key() == "from-env"
+        assert config.get_db_path() == "data/library.db"
+        assert config.get_llm_api_key() == ""
     finally:
         if original_content is None:
             env_path.unlink(missing_ok=True)

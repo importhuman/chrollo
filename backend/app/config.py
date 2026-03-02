@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 DEFAULT_DB_PATH = Path("data/library.db")
@@ -24,6 +25,8 @@ DEFAULT_LOG_LEVEL = "INFO"
 
 
 def _load_env_file() -> None:
+    if os.environ.get("PYTEST_CURRENT_TEST") or "pytest" in sys.modules:
+        return
     env_path = Path(__file__).resolve().parents[2] / ".env"
     if not env_path.exists():
         return
