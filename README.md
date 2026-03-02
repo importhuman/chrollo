@@ -26,10 +26,10 @@ make db-init
 
 3. Set up your environment file (copy `.env.example` to `.env` and fill in required values; see [Configuration](#configuration-) for details).
 
-4. Run backend + frontend together:
+4. Run backend + frontend together (local preview only):
 
 ```bash
-make -j2 backend-prod frontend-prod
+make prod
 ```
 
 Docker alternative:
@@ -38,7 +38,7 @@ Docker alternative:
 make compose-prod
 ```
 
-Backend runs at `http://localhost:8000` and frontend at `http://localhost:5173`.
+Backend runs at `http://localhost:8000` and frontend at `http://localhost:4173`.
 
 ## Auth modes 🔐
 
@@ -63,15 +63,42 @@ See `.env.example` for the full list. Common knobs:
 - `LOG_LEVEL` (optional; defaults to `INFO`)
 - `APP_ENV` (optional; influences secure cookie defaults)
 - `SECURE_COOKIES` (optional; defaults to `false`, enable when serving over HTTPS)
-- `VITE_PROXY_TARGET` (optional; defaults to `http://localhost:8000`, required for docker-compose to reach `http://backend:8000`)
+- `VITE_PROXY_TARGET` (required for docker compose; set to `http://backend:8000`, defaults to `http://localhost:8000` for non-docker runs)
 - `DB_PATH`, `UPLOADS_DIR`, `CONVERSATIONS_DIR`, `COVERS_DIR` (optional; filesystem paths)
 - `FRONTEND_BASE_URL`, `ALLOWED_TOOLS` (optional)
 - `SESSION_TTL_SECONDS`, `VERIFICATION_TTL_SECONDS`, `RESET_TTL_SECONDS`, `CONVERSATION_TTL_SECONDS` (optional)
 
 ⚠️ Passwords are hashed server-side with Argon2 + per-user salt + a server-side pepper, but they are sent as plaintext in auth requests. Run Chrollo over HTTPS or only on trusted networks.
 
+## Development 🧪
+
+Local dev (two terminals):
+
+```bash
+make backend-dev
+```
+
+```bash
+make frontend-dev
+```
+
+Alternatively, single command:
+
+```bash
+make dev
+```
+
+Or, Docker:
+
+```bash
+make compose-dev
+```
+
+Dev mode also integrates the [Agentation UI](https://agentation.dev/) for page reviews.
+
 ## Limitations / WIP 🧪
 
+- Server deployment is not supported yet: `frontend-prod` runs a local Vite preview and relies on Vite proxying for `/api` and `/covers` (no reverse proxy is configured).
 - Verification tokens are surfaced in API responses instead of email delivery.
 - Logout UI is not implemented; sessions are server-managed.
 - Email delivery, password reset UX, and richer assistant tools remain unfinished.

@@ -15,7 +15,9 @@ services:
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
-    command: bun run dev -- --host 0.0.0.0 --port 5173
+    ports:
+      - "5173:5173"
+    command: bun run dev -- --host 0.0.0.0
 
 volumes:
   backend_venv:

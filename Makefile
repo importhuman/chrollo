@@ -1,4 +1,4 @@
-.PHONY: help install lint format test check type-check \
+.PHONY: help install lint format test check type-check dev prod \
 	backend-install backend-lint backend-format backend-test backend-dev backend-prod \
 	frontend-install frontend-lint frontend-format frontend-test frontend-dev frontend-build frontend-prod frontend-typecheck \
 	compose-dev compose-prod \
@@ -14,6 +14,8 @@ help:
 	@echo "  test             Run backend + frontend tests"
 	@echo "  check            Run all checks (lint + type-check + test)"
 	@echo "  type-check       Run static type checks"
+	@echo "  dev              Run backend + frontend dev servers"
+	@echo "  prod             Run backend + frontend local preview"
 	@echo "  backend-install  Install backend dependencies (uv sync)"
 	@echo "  backend-lint     Lint backend with uvx ruff"
 	@echo "  backend-format   Format backend with uvx ruff"
@@ -48,6 +50,12 @@ test: backend-test frontend-test
 type-check: frontend-typecheck
 
 check: format lint type-check test
+
+dev:
+	@$(MAKE) -j2 backend-dev frontend-dev
+
+prod:
+	@$(MAKE) -j2 backend-prod frontend-prod
 
 BACKEND_DIR := backend
 FRONTEND_DIR := frontend
