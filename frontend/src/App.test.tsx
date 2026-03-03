@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ThemeProvider } from './theme'
+import type { BookRow } from './api'
 import type { DetectedBook } from './types'
 import { resetConversationSummariesCacheForTests } from './hooks/useAssistantSession'
 
@@ -397,7 +398,7 @@ describe('App', () => {
 
   it('refreshes the library after adding a manual book in unified view', async () => {
     const user = userEvent.setup()
-    let books: DetectedBook[] = []
+    let books: BookRow[] = []
 
     const fetchStub = stubAuthAwareFetch((url, init) => {
       if (url === '/api/books' && init?.method === 'POST') {

@@ -190,8 +190,7 @@ export default function UnifiedChat({
     inputRef.current.style.height = 'auto'
     const nextHeight = Math.min(inputRef.current.scrollHeight, maxHeight)
     inputRef.current.style.height = `${nextHeight}px`
-    inputRef.current.style.overflowY =
-      inputRef.current.scrollHeight > maxHeight ? 'auto' : 'hidden'
+    inputRef.current.style.overflowY = inputRef.current.scrollHeight > maxHeight ? 'auto' : 'hidden'
   }
 
   const messageContainerClass = `flex-1 w-full overflow-y-auto p-6 no-scrollbar ${messages.length > 0 ? 'space-y-8' : ''}`
