@@ -970,6 +970,39 @@ describe('App', () => {
     expect(formData.has('images')).toBe(false)
   })
 
+  it('hides tool log messages from the chat transcript', async () => {
+    const user = userEvent.setup()
+    const assistantResponse = {
+      draft_id: '',
+      conversation_id: 'tool-logs-hidden',
+      messages: [
+        { role: 'user', content: 'Show library' },
+        { role: 'tool', content: '{"tool":"list_books","books":[]}' },
+        { role: 'assistant', content: 'Here is your library.' },
+      ],
+      books: [],
+      tool_logs: [{ tool: 'list_books', image: null, books: [], raw_response: '{}' }],
+    }
+
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      if (url === '/api/assistant') return Promise.resolve(createResponse(assistantResponse))
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    await user.type(
+      await screen.findByPlaceholderText(/Ask a question or scan a shelf/i),
+      'Show library',
+    )
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('Here is your library.')).toBeInTheDocument()
+    expect(screen.queryByText('{"tool":"list_books","books":[]}')).not.toBeInTheDocument()
+  })
+
   it('auto-resizes the composer up to 30vh', async () => {
     const fetchStub = stubAuthAwareFetch((url) => {
       if (url === '/api/books') return Promise.resolve(createResponse([]))

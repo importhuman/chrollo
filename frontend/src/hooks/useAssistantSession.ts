@@ -70,11 +70,15 @@ const normalizeAttachments = (value: unknown): AssistantAttachment[] => {
 }
 
 const normalizeMessages = (messages: AssistantMessage[] = []) =>
-  messages.map((message) => ({
-    ...message,
-    id: message.id ?? createClientId(),
-    attachments: normalizeAttachments(message.attachments),
-  }))
+  // The backend persists tool-call transcripts alongside user/assistant messages.
+  // Filter those out here so the chat UI only renders user-visible turns.
+  messages
+    .filter((message) => message.role === 'user' || message.role === 'assistant')
+    .map((message) => ({
+      ...message,
+      id: message.id ?? createClientId(),
+      attachments: normalizeAttachments(message.attachments),
+    }))
 
 const buildOptimisticAttachments = (files: File[]): AssistantAttachment[] => {
   // We create temporary object URLs so the optimistic user message can render
