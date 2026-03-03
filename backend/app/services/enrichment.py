@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from dataclasses import dataclass
@@ -175,6 +176,10 @@ async def fetch_cover(isbn: str, covers_dir: str) -> str | None:
 
     await _write_marker(marker_path, response.status_code)
     return None
+
+
+def run_fetch_cover_sync(isbn: str, covers_dir: str) -> None:
+    asyncio.run(fetch_cover(isbn, covers_dir))
 
 
 async def _marker_recent(marker_path: Path) -> bool:

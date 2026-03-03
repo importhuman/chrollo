@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-03-03
+- [x] Queued cover fetches for manual book adds, added tool-path enrichment for missing ISBNs, and kept `assistant://manual` image sentinel intact.
 - [x] Gated pending drafts to non-empty draft_id, removed verification transcript prompts, and aligned verification start with trimmed ids; `make check` passing.
 - [x] Filtered tool-call messages out of the chat transcript and verified in the UI.
 - [x] Added App-level coverage to ensure manual add refreshes the unified library list.

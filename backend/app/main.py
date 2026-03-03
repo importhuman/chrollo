@@ -90,6 +90,7 @@ from backend.app.services.enrichment import (
     mark_verification_complete,
     mark_verification_failed,
     mark_verification_pending,
+    run_fetch_cover_sync,
 )
 from backend.app.services.library import (
     delete_book as library_delete_book,
@@ -451,6 +452,7 @@ def create_app() -> FastAPI:
     @app.post("/api/books", response_model=Book, status_code=201)
     def create_book(
         request: CreateBookRequest,
+        background_tasks: BackgroundTasks,
         user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> Book:
         # Create book via persistence service
@@ -467,6 +469,8 @@ def create_app() -> FastAPI:
         )
         result = DetectionResult(books=[book])
         created = persist_book(result.books[0], user.user_id)
+        if created.isbn:
+            background_tasks.add_task(run_fetch_cover_sync, created.isbn, config.get_covers_dir())
         return created
 
     @app.get("/api/metadata/vocabulary", response_model=MetadataVocabularyResponse)
