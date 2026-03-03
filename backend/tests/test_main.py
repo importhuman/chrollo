@@ -67,6 +67,9 @@ def test_execute_verification_appends_summary_and_cta(tmp_path: Path, monkeypatc
 
     monkeypatch.setattr(main_module, "enrich_books", fake_enrich_books)
 
+    pre_verification = load_conversation(conversations_dir, state.conversation_id, 60)
+    pre_messages = list(pre_verification.messages)
+
     main_module._execute_verification(
         "1:draft",
         [Book(title="Title", author="Author")],
@@ -74,8 +77,12 @@ def test_execute_verification_appends_summary_and_cta(tmp_path: Path, monkeypatc
     )
 
     refreshed = load_conversation(conversations_dir, state.conversation_id, 60)
-    assert refreshed.messages[-2]["content"] == "Verification complete — 1 ISBN change detected."
-    assert refreshed.messages[-1]["content"] == "Review or Save?"
+    assert refreshed.messages == pre_messages
+    assert all(
+        "Verification complete — 1 ISBN change detected." not in message.get("content", "")
+        for message in refreshed.messages
+    )
+    assert all("Review or Save?" not in message.get("content", "") for message in refreshed.messages)
 
 
 def test_execute_verification_appends_failure_message(tmp_path: Path, monkeypatch) -> None:

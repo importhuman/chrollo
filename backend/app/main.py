@@ -221,18 +221,6 @@ def _execute_verification(storage_key: str, books: list[Book], conversation_id: 
         else:
             enriched_books = books
         mark_verification_complete(storage_key, enriched_books, summary)
-        if user_id is not None:
-            summary_message = summary or "Verification complete."
-            _append_conversation_message(
-                user_id,
-                conversation_id,
-                {"role": "assistant", "content": summary_message},
-            )
-            _append_conversation_message(
-                user_id,
-                conversation_id,
-                {"role": "assistant", "content": "Review or Save?"},
-            )
     except Exception as exc:
         _log.exception("Draft verification failed", exc_info=exc)
         mark_verification_failed(storage_key, str(exc))

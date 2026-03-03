@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-03-03
+- [x] Gated pending drafts to non-empty draft_id, removed verification transcript prompts, and aligned verification start with trimmed ids; `make check` passing.
 - [x] Filtered tool-call messages out of the chat transcript and verified in the UI.
 - [x] Added App-level coverage to ensure manual add refreshes the unified library list.
 - [x] Assistant composer auto-resizes up to a 30vh cap, with Chrome DevTools UI verification.

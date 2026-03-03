@@ -696,7 +696,6 @@ describe('App', () => {
 
     // Check assistant response
     expect(await screen.findByText('books found')).toBeInTheDocument()
-    await screen.findByText(/Review or Save\?/i)
 
     // Check review actions appear only after verification finishes
     const reviewBtn = await screen.findByRole(
@@ -707,6 +706,106 @@ describe('App', () => {
     expect(reviewBtn).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Save to Library/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Cancel Draft/i })).toBeInTheDocument()
+  })
+
+  it('does not show review CTA when assistant returns books without a draft_id', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch((url) => {
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
+        if (url === '/api/assistant')
+          return Promise.resolve(
+            createResponse({
+              draft_id: '',
+              conversation_id: 'c-nodraft',
+              messages: [{ role: 'assistant', content: 'list books result' }],
+              books: [{ title: 'Existing Book', author: 'Author' }],
+            }),
+          )
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    await user.type(
+      await screen.findByPlaceholderText(/Ask a question or scan a shelf/i),
+      'list my books',
+    )
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('list books result')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Review & Save/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save to Library/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cancel Draft/i })).not.toBeInTheDocument()
+  })
+
+  it('does not start verification when draft_id is only whitespace', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch((url) => {
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
+        if (url === '/api/assistant')
+          return Promise.resolve(
+            createResponse({
+              draft_id: '   ',
+              conversation_id: 'c-space',
+              messages: [{ role: 'assistant', content: 'books found' }],
+              books: [{ title: 'Existing Book', author: 'Author' }],
+            }),
+          )
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    await user.type(await screen.findByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('books found')).toBeInTheDocument()
+    expect(screen.queryByText('Verifying details and fetching ISBNs…')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Review & Save/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save to Library/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cancel Draft/i })).not.toBeInTheDocument()
+  })
+
+  it('does not append review prompt text after verification completes', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch((url) => {
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
+        if (url === '/api/assistant')
+          return Promise.resolve(
+            createResponse({
+              draft_id: 'd1',
+              conversation_id: 'c1',
+              messages: [{ role: 'assistant', content: 'books found' }],
+              books: [{ title: 'New Book', author: 'New Author' }],
+            }),
+          )
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    await user.type(await screen.findByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
+    const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true })
+    fireEvent.change(fileInput)
+
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('books found')).toBeInTheDocument()
+    expect(screen.queryByText(/Review or Save\?/i)).not.toBeInTheDocument()
+
+    await screen.findByRole('button', { name: /Review & Save/i }, { timeout: 10000 })
+    expect(screen.queryByText(/Review or Save\?/i)).not.toBeInTheDocument()
   })
 
   it('renders attachment thumbnails before and after sending', async () => {
@@ -869,7 +968,7 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: /Review & Save/i })).not.toBeInTheDocument()
   })
 
-  it('displays verification progress and summary messages', async () => {
+  it('displays verification progress messages', async () => {
     const user = userEvent.setup()
     const verificationBooks = [
       {
@@ -931,7 +1030,6 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /send message/i }))
 
     expect(await screen.findByText('Verifying details and fetching ISBNs…')).toBeInTheDocument()
-    expect(await screen.findByText(/2 ISBNs verified Review or Save\?/)).toBeInTheDocument()
   })
 
   it('submits text-only prompts without uploads', async () => {
