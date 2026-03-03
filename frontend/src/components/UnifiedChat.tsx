@@ -174,11 +174,24 @@ export default function UnifiedChat({
 
     // Clear inputs immediately for better UX
     inputRef.current.value = ''
+    inputRef.current.style.height = ''
+    inputRef.current.style.overflowY = 'hidden'
     if (fileInputRef.current) fileInputRef.current.value = ''
     if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
       pendingAttachments.forEach((attachment) => URL.revokeObjectURL(attachment.url))
     }
     setPendingAttachments([])
+  }
+
+  const handleComposerInput = () => {
+    if (!inputRef.current) return
+    // Auto-resize the composer to show the latest lines, capped at 30vh.
+    const maxHeight = window.innerHeight * 0.3
+    inputRef.current.style.height = 'auto'
+    const nextHeight = Math.min(inputRef.current.scrollHeight, maxHeight)
+    inputRef.current.style.height = `${nextHeight}px`
+    inputRef.current.style.overflowY =
+      inputRef.current.scrollHeight > maxHeight ? 'auto' : 'hidden'
   }
 
   const messageContainerClass = `flex-1 w-full overflow-y-auto p-6 no-scrollbar ${messages.length > 0 ? 'space-y-8' : ''}`
@@ -398,7 +411,10 @@ export default function UnifiedChat({
               backgroundColor: 'var(--message-background)',
               borderColor: 'var(--border-strong)',
               color: 'var(--text-primary)',
+              maxHeight: '30vh',
+              overflowY: 'hidden',
             }}
+            onInput={handleComposerInput}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()

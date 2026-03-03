@@ -5,6 +5,9 @@
 
 ---
 
+## 📅 Log: 2026-03-03
+- [x] Assistant composer auto-resizes up to a 30vh cap, with Chrome DevTools UI verification.
+
 ## 📅 Log: 2026-03-01
 - [x] Updated README quick start steps and documented secure-cookie/password transport guidance.
 - [x] Updated pre-auth UI branding (single Chrollo headline + AI-powered tagline), removed login change-password action, and renamed signup email label; verified with `make test`.

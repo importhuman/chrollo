@@ -930,6 +930,36 @@ describe('App', () => {
     expect(formData.has('images')).toBe(false)
   })
 
+  it('auto-resizes the composer up to 30vh', async () => {
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    const originalInnerHeight = window.innerHeight
+    Object.defineProperty(window, 'innerHeight', { value: 1000, configurable: true })
+
+    renderApp()
+
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
+    Object.defineProperty(input, 'scrollHeight', { value: 500, configurable: true })
+
+    fireEvent.input(input, { target: { value: 'Hello there' } })
+
+    expect(input.style.height).toBe('300px')
+
+    Object.defineProperty(input, 'scrollHeight', { value: 120, configurable: true })
+    fireEvent.input(input, { target: { value: 'Hello there\nSecond line' } })
+
+    expect(input.style.height).toBe('120px')
+
+    Object.defineProperty(window, 'innerHeight', {
+      value: originalInnerHeight,
+      configurable: true,
+    })
+  })
+
   it('can edit and save books', async () => {
     const user = userEvent.setup()
     let persistedBooks: DetectedBook[] = []
