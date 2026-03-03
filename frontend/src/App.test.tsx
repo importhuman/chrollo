@@ -395,6 +395,46 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /delete selected \(1\)/i })).toBeInTheDocument()
   })
 
+  it('refreshes the library after adding a manual book in unified view', async () => {
+    const user = userEvent.setup()
+    let books: DetectedBook[] = []
+
+    const fetchStub = stubAuthAwareFetch((url, init) => {
+      if (url === '/api/books' && init?.method === 'POST') {
+        const payload = typeof init.body === 'string' ? JSON.parse(init.body) : {}
+        const newBook = {
+          id: 999,
+          title: payload.title,
+          author: payload.author,
+          metadata: { reading_status: null, tags: [], genres: [] },
+        }
+        books = [newBook]
+        return Promise.resolve(createResponse(newBook))
+      }
+      if (url === '/api/books') {
+        return Promise.resolve(createResponse(books))
+      }
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    await screen.findByRole('heading', { name: /library/i })
+    await user.click(screen.getByRole('button', { name: /edit library/i }))
+    await user.click(screen.getByRole('button', { name: /add book/i }))
+
+    await user.type(screen.getByLabelText(/title \*/i), 'Manual Entry')
+    const addButtons = screen.getAllByRole('button', { name: /add book/i })
+    const modalSubmit = addButtons.find((button) => /add book/i.test(button.textContent ?? ''))
+    if (!modalSubmit) {
+      throw new Error('Expected modal submit button for Add Book')
+    }
+    await user.click(modalSubmit)
+
+    expect(await screen.findByDisplayValue('Manual Entry')).toBeInTheDocument()
+  })
+
   it('clears selection and refreshes the list after bulk delete', async () => {
     const user = userEvent.setup()
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
