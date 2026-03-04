@@ -80,6 +80,14 @@ const normalizeMessages = (messages: AssistantMessage[] = []) =>
       attachments: normalizeAttachments(message.attachments),
     }))
 
+const shouldRefreshLibrary = (toolLogs: AssistantToolLog[] = []) =>
+  // Assistant tool logs are the only signal that a server-side mutation
+  // happened outside the library UI. Refresh the library when we see
+  // mutating tools so the unified view reflects deletes/updates immediately.
+  toolLogs.some(
+    (log) => log.tool === 'add_books' || log.tool === 'update_books' || log.tool === 'delete_books',
+  )
+
 const buildOptimisticAttachments = (files: File[]): AssistantAttachment[] => {
   // We create temporary object URLs so the optimistic user message can render
   // image previews immediately while the backend processes the scan request.
@@ -379,7 +387,12 @@ export default function useAssistantSession({
         }
 
         setAssistantMessages(normalizeMessages(payload.messages ?? []))
-        setAssistantToolLogs(payload.tool_logs ?? [])
+        const toolLogs = payload.tool_logs ?? []
+        setAssistantToolLogs(toolLogs)
+
+        if (isAuthenticated && shouldRefreshLibrary(toolLogs)) {
+          await reloadBooks()
+        }
 
         if (optimisticPreviewUrlsRef.current.length > 0 && typeof URL !== 'undefined') {
           optimisticPreviewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
@@ -409,7 +422,7 @@ export default function useAssistantSession({
         setIsScanning(false)
       }
     },
-    [selectedConversationId, startVerification],
+    [isAuthenticated, reloadBooks, selectedConversationId, startVerification],
   )
 
   const handleSaveDraft = useCallback(

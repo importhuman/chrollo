@@ -808,6 +808,80 @@ describe('App', () => {
     expect(screen.queryByText(/Review or Save\?/i)).not.toBeInTheDocument()
   })
 
+  it('refreshes the library after assistant-driven deletes', async () => {
+    const user = userEvent.setup()
+    let books: BookRow[] = [
+      {
+        id: 301,
+        title: 'Duplicate Book',
+        author: 'Author One',
+        metadata: { reading_status: null, tags: [], genres: [] },
+      },
+      {
+        id: 302,
+        title: 'Duplicate Book',
+        author: 'Author One',
+        metadata: { reading_status: null, tags: [], genres: [] },
+      },
+    ]
+
+    const assistantResponse = {
+      draft_id: '',
+      conversation_id: 'delete-1',
+      messages: [
+        { role: 'user', content: 'Delete one copy' },
+        { role: 'assistant', content: 'Deleted 1 copy.' },
+      ],
+      books: [],
+      tool_logs: [
+        {
+          tool: 'delete_books',
+          image: null,
+          books: [{ title: 'Duplicate Book', author: 'Author One' }],
+          raw_response: '{"status":"ok"}',
+        },
+      ],
+    }
+
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') {
+        return Promise.resolve(createResponse(books))
+      }
+      if (url === '/api/assistant') {
+        // Simulate the backend deleting a book before returning tool logs.
+        books = books.slice(0, 1)
+        return Promise.resolve(createResponse(assistantResponse))
+      }
+      if (url === '/api/conversations') {
+        return Promise.resolve(createResponse([]))
+      }
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    // Ensure the unified view is active so the library pane renders.
+    localStorage.setItem('chrollo-view-mode', 'unified')
+
+    renderApp()
+
+    // Wait for the library list to hydrate so we can see both copies.
+    await screen.findByRole('heading', { name: /library/i })
+    expect(await screen.findAllByText('Duplicate Book')).toHaveLength(2)
+
+    // Send the assistant prompt that triggers a delete tool call.
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
+    await user.type(input, 'Delete one copy')
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    // Confirm the assistant response renders so we know the tool logs arrived.
+    expect(await screen.findByText('Deleted 1 copy.')).toBeInTheDocument()
+
+    // The library should refresh after assistant-driven deletes and show one copy.
+    await waitFor(() => {
+      expect(screen.getAllByText('Duplicate Book')).toHaveLength(1)
+    })
+  })
+
   it('renders attachment thumbnails before and after sending', async () => {
     const user = userEvent.setup()
     const createObjectURL = vi.fn(() => 'blob:preview')
