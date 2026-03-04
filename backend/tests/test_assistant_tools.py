@@ -4,6 +4,8 @@ from contextlib import closing
 from pathlib import Path
 
 from backend.app import config
+from backend.app.services import enrichment
+from backend.app.services import tools as tools_service
 from backend.app.services.tools import dispatch_tool
 
 
@@ -83,6 +85,68 @@ def test_dispatch_add_books_creates_single(tmp_path, monkeypatch):
     assert metadata["tags"] == ["sci-fi"]
     assert row[5] == 1
     assert image_row[0] == "assistant://manual"
+
+
+def test_dispatch_add_books_queues_cover_fetches(tmp_path, monkeypatch):
+    _init_db(tmp_path, monkeypatch)
+    covers_dir = tmp_path / "covers"
+    monkeypatch.setenv("COVERS_DIR", str(covers_dir))
+
+    calls = []
+
+    def fake_run_fetch_cover_sync(isbn, covers_dir):
+        calls.append((isbn, covers_dir))
+
+    class _ImmediateThread:
+        def __init__(self, *, target, args=(), daemon=None):
+            self._target = target
+            self._args = args
+            self._daemon = daemon
+
+        def start(self):
+            self._target(*self._args)
+
+    monkeypatch.setattr(tools_service, "run_fetch_cover_sync", fake_run_fetch_cover_sync)
+    monkeypatch.setattr(tools_service.threading, "Thread", _ImmediateThread)
+
+    dispatch_tool(
+        "add_books",
+        {
+            "books": [
+                {
+                    "title": "Dune",
+                    "author": "Frank Herbert",
+                    "isbn": "9780441172719",
+                }
+            ]
+        },
+        user_id=1,
+    )
+
+    assert calls == [("9780441172719", str(covers_dir))]
+
+
+def test_dispatch_add_books_attempts_enrichment(tmp_path, monkeypatch):
+    _init_db(tmp_path, monkeypatch)
+
+    def fake_enrich_book(title, author):
+        return enrichment.EnrichmentResult(
+            title=title,
+            author=author or "",
+            isbn="9780141182530",
+            confidence=0.9,
+        )
+
+    monkeypatch.setattr(tools_service, "run_fetch_cover_sync", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(enrichment, "enrich_book", fake_enrich_book)
+
+    result = dispatch_tool(
+        "add_books",
+        {"books": [{"title": "1984", "author": "George Orwell"}]},
+        user_id=1,
+    )
+
+    assert result.books[0].isbn == "9780141182530"
 
 
 def test_dispatch_add_books_creates_multiple(tmp_path, monkeypatch):

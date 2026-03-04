@@ -70,11 +70,23 @@ const normalizeAttachments = (value: unknown): AssistantAttachment[] => {
 }
 
 const normalizeMessages = (messages: AssistantMessage[] = []) =>
-  messages.map((message) => ({
-    ...message,
-    id: message.id ?? createClientId(),
-    attachments: normalizeAttachments(message.attachments),
-  }))
+  // The backend persists tool-call transcripts alongside user/assistant messages.
+  // Filter those out here so the chat UI only renders user-visible turns.
+  messages
+    .filter((message) => message.role === 'user' || message.role === 'assistant')
+    .map((message) => ({
+      ...message,
+      id: message.id ?? createClientId(),
+      attachments: normalizeAttachments(message.attachments),
+    }))
+
+const shouldRefreshLibrary = (toolLogs: AssistantToolLog[] = []) =>
+  // Assistant tool logs are the only signal that a server-side mutation
+  // happened outside the library UI. Refresh the library when we see
+  // mutating tools so the unified view reflects deletes/updates immediately.
+  toolLogs.some(
+    (log) => log.tool === 'add_books' || log.tool === 'update_books' || log.tool === 'delete_books',
+  )
 
 const buildOptimisticAttachments = (files: File[]): AssistantAttachment[] => {
   // We create temporary object URLs so the optimistic user message can render
@@ -284,9 +296,9 @@ export default function useAssistantSession({
                   : current.books
                 return { ...current, books: updatedBooks, isVerified: true }
               })
-              appendAssistantMessage(
-                `${payload.summary ?? 'Verification complete.'} Review or Save?`,
-              )
+              // Do not append a "Review or Save?" transcript message after verification.
+              // The CTA buttons are the single prompt so the chat history stays clean and
+              // we avoid repeating a hardcoded phrase in the conversation transcript.
               verificationRef.current = null
               return
             }
@@ -352,9 +364,19 @@ export default function useAssistantSession({
         const payload = (await response.json()) as AssistantResponse
         const books = normalizeBooks(payload.books ?? [])
 
-        if (books.length > 0) {
+        const draftId = typeof payload.draft_id === 'string' ? payload.draft_id.trim() : ''
+        const hasDraftId = draftId.length > 0
+
+        if (hasDraftId && books.length > 0) {
+          // Only set a pending draft when the backend created a real draft id for the scan.
+          // List_books or other assistant replies can include books without drafts, and we
+          // should not show Review & Save CTAs for those non-draft responses.
+          // Normalize the draft id once and reuse it for both draft state and
+          // verification polling so whitespace-only ids never trigger draft UI.
+          // This keeps the pending draft CTA and the verification poll in sync
+          // and avoids polling with an invalid draft id that would never resolve.
           setPendingDraft({
-            draftId: payload.draft_id,
+            draftId,
             books,
             originalBooks: books.map((book) => ({ ...book })),
             isVerified: false,
@@ -365,7 +387,12 @@ export default function useAssistantSession({
         }
 
         setAssistantMessages(normalizeMessages(payload.messages ?? []))
-        setAssistantToolLogs(payload.tool_logs ?? [])
+        const toolLogs = payload.tool_logs ?? []
+        setAssistantToolLogs(toolLogs)
+
+        if (isAuthenticated && shouldRefreshLibrary(toolLogs)) {
+          await reloadBooks()
+        }
 
         if (optimisticPreviewUrlsRef.current.length > 0 && typeof URL !== 'undefined') {
           optimisticPreviewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
@@ -373,8 +400,8 @@ export default function useAssistantSession({
         }
 
         const hasDraftBooks = Array.isArray(payload.books) && payload.books.length > 0
-        if (payload.draft_id && hasDraftBooks) {
-          startVerification(payload.draft_id, payload.conversation_id)
+        if (hasDraftId && hasDraftBooks) {
+          startVerification(draftId, payload.conversation_id)
         } else if (verificationRef.current) {
           verificationRef.current = null
         }
@@ -395,7 +422,7 @@ export default function useAssistantSession({
         setIsScanning(false)
       }
     },
-    [selectedConversationId, startVerification],
+    [isAuthenticated, reloadBooks, selectedConversationId, startVerification],
   )
 
   const handleSaveDraft = useCallback(

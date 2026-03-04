@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from dataclasses import dataclass
 from typing import Callable
 
@@ -13,7 +14,9 @@ from backend.app.database import (
     soft_delete_books_by_ids,
 )
 from backend.app.schemas import Book
+from backend.app.services import enrichment
 from backend.app.services import metadata as metadata_service
+from backend.app.services.enrichment import run_fetch_cover_sync
 from backend.app.services.library import _row_to_book
 from backend.app.services.library import get_book as library_get_book
 from backend.app.services.library import update_book as library_update_book
@@ -226,6 +229,9 @@ def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
             return ToolExecution(tool="add_books", books=[], payload={"status": "invalid"})
         author = entry.get("author") if isinstance(entry.get("author"), str) else None
         isbn = entry.get("isbn") if isinstance(entry.get("isbn"), str) else None
+        if not isbn:
+            enrichment_result = enrichment.enrich_book(title, author)
+            isbn = enrichment_result.isbn or isbn
         notes = entry.get("notes") if isinstance(entry.get("notes"), str) else None
         metadata_payload = entry.get("metadata")
         metadata = metadata_payload if isinstance(metadata_payload, dict) else {}
@@ -248,6 +254,15 @@ def _add_books(payload: dict[str, object], user_id: int) -> ToolExecution:
         rows = list_books_by_detection(conn, detection_id, user_id=user_id)
 
     books = [_row_to_book(row) for row in rows]
+    for isbn in [book.isbn for book in books_to_insert]:
+        if not isbn:
+            continue
+        thread = threading.Thread(
+            target=run_fetch_cover_sync,
+            args=(isbn, config.get_covers_dir()),
+            daemon=True,
+        )
+        thread.start()
     return ToolExecution(
         tool="add_books",
         books=books,

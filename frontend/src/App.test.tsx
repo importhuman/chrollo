@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ThemeProvider } from './theme'
+import type { BookRow } from './api'
 import type { DetectedBook } from './types'
 import { resetConversationSummariesCacheForTests } from './hooks/useAssistantSession'
 
@@ -395,6 +396,46 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /delete selected \(1\)/i })).toBeInTheDocument()
   })
 
+  it('refreshes the library after adding a manual book in unified view', async () => {
+    const user = userEvent.setup()
+    let books: BookRow[] = []
+
+    const fetchStub = stubAuthAwareFetch((url, init) => {
+      if (url === '/api/books' && init?.method === 'POST') {
+        const payload = typeof init.body === 'string' ? JSON.parse(init.body) : {}
+        const newBook = {
+          id: 999,
+          title: payload.title,
+          author: payload.author,
+          metadata: { reading_status: null, tags: [], genres: [] },
+        }
+        books = [newBook]
+        return Promise.resolve(createResponse(newBook))
+      }
+      if (url === '/api/books') {
+        return Promise.resolve(createResponse(books))
+      }
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    await screen.findByRole('heading', { name: /library/i })
+    await user.click(screen.getByRole('button', { name: /edit library/i }))
+    await user.click(screen.getByRole('button', { name: /add book/i }))
+
+    await user.type(screen.getByLabelText(/title \*/i), 'Manual Entry')
+    const addButtons = screen.getAllByRole('button', { name: /add book/i })
+    const modalSubmit = addButtons.find((button) => /add book/i.test(button.textContent ?? ''))
+    if (!modalSubmit) {
+      throw new Error('Expected modal submit button for Add Book')
+    }
+    await user.click(modalSubmit)
+
+    expect(await screen.findByDisplayValue('Manual Entry')).toBeInTheDocument()
+  })
+
   it('clears selection and refreshes the list after bulk delete', async () => {
     const user = userEvent.setup()
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -655,7 +696,6 @@ describe('App', () => {
 
     // Check assistant response
     expect(await screen.findByText('books found')).toBeInTheDocument()
-    await screen.findByText(/Review or Save\?/i)
 
     // Check review actions appear only after verification finishes
     const reviewBtn = await screen.findByRole(
@@ -666,6 +706,180 @@ describe('App', () => {
     expect(reviewBtn).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Save to Library/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Cancel Draft/i })).toBeInTheDocument()
+  })
+
+  it('does not show review CTA when assistant returns books without a draft_id', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch((url) => {
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
+        if (url === '/api/assistant')
+          return Promise.resolve(
+            createResponse({
+              draft_id: '',
+              conversation_id: 'c-nodraft',
+              messages: [{ role: 'assistant', content: 'list books result' }],
+              books: [{ title: 'Existing Book', author: 'Author' }],
+            }),
+          )
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    await user.type(
+      await screen.findByPlaceholderText(/Ask a question or scan a shelf/i),
+      'list my books',
+    )
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('list books result')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Review & Save/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save to Library/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cancel Draft/i })).not.toBeInTheDocument()
+  })
+
+  it('does not start verification when draft_id is only whitespace', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch((url) => {
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
+        if (url === '/api/assistant')
+          return Promise.resolve(
+            createResponse({
+              draft_id: '   ',
+              conversation_id: 'c-space',
+              messages: [{ role: 'assistant', content: 'books found' }],
+              books: [{ title: 'Existing Book', author: 'Author' }],
+            }),
+          )
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    await user.type(await screen.findByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('books found')).toBeInTheDocument()
+    expect(screen.queryByText('Verifying details and fetching ISBNs…')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Review & Save/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save to Library/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cancel Draft/i })).not.toBeInTheDocument()
+  })
+
+  it('does not append review prompt text after verification completes', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      stubAuthAwareFetch((url) => {
+        if (url === '/api/books') return Promise.resolve(createResponse([]))
+        if (url === '/api/assistant')
+          return Promise.resolve(
+            createResponse({
+              draft_id: 'd1',
+              conversation_id: 'c1',
+              messages: [{ role: 'assistant', content: 'books found' }],
+              books: [{ title: 'New Book', author: 'New Author' }],
+            }),
+          )
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    await user.type(await screen.findByPlaceholderText(/Ask a question or scan a shelf/i), 'scan')
+    const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const fileInput = screen.getByLabelText(/Attach images/i)
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true })
+    fireEvent.change(fileInput)
+
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('books found')).toBeInTheDocument()
+    expect(screen.queryByText(/Review or Save\?/i)).not.toBeInTheDocument()
+
+    await screen.findByRole('button', { name: /Review & Save/i }, { timeout: 10000 })
+    expect(screen.queryByText(/Review or Save\?/i)).not.toBeInTheDocument()
+  })
+
+  it('refreshes the library after assistant-driven deletes', async () => {
+    const user = userEvent.setup()
+    let books: BookRow[] = [
+      {
+        id: 301,
+        title: 'Duplicate Book',
+        author: 'Author One',
+        metadata: { reading_status: null, tags: [], genres: [] },
+      },
+      {
+        id: 302,
+        title: 'Duplicate Book',
+        author: 'Author One',
+        metadata: { reading_status: null, tags: [], genres: [] },
+      },
+    ]
+
+    const assistantResponse = {
+      draft_id: '',
+      conversation_id: 'delete-1',
+      messages: [
+        { role: 'user', content: 'Delete one copy' },
+        { role: 'assistant', content: 'Deleted 1 copy.' },
+      ],
+      books: [],
+      tool_logs: [
+        {
+          tool: 'delete_books',
+          image: null,
+          books: [{ title: 'Duplicate Book', author: 'Author One' }],
+          raw_response: '{"status":"ok"}',
+        },
+      ],
+    }
+
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') {
+        return Promise.resolve(createResponse(books))
+      }
+      if (url === '/api/assistant') {
+        // Simulate the backend deleting a book before returning tool logs.
+        books = books.slice(0, 1)
+        return Promise.resolve(createResponse(assistantResponse))
+      }
+      if (url === '/api/conversations') {
+        return Promise.resolve(createResponse([]))
+      }
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    // Ensure the unified view is active so the library pane renders.
+    localStorage.setItem('chrollo-view-mode', 'unified')
+
+    renderApp()
+
+    // Wait for the library list to hydrate so we can see both copies.
+    await screen.findByRole('heading', { name: /library/i })
+    expect(await screen.findAllByText('Duplicate Book')).toHaveLength(2)
+
+    // Send the assistant prompt that triggers a delete tool call.
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
+    await user.type(input, 'Delete one copy')
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    // Confirm the assistant response renders so we know the tool logs arrived.
+    expect(await screen.findByText('Deleted 1 copy.')).toBeInTheDocument()
+
+    // The library should refresh after assistant-driven deletes and show one copy.
+    await waitFor(() => {
+      expect(screen.getAllByText('Duplicate Book')).toHaveLength(1)
+    })
   })
 
   it('renders attachment thumbnails before and after sending', async () => {
@@ -828,7 +1042,7 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: /Review & Save/i })).not.toBeInTheDocument()
   })
 
-  it('displays verification progress and summary messages', async () => {
+  it('displays verification progress messages', async () => {
     const user = userEvent.setup()
     const verificationBooks = [
       {
@@ -890,7 +1104,6 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /send message/i }))
 
     expect(await screen.findByText('Verifying details and fetching ISBNs…')).toBeInTheDocument()
-    expect(await screen.findByText(/2 ISBNs verified Review or Save\?/)).toBeInTheDocument()
   })
 
   it('submits text-only prompts without uploads', async () => {
@@ -928,6 +1141,69 @@ describe('App', () => {
     const formData = assistantCall![1].body as FormData
     expect(formData.get('message')).toBe('Hello world')
     expect(formData.has('images')).toBe(false)
+  })
+
+  it('hides tool log messages from the chat transcript', async () => {
+    const user = userEvent.setup()
+    const assistantResponse = {
+      draft_id: '',
+      conversation_id: 'tool-logs-hidden',
+      messages: [
+        { role: 'user', content: 'Show library' },
+        { role: 'tool', content: '{"tool":"list_books","books":[]}' },
+        { role: 'assistant', content: 'Here is your library.' },
+      ],
+      books: [],
+      tool_logs: [{ tool: 'list_books', image: null, books: [], raw_response: '{}' }],
+    }
+
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      if (url === '/api/assistant') return Promise.resolve(createResponse(assistantResponse))
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    await user.type(
+      await screen.findByPlaceholderText(/Ask a question or scan a shelf/i),
+      'Show library',
+    )
+    await user.click(screen.getByRole('button', { name: /send message/i }))
+
+    expect(await screen.findByText('Here is your library.')).toBeInTheDocument()
+    expect(screen.queryByText('{"tool":"list_books","books":[]}')).not.toBeInTheDocument()
+  })
+
+  it('auto-resizes the composer up to 30vh', async () => {
+    const fetchStub = stubAuthAwareFetch((url) => {
+      if (url === '/api/books') return Promise.resolve(createResponse([]))
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    const originalInnerHeight = window.innerHeight
+    Object.defineProperty(window, 'innerHeight', { value: 1000, configurable: true })
+
+    renderApp()
+
+    const input = await screen.findByPlaceholderText(/Ask a question or scan a shelf/i)
+    Object.defineProperty(input, 'scrollHeight', { value: 500, configurable: true })
+
+    fireEvent.input(input, { target: { value: 'Hello there' } })
+
+    expect(input.style.height).toBe('300px')
+
+    Object.defineProperty(input, 'scrollHeight', { value: 120, configurable: true })
+    fireEvent.input(input, { target: { value: 'Hello there\nSecond line' } })
+
+    expect(input.style.height).toBe('120px')
+
+    Object.defineProperty(window, 'innerHeight', {
+      value: originalInnerHeight,
+      configurable: true,
+    })
   })
 
   it('can edit and save books', async () => {

@@ -104,3 +104,8 @@ Dev mode also integrates the [Agentation UI](https://agentation.dev/) for page r
 - Email delivery, password reset UX, and richer assistant tools remain unfinished.
 - Filter/sort in library are non-functional currently.
 - Password reset/change APIs present but not integrated.
+
+## Models tested for image detection
+
+- gemini/gemini-3-flash-preview
+- qwen3-vl:235b-cloud (via ollama)

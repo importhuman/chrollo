@@ -106,5 +106,6 @@ def test_draft_verification_endpoints(api_client, monkeypatch) -> None:
     transcript = json.loads(conversation_file.read_text(encoding="utf-8"))
     messages = transcript.get("messages", [])
     assert any("detect_books tool detected" in message.get("content", "") for message in messages)
-    assert messages[-2]["content"] == "2 ISBN matches"
-    assert messages[-1]["content"] == "Review or Save?"
+    assert messages[-1]["content"] == "Verifying details and fetching ISBNs…"
+    assert all("2 ISBN matches" not in message.get("content", "") for message in messages)
+    assert all("Review or Save?" not in message.get("content", "") for message in messages)

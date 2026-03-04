@@ -90,6 +90,7 @@ from backend.app.services.enrichment import (
     mark_verification_complete,
     mark_verification_failed,
     mark_verification_pending,
+    run_fetch_cover_sync,
 )
 from backend.app.services.library import (
     delete_book as library_delete_book,
@@ -221,18 +222,6 @@ def _execute_verification(storage_key: str, books: list[Book], conversation_id: 
         else:
             enriched_books = books
         mark_verification_complete(storage_key, enriched_books, summary)
-        if user_id is not None:
-            summary_message = summary or "Verification complete."
-            _append_conversation_message(
-                user_id,
-                conversation_id,
-                {"role": "assistant", "content": summary_message},
-            )
-            _append_conversation_message(
-                user_id,
-                conversation_id,
-                {"role": "assistant", "content": "Review or Save?"},
-            )
     except Exception as exc:
         _log.exception("Draft verification failed", exc_info=exc)
         mark_verification_failed(storage_key, str(exc))
@@ -463,6 +452,7 @@ def create_app() -> FastAPI:
     @app.post("/api/books", response_model=Book, status_code=201)
     def create_book(
         request: CreateBookRequest,
+        background_tasks: BackgroundTasks,
         user: AuthenticatedUser = REQUIRE_USER_DEP,
     ) -> Book:
         # Create book via persistence service
@@ -479,6 +469,8 @@ def create_app() -> FastAPI:
         )
         result = DetectionResult(books=[book])
         created = persist_book(result.books[0], user.user_id)
+        if created.isbn:
+            background_tasks.add_task(run_fetch_cover_sync, created.isbn, config.get_covers_dir())
         return created
 
     @app.get("/api/metadata/vocabulary", response_model=MetadataVocabularyResponse)
