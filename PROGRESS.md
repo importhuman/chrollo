@@ -6,6 +6,7 @@
 ---
 
 ## 📅 Log: 2026-03-04
+- [x] Add pillow as dependency to support Qwen models for image processing.
 - [x] Refreshed unified library after assistant-driven CRUD tool logs, with App test coverage and `make check` verification.
 
 ## 📅 Log: 2026-03-03
