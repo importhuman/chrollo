@@ -2,13 +2,17 @@
 
 Chrollo is a local-first library organizer with a friendly AI assistant — built to turn messy shelves into a clean, searchable catalog.
 
-## What it does ✅
+![Demo](/static/chrollo-demo-readme.gif)
+
+## Features ✅
 
 - 📸 Scan library images to detect books, including from spines!
-- 🧠 Auto-detect ISBNs when possible
+- 📚 Use Open Library to verify details and fetch ISBNs/covers
 - 📝 Review draft results before saving
 - 🧹 Bulk edit metadata like status, tags, and genres
 - 💬 Chat with the assistant about your library and updates
+- 🔌 Stay model-agnostic via LiteLLM
+- ☁️ Switch between cloud or local models via env vars
 
 ## Quick start 🚀
 
@@ -53,7 +57,7 @@ The backend is the source of truth for auth mode and the frontend reads it from 
 See `.env.example` for the full list. Common knobs:
 
 - `LLM_API_KEY` (required unless `LOCAL_LLM_URL` is set)
-- `LOCAL_LLM_URL` (optional; set to use a local LLM instead of `LLM_API_KEY`)
+- `LOCAL_LLM_URL` (optional; set to use a local LLM instead of `LLM_API_KEY`. If set, ignores `LLM_API_KEY`.)
 - `PASSWORD_PEPPER` (required when `AUTH_MODE=enabled`)
 - `AUTH_MODE` (optional; `disabled` or `enabled`, defaults to `disabled`)
 - `AUTH_VERIFICATION_REQUIRED` (optional; `true` or `false`, defaults to `false`)
