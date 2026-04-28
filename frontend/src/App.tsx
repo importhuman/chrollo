@@ -158,6 +158,14 @@ function App() {
     setAuthError(null)
   }, [])
 
+  const sanitizeAuthFeedback = useCallback((message: string | undefined, fallback: string) => {
+    if (!message) return fallback
+    if (/\buser\s+\d+\b/i.test(message)) {
+      return fallback
+    }
+    return message
+  }, [])
+
   useEffect(() => {
     resetAuthFeedback()
   }, [currentPath, resetAuthFeedback])
@@ -175,18 +183,18 @@ function App() {
     async (payload: { email: string; password: string }) => {
       const result = await submitAuthForm(() => auth.login(payload))
       if (result.status === 'authenticated') {
-        setAuthMessage(result.message ?? 'Signed in successfully')
+        setAuthMessage(sanitizeAuthFeedback(result.message, 'Signed in successfully'))
         setAuthError(null)
         navigate('/')
         return
       }
       if (result.status === 'invalid_credentials') {
-        setAuthError(result.message ?? 'Invalid credentials')
+        setAuthError(sanitizeAuthFeedback(result.message, 'Invalid credentials'))
         return
       }
-      setAuthMessage(result.message ?? 'Unable to sign in')
+      setAuthMessage(sanitizeAuthFeedback(result.message, 'Unable to sign in'))
     },
-    [auth, navigate, submitAuthForm],
+    [auth, navigate, sanitizeAuthFeedback, submitAuthForm],
   )
 
   const handleSignup = useCallback(

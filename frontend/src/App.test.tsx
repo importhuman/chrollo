@@ -157,6 +157,41 @@ describe('App', () => {
     expect(await screen.findByLabelText('Email Address')).toBeInTheDocument()
   })
 
+  it('does not show raw internal identifiers in login feedback', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, init) => {
+        if (url === '/api/config') {
+          return Promise.resolve(
+            createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+          )
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        if (url === '/api/auth/login' && init?.method === 'POST') {
+          return Promise.resolve(
+            createResponse({
+              status: 'max_sessions',
+              message: 'User 2 already has 4 active sessions',
+            }),
+          )
+        }
+        return Promise.resolve(createResponse({}))
+      }),
+    )
+
+    renderApp()
+
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Email address'), 'abc@xyz.com')
+    await user.type(screen.getByLabelText('Password'), '12345678')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    await screen.findByText('Unable to sign in')
+    expect(screen.queryByText('User 2 already has 4 active sessions')).not.toBeInTheDocument()
+  })
+
   it('shows the agentation toolbar on auth screens in dev mode', async () => {
     vi.stubGlobal(
       'fetch',

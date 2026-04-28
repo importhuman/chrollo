@@ -67,7 +67,6 @@ from backend.app.services.auth_helpers import (
     _consume_revoke_token,
     _future_iso,
     _set_session_cookie,
-    _store_revoke_token,
     _token_expired,
 )
 from backend.app.services.conversations import (
@@ -830,15 +829,13 @@ def create_app() -> FastAPI:
 
             token = auth_service.generate_token()
             expires_at = _future_iso(config.get_session_ttl_seconds())
-            try:
-                users.create_session(conn, user_id=user["id"], token=token, expires_at=expires_at)
-            except users.SessionLimitError as exc:
-                revoke_token = _store_revoke_token(user["id"])
-                return AuthStatusResponse(
-                    status="max_sessions",
-                    message=str(exc),
-                    revoke_token=revoke_token,
-                )
+            users.create_session(
+                conn,
+                user_id=user["id"],
+                token=token,
+                expires_at=expires_at,
+                evict_oldest=True,
+            )
 
         _set_session_cookie(response, token)
         return AuthStatusResponse(status="authenticated", message="Logged in")
