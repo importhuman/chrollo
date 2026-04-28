@@ -88,6 +88,35 @@ def _create_book(client, payload: dict) -> dict:
     return response.json()
 
 
+def _session_rows_for_user(db_path: Path, user_id: int) -> list[sqlite3.Row]:
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        return conn.execute(
+            "SELECT session_token, created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at ASC",
+            (user_id,),
+        ).fetchall()
+
+
+def _session_count_for_user(db_path: Path, user_id: int) -> int:
+    with closing(sqlite3.connect(db_path)) as conn:
+        return conn.execute("SELECT COUNT(*) FROM sessions WHERE user_id = ?", (user_id,)).fetchone()[0]
+
+
+def _login_and_assert(client: TestClient, *, email: str, password: str, expected_status: str):
+    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200
+    assert response.json()["status"] == expected_status
+    return response
+
+
+def _insert_sessions(db_path: Path, *, user_id: int, rows: list[dict[str, str]]) -> None:
+    with database.connect(str(db_path)) as conn:
+        conn.executemany(
+            "INSERT INTO sessions (user_id, session_token, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            [(user_id, row["token"], row["expires_at"], row["created_at"]) for row in rows],
+        )
+
+
 def test_get_config_returns_auth_mode(api_client, monkeypatch):
     client, _, _, _ = api_client
     monkeypatch.setattr(config, "get_auth_mode", lambda: "disabled")
@@ -752,6 +781,51 @@ def test_login_sets_cookie_after_verification(api_client):
     assert login_response.cookies.get("chrollo_session")
 
 
+def test_login_below_cap_succeeds_without_identifier_leakage(api_client):
+    client, db_path, _, _ = api_client
+    email, password, _ = _create_and_verify_account(client)
+    assert client.post("/api/auth/logout").status_code == 200
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+
+    now = datetime.now(timezone.utc)
+    _insert_sessions(
+        db_path,
+        user_id=user_id,
+        rows=[
+            {
+                "token": "expired-seeded",
+                "created_at": (now - timedelta(hours=4)).isoformat(),
+                "expires_at": (now - timedelta(minutes=10)).isoformat(),
+            },
+            {
+                "token": "active-seeded-1",
+                "created_at": (now - timedelta(hours=3)).isoformat(),
+                "expires_at": (now + timedelta(hours=1)).isoformat(),
+            },
+            {
+                "token": "active-seeded-2",
+                "created_at": (now - timedelta(hours=2)).isoformat(),
+                "expires_at": (now + timedelta(hours=2)).isoformat(),
+            },
+        ],
+    )
+
+    response = _login_and_assert(client, email=email, password=password, expected_status="authenticated")
+    payload = response.json()
+    active_rows = _session_rows_for_user(db_path, user_id)
+    active_tokens = [row["session_token"] for row in active_rows if datetime.fromisoformat(row["expires_at"]) >= now]
+
+    assert response.cookies.get("chrollo_session")
+    assert "revoke_token" not in payload
+    assert payload["status"] == "authenticated"
+    assert str(user_id) not in response.text
+    assert "max_sessions" not in response.text
+    assert active_tokens[:2] == ["active-seeded-1", "active-seeded-2"]
+    assert len(active_tokens) == 3
+    assert any(row["session_token"] == "expired-seeded" for row in active_rows)
+
+
 def test_logout_invalidates_cached_session(api_client):
     client, _, _, _ = api_client
     email, password, _ = _create_and_verify_account(client)
@@ -771,24 +845,111 @@ def test_logout_invalidates_cached_session(api_client):
     assert stale_response.status_code == 401
 
 
-def test_session_limit_returns_revoke_token(api_client):
-    client, _, _, _ = api_client
+def test_login_at_cap_evicts_oldest_session_in_one_request(api_client):
+    client, db_path, _, _ = api_client
     email, password, _ = _create_and_verify_account(client)
+    assert client.post("/api/auth/logout").status_code == 200
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
 
-    for _ in range(3):
-        client.post("/api/auth/login", json={"email": email, "password": password})
+    now = datetime.now(timezone.utc)
+    _insert_sessions(
+        db_path,
+        user_id=user_id,
+        rows=[
+            {
+                "token": f"active-seeded-{index}",
+                "created_at": (now - timedelta(hours=4 - index)).isoformat(),
+                "expires_at": (now + timedelta(hours=2)).isoformat(),
+            }
+            for index in range(4)
+        ],
+    )
 
-    limit_response = client.post("/api/auth/login", json={"email": email, "password": password})
-    data = limit_response.json()
-    assert data["status"] == "max_sessions"
-    assert data.get("revoke_token")
+    response = _login_and_assert(client, email=email, password=password, expected_status="authenticated")
+    payload = response.json()
+    session_rows = _session_rows_for_user(db_path, user_id)
+    session_tokens = [row["session_token"] for row in session_rows]
 
-    revoke_response = client.post("/api/auth/sessions/revoke-oldest", json={"revoke_token": data["revoke_token"]})
-    assert revoke_response.status_code == 200
-    assert revoke_response.json()["status"] == "verified"
+    assert response.cookies.get("chrollo_session")
+    assert payload == {
+        "status": "authenticated",
+        "message": "Logged in",
+        "verification_token": None,
+        "verification_url": None,
+        "reset_token": None,
+        "reset_url": None,
+    }
+    assert "active-seeded-0" not in session_tokens
+    assert session_tokens[:3] == ["active-seeded-1", "active-seeded-2", "active-seeded-3"]
+    assert len(session_tokens) == 4
+    assert response.cookies.get("chrollo_session") in session_tokens
+    assert "max_sessions" not in response.text
+    assert "revoke_token" not in response.text
+    assert str(user_id) not in response.text
 
-    retry = client.post("/api/auth/login", json={"email": email, "password": password})
-    assert retry.json()["status"] == "authenticated"
+
+def test_evicted_session_is_rejected_by_auth_me_and_books(api_client):
+    client, db_path, _, _ = api_client
+    email, password, _ = _create_and_verify_account(client)
+    assert client.post("/api/auth/logout").status_code == 200
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+
+    now = datetime.now(timezone.utc)
+    oldest_token = "active-seeded-0"
+    _insert_sessions(
+        db_path,
+        user_id=user_id,
+        rows=[
+            {
+                "token": f"active-seeded-{index}",
+                "created_at": (now - timedelta(hours=4 - index)).isoformat(),
+                "expires_at": (now + timedelta(hours=2)).isoformat(),
+            }
+            for index in range(4)
+        ],
+    )
+
+    turnover_response = _login_and_assert(client, email=email, password=password, expected_status="authenticated")
+    assert turnover_response.cookies.get("chrollo_session")
+
+    client.cookies.set("chrollo_session", oldest_token, path="/")
+    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/books").status_code == 401
+
+
+def test_cached_evicted_session_is_pruned_and_rejected(api_client):
+    client, db_path, _, _ = api_client
+    email, password, _ = _create_and_verify_account(client)
+    assert client.post("/api/auth/logout").status_code == 200
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+
+    now = datetime.now(timezone.utc)
+    oldest_token = "cached-oldest"
+    _insert_sessions(
+        db_path,
+        user_id=user_id,
+        rows=[
+            {
+                "token": oldest_token if index == 0 else f"active-seeded-{index}",
+                "created_at": (now - timedelta(hours=4 - index)).isoformat(),
+                "expires_at": (now + timedelta(hours=2)).isoformat(),
+            }
+            for index in range(4)
+        ],
+    )
+
+    client.cookies.set("chrollo_session", oldest_token, path="/")
+    assert client.get("/api/books").status_code == 200
+
+    turnover_response = _login_and_assert(client, email=email, password=password, expected_status="authenticated")
+    assert turnover_response.cookies.get("chrollo_session") != oldest_token
+
+    client.cookies.set("chrollo_session", oldest_token, path="/")
+    assert client.get("/api/books").status_code == 401
+    assert client.get("/api/auth/me").status_code == 401
 
 
 def test_password_reset_confirm_checks_token_before_password(api_client):

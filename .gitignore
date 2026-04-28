@@ -2,7 +2,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 .venv/
+venv/
 .env
+.env*
 .pytest_cache/
 .ruff_cache/
 test-images/
@@ -10,3 +12,14 @@ test-images/
 data/
 .coverage
 .coverage-output/
+*.egg-info/
+node_modules/
+dist/
+build/
+*.log
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/
