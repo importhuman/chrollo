@@ -48,3 +48,8 @@ A local-first library organization application.
 ## Testing and Onboarding Expectations
 - Before closing a task, run full verification: `make check`.
 - Keep onboarding docs in `README.md` aligned with current assistant flow, TTL behavior, and verification commands.
+
+<!-- SPECKIT START -->
+For additional context about technologies to be used, project structure,
+shell commands, and other important information, read the current plan
+<!-- SPECKIT END -->
