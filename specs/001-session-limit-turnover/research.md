@@ -49,7 +49,8 @@
 ## Decision 4: Prove the fix primarily with backend tests and full-repo verification
 
 - **Decision**: Add targeted regression coverage in backend service/API tests, then run
-  `make check`, `make coverage`, and `make coverage-baseline`.
+  `make check` and `make coverage`, and use `make coverage-baseline` only if coverage is
+  unchanged or improved versus the committed baseline.
 - **Rationale**: The business rule lives in backend persistence and auth endpoints. Existing
   frontend login behavior already treats `authenticated` as success, so the high-risk regression
   surface is the backend contract and session lifecycle, not a new client interaction flow.

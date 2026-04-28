@@ -74,5 +74,6 @@ make coverage
 ```
 
 ```bash
+# Run only after confirming coverage is unchanged or improved versus the committed baseline
 make coverage-baseline
 ```

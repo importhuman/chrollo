@@ -164,7 +164,8 @@ non-regression path for protected requests.
   login success, post-eviction login success, and later unauthenticated handling on the evicted
   client using the same generic unauthenticated flow as any other invalid session.
 - **QR-004**: Verification MUST include `make check`, the existing coverage target set, and the
-  existing Makefile target that updates the coverage baseline after confirming no regression.
+  existing Makefile target that refreshes the coverage baseline only after confirming coverage is
+  unchanged or improved with no regression.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -202,5 +203,6 @@ non-regression path for protected requests.
   creation order without schema changes.
 - Existing unauthenticated handling is the desired user experience for evicted sessions making
   later requests.
-- Existing coverage commands and baseline update Makefile target remain the required verification
-  path for this repository.
+- Existing coverage commands and the baseline refresh Makefile target remain the required
+  verification path for this repository, and the baseline is only refreshed after coverage is
+  confirmed unchanged or improved.

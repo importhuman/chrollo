@@ -19,7 +19,7 @@ service/API tests plus the repository verification and coverage workflows.
 **Language/Version**: Python 3.14 backend; TypeScript 5.9 + React 19 frontend  
 **Primary Dependencies**: FastAPI, Pydantic v2, stdlib sqlite3, Argon2, React, Vite, Vitest, Testing Library  
 **Storage**: SQLite `users` and `sessions` tables; HTTP-only session cookie  
-**Testing**: pytest + pytest-cov; Vitest + Testing Library; `make check`; `make coverage`; `make coverage-baseline`  
+**Testing**: pytest + pytest-cov; Vitest + Testing Library; `make check`; `make coverage`; `make coverage-baseline` only after coverage is confirmed unchanged or improved  
 **Target Platform**: Local-first web application served by FastAPI backend and Vite/React frontend  
 **Project Type**: Web application  
 **Performance Goals**: Login and protected-request behavior must remain a non-regression path; turnover adds only bounded per-user session lookup/delete/create work inside the existing login round-trip.  
@@ -35,7 +35,8 @@ service/API tests plus the repository verification and coverage workflows.
 - **Testing**: PASS — add red/green coverage in `backend/tests/test_users_service.py` and
   `backend/tests/test_api.py` for under-cap login, exact-cap turnover, oldest-session
   eviction, expired-session exclusion, tie handling, and no raw ID leakage. Final
-  verification uses `make check`, `make coverage`, and `make coverage-baseline`.
+  verification uses `make check`, `make coverage`, and `make coverage-baseline` only when
+  coverage is unchanged or better than the committed baseline.
 - **UX Consistency**: PASS — successful turnover reuses the current authenticated login path.
   Evicted sessions reuse the existing generic unauthenticated backend response path; no new
   eviction-specific copy or internal identifiers are exposed.
