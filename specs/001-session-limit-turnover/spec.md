@@ -5,6 +5,15 @@
 **Status**: Draft  
 **Input**: User description: "Fix session-limit handling in auth-enabled mode by automatically evicting the oldest active session on a fifth login, preventing internal identifier leakage, and keeping the active-session cap at four."
 
+## Clarifications
+
+### Session 2026-04-28
+
+- Q: How should two near-simultaneous logins be handled when both would exceed the active-session cap? → A: Both logins may succeed, but the system must evict the oldest sessions as needed so only the four newest active sessions remain active.
+- Q: How should login treat stored sessions that are already expired at evaluation time? → A: Ignore expired sessions for cap enforcement and create the new session without evicting another non-expired session.
+- Q: How should an evicted session’s next protected request be handled? → A: Use the same generic unauthenticated response or redirect behavior as any other invalid session, with no eviction-specific message.
+- Q: How should the system handle ties when multiple oldest sessions share the same creation timestamp? → A: Evict any one of the tied oldest sessions.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Successful login under the session cap (Priority: P1)
@@ -25,6 +34,10 @@ and confirm the new session is created without affecting existing active session
 2. **Given** auth mode is enabled and the user has three active sessions, **When** the user logs
    in with valid credentials, **Then** login succeeds, a fourth active session is created, and no
    existing session is invalidated.
+3. **Given** auth mode is enabled and one stored session is already expired,
+   **When** the user logs in with valid credentials, **Then** the system ignores that expired
+   session for cap enforcement and creates the new active session without evicting another
+   non-expired session.
 
 **UX Consistency Notes**: The login form, success behavior, and error presentation must remain
 consistent with the existing auth flow. No new copy should appear for users who are still under
@@ -55,6 +68,9 @@ number of active sessions remains four.
 2. **Given** auth mode is enabled and the user has exactly four active sessions, **When** the
    user logs in repeatedly on new clients, **Then** each successful new login keeps the active
    session total at four by invalidating the oldest remaining active session.
+3. **Given** auth mode is enabled and two near-simultaneous logins would both exceed the active
+   session cap, **When** both logins are processed successfully, **Then** the system keeps only
+   the four newest active sessions and invalidates older sessions as needed.
 
 **UX Consistency Notes**: The user should experience a normal successful login with no special
 warning modal or raw backend message. Any user-facing message must avoid internal identifiers and
@@ -84,19 +100,27 @@ log in again.
 2. **Given** an evicted client is treated as unauthenticated, **When** the user interacts with
    protected UI again, **Then** the client is required to log in again using the existing auth
    flow.
+3. **Given** an evicted session makes its next protected request, **When** the system rejects
+   that request, **Then** the client receives the same generic unauthenticated response or redirect
+   behavior used for any other invalid session and no eviction-specific message.
 
 **UX Consistency Notes**: Session expiry handling must reuse existing unauthenticated handling,
-including redirect, state reset, and messaging patterns, without exposing internals.
+including redirect, state reset, and messaging patterns, without exposing internals or showing an
+eviction-specific message.
 
 **Performance Notes**: Detecting an evicted session on a later request must remain a bounded
 non-regression path for protected requests.
 
 ### Edge Cases
 
-- What happens when a user has exactly four active sessions but one of them is already invalid or
-  expired by the time a new login is processed?
-- How does the system handle two near-simultaneous login attempts for the same user when both
-  would exceed the active-session cap?
+- If one stored session is already expired when a new login is processed, the system ignores that
+  expired session for cap enforcement and creates the new session without evicting another
+  non-expired session.
+- If two near-simultaneous login attempts for the same user would exceed the active-session cap,
+  both logins may succeed, but the system must evict the oldest sessions as needed so only the
+  four newest active sessions remain active.
+- If multiple oldest non-expired sessions share the same creation timestamp, the system may evict
+  any one of those tied oldest sessions.
 - How are unauthenticated responses, redirects, and retry paths presented after an evicted session
   makes another request?
 - What happens if the login request fails for a reason unrelated to session count, such as invalid
@@ -108,16 +132,22 @@ non-regression path for protected requests.
 
 - **FR-001**: When auth mode is enabled and a user has fewer than four active sessions, the
   system MUST allow login without invalidating any active session.
+- **FR-001a**: Sessions that are already expired at login evaluation time MUST NOT count toward
+  the four-session cap.
 - **FR-002**: When auth mode is enabled and a user already has four active sessions, the system
   MUST allow a new login by invalidating the oldest existing active session.
 - **FR-003**: The system MUST determine the oldest session using the earliest creation time among
   active sessions for that user.
+- **FR-003a**: If multiple non-expired oldest sessions share the same creation timestamp, the
+  system MAY evict any one of those tied oldest sessions.
 - **FR-004**: After a successful login that triggered turnover, the total number of active
   sessions for that user MUST remain four.
+- **FR-004a**: If multiple near-simultaneous successful logins would exceed the active-session
+  cap, the system MUST resolve them by keeping only the four newest active sessions for that user.
 - **FR-005**: A session invalidated by turnover MUST no longer authorize subsequent protected
   requests and the client using it MUST be required to log in again.
 - **FR-006**: Client-visible login responses, errors, and follow-up unauthenticated responses MUST
-  not expose user IDs or raw internal identifiers.
+  not expose user IDs, raw internal identifiers, or eviction-specific internal state.
 - **FR-007**: The implementation MUST make the minimum necessary frontend and backend changes,
   follow existing patterns, and avoid database schema changes or new packages.
 - **FR-008**: The system MUST preserve existing login behavior for users who are below the active
@@ -132,7 +162,7 @@ non-regression path for protected requests.
   leakage in client-visible responses or errors.
 - **QR-003**: The implementation MUST define and validate the user-visible behavior for normal
   login success, post-eviction login success, and later unauthenticated handling on the evicted
-  client.
+  client using the same generic unauthenticated flow as any other invalid session.
 - **QR-004**: Verification MUST include `make check`, the existing coverage target set, and the
   existing Makefile target that updates the coverage baseline after confirming no regression.
 
@@ -151,12 +181,17 @@ non-regression path for protected requests.
 
 - **SC-001**: A user with fewer than four active sessions can log in successfully without any of
   their existing active sessions being invalidated.
+- **SC-001a**: If a stored session is already expired at login time, the new login succeeds
+  without evicting another non-expired active session.
 - **SC-002**: A user with exactly four active sessions can complete a new login successfully, and
   the number of active sessions remains four immediately after login.
 - **SC-003**: In turnover scenarios, the invalidated session is always the earliest created active
-  session for that user.
+  session for that user, including cases where multiple near-simultaneous successful logins require
+  more than one older session to be evicted.
+- **SC-003a**: If multiple non-expired oldest sessions share the same creation timestamp, eviction
+  still targets one of those tied oldest sessions and never a newer session.
 - **SC-004**: An evicted client is denied access on its next protected request and is required to
-  log in again using the existing unauthenticated flow.
+  log in again using the existing generic unauthenticated flow with no eviction-specific message.
 - **SC-005**: Automated tests and manual verification show no client-visible user ID or raw
   internal identifier leakage in login and eviction-related responses.
 
