@@ -51,5 +51,6 @@ A local-first library organization application.
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
+shell commands, and other important information, read:
+- `specs/001-session-limit-turnover/plan.md`
 <!-- SPECKIT END -->
