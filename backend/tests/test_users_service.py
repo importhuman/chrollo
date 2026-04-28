@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from backend.app import database
+from backend.app.services import users as users_service
 from backend.app.services.users import (
     Session,
     SessionLimitError,
@@ -85,7 +86,7 @@ def test_session_limit_prevents_more_than_four(tmp_path):
                 expires_at=_future_iso(),
             )
 
-        with pytest.raises(SessionLimitError):
+        with pytest.raises(SessionLimitError, match="Maximum active sessions reached"):
             create_session(
                 conn,
                 user_id=user_id,
@@ -94,6 +95,42 @@ def test_session_limit_prevents_more_than_four(tmp_path):
             )
 
         assert len(list_active_sessions(conn, user_id)) == 4
+
+
+def test_create_session_can_evict_oldest_active_session(tmp_path, monkeypatch):
+    db_path = _prepare_db(tmp_path)
+    created_times = iter(datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=offset) for offset in range(16))
+    monkeypatch.setattr(users_service, "_now", lambda: next(created_times))
+
+    with database.connect(db_path) as conn:
+        user_id = create_user(
+            conn,
+            email="evict@example.com",
+            password_hash="hash",
+            password_salt="salt",
+        )
+
+        for idx in range(4):
+            create_session(
+                conn,
+                user_id=user_id,
+                token=f"token-{idx}",
+                expires_at=_future_iso(),
+            )
+
+        created = create_session(
+            conn,
+            user_id=user_id,
+            token="token-4",
+            expires_at=_future_iso(),
+            evict_oldest=True,
+        )
+
+        active_tokens = [session.token for session in list_active_sessions(conn, user_id)]
+
+        assert created.token == "token-4"
+        assert get_session_by_token(conn, "token-0") is None
+        assert active_tokens == ["token-1", "token-2", "token-3", "token-4"]
 
 
 def test_token_lifecycle(tmp_path):

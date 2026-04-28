@@ -82,6 +82,21 @@ def _create_and_verify_account(client):
     return email, password, token
 
 
+def _session_tokens_for_user(db_path: Path, email: str) -> list[str]:
+    with closing(sqlite3.connect(db_path)) as conn:
+        rows = conn.execute(
+            (
+                "SELECT sessions.session_token "
+                "FROM sessions "
+                "JOIN users ON users.id = sessions.user_id "
+                "WHERE users.email = ? "
+                "ORDER BY sessions.created_at ASC, sessions.session_token ASC"
+            ),
+            (email,),
+        ).fetchall()
+    return [row[0] for row in rows]
+
+
 def _create_book(client, payload: dict) -> dict:
     response = client.post("/api/books", json=payload)
     assert response.status_code == 201
@@ -771,24 +786,54 @@ def test_logout_invalidates_cached_session(api_client):
     assert stale_response.status_code == 401
 
 
-def test_session_limit_returns_revoke_token(api_client):
-    client, _, _, _ = api_client
+def test_login_below_session_limit_creates_new_session_without_eviction(api_client):
+    client, db_path, _, _ = api_client
     email, password, _ = _create_and_verify_account(client)
+    original_token = client.cookies.get("chrollo_session")
+    assert original_token
+
+    login_response = client.post("/api/auth/login", json={"email": email, "password": password})
+
+    assert login_response.status_code == 200
+    assert login_response.json()["status"] == "authenticated"
+    active_tokens = _session_tokens_for_user(db_path, email)
+    assert len(active_tokens) == 2
+    assert original_token in active_tokens
+    assert login_response.cookies.get("chrollo_session") in active_tokens
+
+
+def test_login_at_session_limit_evicts_oldest_session(api_client):
+    client, db_path, _, _ = api_client
+    email, password, _ = _create_and_verify_account(client)
+    oldest_token = client.cookies.get("chrollo_session")
+    assert oldest_token
 
     for _ in range(3):
-        client.post("/api/auth/login", json={"email": email, "password": password})
+        response = client.post("/api/auth/login", json={"email": email, "password": password})
+        assert response.status_code == 200
+        assert response.json()["status"] == "authenticated"
 
-    limit_response = client.post("/api/auth/login", json={"email": email, "password": password})
-    data = limit_response.json()
-    assert data["status"] == "max_sessions"
-    assert data.get("revoke_token")
+    active_before = _session_tokens_for_user(db_path, email)
+    assert len(active_before) == 4
+    assert oldest_token == active_before[0]
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
 
-    revoke_response = client.post("/api/auth/sessions/revoke-oldest", json={"revoke_token": data["revoke_token"]})
-    assert revoke_response.status_code == 200
-    assert revoke_response.json()["status"] == "verified"
+    turnover_response = client.post("/api/auth/login", json={"email": email, "password": password})
 
-    retry = client.post("/api/auth/login", json={"email": email, "password": password})
-    assert retry.json()["status"] == "authenticated"
+    assert turnover_response.status_code == 200
+    assert turnover_response.json()["status"] == "authenticated"
+    assert f"User {user_id}" not in turnover_response.text
+    assert "already has 4 active sessions" not in turnover_response.text
+
+    active_after = _session_tokens_for_user(db_path, email)
+    assert len(active_after) == 4
+    assert oldest_token not in active_after
+    assert turnover_response.cookies.get("chrollo_session") == active_after[-1]
+
+    client.cookies.set("chrollo_session", oldest_token, path="/")
+    stale_response = client.get("/api/books")
+    assert stale_response.status_code == 401
 
 
 def test_password_reset_confirm_checks_token_before_password(api_client):
