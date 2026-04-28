@@ -68,10 +68,6 @@ class TokenRecord:
     expires_at: str
 
 
-class SessionLimitError(Exception):
-    pass
-
-
 def create_user(
     conn: sqlite3.Connection,
     *,
@@ -108,7 +104,7 @@ def get_user_by_id(conn: sqlite3.Connection, user_id: int) -> Optional[sqlite3.R
     return _fetch_row(conn, "SELECT * FROM users WHERE id = ?", [user_id])
 
 
-def _active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session]:
+def _non_expired_sessions_ordered(conn: sqlite3.Connection, user_id: int) -> list[Session]:
     rows = _fetch_rows(
         conn,
         ("SELECT user_id, session_token, expires_at, created_at FROM sessions WHERE user_id = ?"),
@@ -127,17 +123,31 @@ def _active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session]:
                     row["created_at"],
                 )
             )
+    sessions.sort(key=lambda session: session.created_at)
     return sessions
 
 
+# Backward-compatible internal alias while session-cap logic is refactored onto
+# shared non-expired ordering helpers.
+def _active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session]:
+    return _non_expired_sessions_ordered(conn, user_id)
+
+
+def _oldest_non_expired_session(conn: sqlite3.Connection, user_id: int) -> Optional[Session]:
+    sessions = _non_expired_sessions_ordered(conn, user_id)
+    if not sessions:
+        return None
+    return sessions[0]
+
+
 def list_active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session]:
-    return _active_sessions(conn, user_id)
+    return _non_expired_sessions_ordered(conn, user_id)
 
 
 def create_session(conn: sqlite3.Connection, *, user_id: int, token: str, expires_at: str) -> Session:
-    active = _active_sessions(conn, user_id)
+    active = _non_expired_sessions_ordered(conn, user_id)
     if len(active) >= _SESSION_LIMIT:
-        raise SessionLimitError(f"User {user_id} already has {_SESSION_LIMIT} active sessions")
+        delete_session(conn, active[0].token)
 
     created_at = _now().isoformat()
     conn.execute(
@@ -176,15 +186,11 @@ def delete_session(conn: sqlite3.Connection, token: str) -> None:
 
 
 def revoke_oldest_session(conn: sqlite3.Connection, user_id: int) -> bool:
-    row = _fetch_row(
-        conn,
-        ("SELECT session_token FROM sessions WHERE user_id = ? ORDER BY created_at ASC LIMIT 1"),
-        [user_id],
-    )
-    if row is None:
+    session = _oldest_non_expired_session(conn, user_id)
+    if session is None:
         return False
 
-    delete_session(conn, row["session_token"])
+    delete_session(conn, session.token)
     return True
 
 

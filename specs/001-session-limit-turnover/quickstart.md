@@ -40,7 +40,8 @@ Use these credentials unless your local fixture setup already requires different
 ### 3. Verify automatic turnover at the cap
 
 - With four non-expired sessions already active, log in from a fifth client.
-- Confirm the login succeeds immediately without a separate revoke step.
+- Confirm the login succeeds immediately without a separate revoke step or any client-visible
+  `max_sessions`/`revoke_token` response.
 - Confirm the user still has only four non-expired sessions after the login completes.
 
 Optional DB check:

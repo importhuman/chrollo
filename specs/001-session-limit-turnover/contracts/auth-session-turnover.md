@@ -37,6 +37,7 @@
 
 - The login flow no longer relies on a client-visible `max_sessions` response to complete a fifth
   login.
+- Login responses no longer include a `revoke_token` field for session-cap handling.
 - A successful fifth login must complete in one login request.
 
 ## Protected authenticated requests
@@ -53,4 +54,5 @@
 
 - This endpoint exists in the current codebase.
 - This feature does not require it for the primary login path.
+- Login no longer issues revoke tokens as part of session-cap handling.
 - No new client flow should depend on this endpoint to complete a fifth login.

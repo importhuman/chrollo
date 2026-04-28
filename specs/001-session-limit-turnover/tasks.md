@@ -17,8 +17,8 @@
 
 **Purpose**: Prepare reusable auth/session test scaffolding before behavior changes.
 
-- [ ] T001 Add reusable session-seeding helpers for ordered active and expired sessions in `backend/tests/test_users_service.py`
-- [ ] T002 [P] Add shared login/session assertion helpers for auth API scenarios in `backend/tests/test_api.py`
+- [X] T001 Add reusable session-seeding helpers for ordered active and expired sessions in `backend/tests/test_users_service.py`
+- [X] T002 [P] Add shared login/session assertion helpers for auth API scenarios in `backend/tests/test_api.py`
 
 ---
 
@@ -28,8 +28,8 @@
 
 **⚠️ CRITICAL**: No user story work should start until this phase is complete.
 
-- [ ] T003 Create shared non-expired session ordering and oldest-session selection helpers in `backend/app/services/users.py`
-- [ ] T004 [P] Narrow the canonical auth payload contract away from login-driven `max_sessions` and `revoke_token` handling in `backend/app/schemas.py` and `frontend/src/hooks/useAuth.ts`
+- [X] T003 Create shared non-expired session ordering and oldest-session selection helpers in `backend/app/services/users.py`
+- [X] T004 [P] Narrow the canonical auth payload contract away from login-driven `max_sessions` and `revoke_token` handling in `backend/app/schemas.py` and `frontend/src/hooks/useAuth.ts`
 
 **Checkpoint**: Shared session-selection rules and auth payload contract are ready for story work.
 
@@ -45,14 +45,14 @@
 
 > **NOTE**: This is a regression-locking story. Add or tighten the tests first, then confirm whether existing code already satisfies them before making code changes.
 
-- [ ] T005 [P] [US1] Add service regression tests for under-cap session creation and expired-session exclusion in `backend/tests/test_users_service.py`
-- [ ] T006 [P] [US1] Add API regression tests for authenticated login below the cap with no identifier leakage in `backend/tests/test_api.py`
+- [X] T005 [P] [US1] Add service regression tests for under-cap session creation and expired-session exclusion in `backend/tests/test_users_service.py`
+- [X] T006 [P] [US1] Add API regression tests for authenticated login below the cap with no identifier leakage in `backend/tests/test_api.py`
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] Run the new under-cap regression tests in `backend/tests/test_users_service.py` and `backend/tests/test_api.py` before changing code and record whether behavior is already green in `specs/001-session-limit-turnover/tasks.md`
-- [ ] T008 [US1] Only if US1 regression tests fail, make the minimum under-cap behavior fix in `backend/app/services/users.py` or `backend/app/main.py`
-- [ ] T009 [US1] Re-run the under-cap regression slice in `backend/tests/test_users_service.py` and `backend/tests/test_api.py`
+- [X] T007 [US1] Run the new under-cap regression tests in `backend/tests/test_users_service.py` and `backend/tests/test_api.py` before changing code and record whether behavior is already green in `specs/001-session-limit-turnover/tasks.md` — Result: already green; no US1 behavior change required.
+- [X] T008 [US1] Only if US1 regression tests fail, make the minimum under-cap behavior fix in `backend/app/services/users.py` or `backend/app/main.py`
+- [X] T009 [US1] Re-run the under-cap regression slice in `backend/tests/test_users_service.py` and `backend/tests/test_api.py`
 
 **Checkpoint**: User Story 1 is complete once the regression tests pass and unchanged under-cap login behavior is proven.
 
@@ -68,14 +68,14 @@
 
 > **NOTE**: Write these tests first and confirm they fail before changing implementation.
 
-- [ ] T010 [P] [US2] Add service tests for oldest-session eviction, tied timestamps, and four-newest retention in `backend/tests/test_users_service.py`
-- [ ] T011 [P] [US2] Add API tests for fifth-login turnover and removal of client-visible `max_sessions` or `revoke_token` login responses in `backend/tests/test_api.py`
+- [X] T010 [P] [US2] Add service tests for oldest-session eviction, tied timestamps, and four-newest retention in `backend/tests/test_users_service.py`
+- [X] T011 [P] [US2] Add API tests for fifth-login turnover and removal of client-visible `max_sessions` or `revoke_token` login responses in `backend/tests/test_api.py`
 
 ### Implementation for User Story 2
 
-- [ ] T012 [US2] Implement automatic oldest-session turnover inside `create_session` and keep auxiliary oldest-session deletion aligned in `backend/app/services/users.py`
-- [ ] T013 [US2] Remove the login-time `SessionLimitError` branch from `/api/auth/login` while keeping `POST /api/auth/sessions/revoke-oldest` auxiliary in `backend/app/main.py`
-- [ ] T014 [US2] Align auth response typing with one-request turnover in `backend/app/schemas.py` and `frontend/src/hooks/useAuth.ts`
+- [X] T012 [US2] Implement automatic oldest-session turnover inside `create_session` and keep auxiliary oldest-session deletion aligned in `backend/app/services/users.py`
+- [X] T013 [US2] Remove the login-time `SessionLimitError` branch from `/api/auth/login` while keeping `POST /api/auth/sessions/revoke-oldest` auxiliary in `backend/app/main.py`
+- [X] T014 [US2] Align auth response typing with one-request turnover in `backend/app/schemas.py` and `frontend/src/hooks/useAuth.ts`
 
 **Checkpoint**: User Story 2 should complete a fifth login in one request without leaking identifiers or exceeding four active sessions.
 
@@ -91,13 +91,13 @@
 
 > **NOTE**: Write these tests first and confirm they fail before changing implementation.
 
-- [ ] T015 [P] [US3] Add API tests for evicted-session requests to `/api/auth/me` and protected endpoints in `backend/tests/test_api.py`
-- [ ] T016 [P] [US3] Add cached-session invalidation coverage for deleted turnover tokens in `backend/tests/test_api.py`
+- [X] T015 [P] [US3] Add API tests for evicted-session requests to `/api/auth/me` and protected endpoints in `backend/tests/test_api.py`
+- [X] T016 [P] [US3] Add cached-session invalidation coverage for deleted turnover tokens in `backend/tests/test_api.py`
 
 ### Implementation for User Story 3
 
-- [ ] T017 [US3] Audit and tighten deleted-session handling for cached and uncached tokens in `backend/app/middleware/auth.py`
-- [ ] T018 [US3] Verify post-eviction unauthenticated handling stays generic with no eviction-specific copy in `backend/app/main.py` and `frontend/src/App.tsx`
+- [X] T017 [US3] Audit and tighten deleted-session handling for cached and uncached tokens in `backend/app/middleware/auth.py` — Verified existing middleware already prunes cached deleted tokens and rejects uncached deleted tokens generically; no code change required.
+- [X] T018 [US3] Verify post-eviction unauthenticated handling stays generic with no eviction-specific copy in `backend/app/main.py` and `frontend/src/App.tsx` — Verified existing backend/frontend copy already stays generic; no code change required.
 
 **Checkpoint**: User Story 3 should force the evicted client back through the existing unauthenticated flow with no special messaging.
 
@@ -107,10 +107,10 @@
 
 **Purpose**: Cleanup, docs, and full verification across stories.
 
-- [ ] T019 [P] Remove obsolete max-session login retry coverage and dead auth-flow scaffolding in `backend/tests/test_api.py` and `backend/app/services/auth_helpers.py`
-- [ ] T020 [P] Refresh one-request turnover documentation in `specs/001-session-limit-turnover/contracts/auth-session-turnover.md` and `specs/001-session-limit-turnover/quickstart.md`
-- [ ] T021 Run repository verification for session turnover with `Makefile`, `backend/tests/test_api.py`, and `backend/tests/test_users_service.py` via `make check` and `make coverage`
-- [ ] T022 Run `make coverage-baseline` from `Makefile` only after confirming coverage is unchanged or improved
+- [X] T019 [P] Remove obsolete max-session login retry coverage and dead auth-flow scaffolding in `backend/tests/test_api.py` and `backend/app/services/auth_helpers.py`
+- [X] T020 [P] Refresh one-request turnover documentation in `specs/001-session-limit-turnover/contracts/auth-session-turnover.md` and `specs/001-session-limit-turnover/quickstart.md`
+- [X] T021 Run repository verification for session turnover with `Makefile`, `backend/tests/test_api.py`, and `backend/tests/test_users_service.py` via `make check` and `make coverage`
+- [X] T022 Run `make coverage-baseline` from `Makefile` only after confirming coverage is unchanged or improved
 
 ---
 

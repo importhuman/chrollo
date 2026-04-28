@@ -115,14 +115,12 @@ class AuthStatusResponse(BaseModel):
         "verified",
         "check_email",
         "invalid_credentials",
-        "max_sessions",
     ]
     message: str | None = None
     verification_token: str | None = None
     verification_url: str | None = None
     reset_token: str | None = None
     reset_url: str | None = None
-    revoke_token: str | None = None
 
 
 class ConfigResponse(BaseModel):
