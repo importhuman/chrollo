@@ -47,12 +47,17 @@ def _coerce_message_content(value: object) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _normalize_messages(messages: Sequence[dict[str, object]]) -> list[dict[str, str]]:
-    normalized: list[dict[str, str]] = []
+def _normalize_messages(messages: Sequence[dict[str, object]]) -> list[dict[str, object]]:
+    normalized: list[dict[str, object]] = []
     for message in messages:
         role = message.get("role") if isinstance(message.get("role"), str) else "assistant"
         content = _coerce_message_content(message.get("content"))
-        normalized.append({"role": role, "content": content})
+        normalized_message: dict[str, object] = {"role": role, "content": content}
+        if isinstance(message.get("tool_calls"), list):
+            normalized_message["tool_calls"] = message.get("tool_calls")
+        if isinstance(message.get("tool_call_id"), str):
+            normalized_message["tool_call_id"] = message.get("tool_call_id")
+        normalized.append(normalized_message)
     return normalized
 
 
@@ -64,8 +69,35 @@ def _normalize_stored_messages(messages: Sequence[dict[str, object]]) -> list[di
         stored: dict[str, object] = {"role": role, "content": content}
         if isinstance(message.get("attachments"), list):
             stored["attachments"] = message.get("attachments")
+        if isinstance(message.get("tool_calls"), list):
+            stored["tool_calls"] = message.get("tool_calls")
+        if isinstance(message.get("tool_call_id"), str):
+            stored["tool_call_id"] = message.get("tool_call_id")
         normalized.append(stored)
     return normalized
+
+
+def _serialize_tool_call(tool_call: object) -> dict[str, object]:
+    if isinstance(tool_call, dict):
+        return dict(tool_call)
+
+    function = getattr(tool_call, "function", None)
+    serialized: dict[str, object] = {}
+    for attr in ("id", "tool_call_id", "type"):
+        value = getattr(tool_call, attr, None)
+        if value is not None:
+            serialized[attr] = value
+    if function is not None:
+        serialized_function: dict[str, object] = {}
+        name = getattr(function, "name", None)
+        arguments = getattr(function, "arguments", None)
+        if name is not None:
+            serialized_function["name"] = name
+        if arguments is not None:
+            serialized_function["arguments"] = arguments
+        if serialized_function:
+            serialized["function"] = serialized_function
+    return serialized
 
 
 def _detection_context(aggregated_books: list[Book], image_paths: list[Path]) -> list[str]:
@@ -85,7 +117,7 @@ def _detection_context(aggregated_books: list[Book], image_paths: list[Path]) ->
 
 
 def _call_assistant_llm(
-    messages: list[dict[str, str]],
+    messages: list[dict[str, object]],
     *,
     tool_definitions: list[dict[str, object]] | None = None,
 ) -> object:
@@ -209,7 +241,7 @@ def run_assistant_turn(
     previous_messages = _normalize_messages(stored_messages)
     aggregated_books: list[Book] = []
     new_tool_logs: list[dict[str, object]] = []
-    tool_messages: list[dict[str, str]] = []
+    tool_messages: list[dict[str, object]] = []
     allowed_tools = config.get_allowed_tools()
 
     image_list = list(image_paths)
@@ -292,6 +324,14 @@ def run_assistant_turn(
                     assistant_message,
                 )
             assistant_reply = _coerce_message_content(content)
+            if tool_calls:
+                assistant_tool_message = {
+                    "role": "assistant",
+                    "content": assistant_reply,
+                    "tool_calls": [_serialize_tool_call(tool_call) for tool_call in tool_calls],
+                }
+                llm_messages.append(assistant_tool_message)
+                tool_messages.append(assistant_tool_message)
         except Exception as exc:  # pragma: no cover - happy path only
             logger.exception("assistant completion failed", exc_info=exc)
             error_text = format_llm_error(exc)
