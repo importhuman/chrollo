@@ -301,7 +301,7 @@ def test_run_assistant_turn_executes_tool_calls(tmp_path: Path, monkeypatch: pyt
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
+            (("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)")),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -388,7 +388,7 @@ def test_run_assistant_turn_tool_loop_executes_then_replies(tmp_path: Path, monk
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
+            (("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)")),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -429,6 +429,65 @@ def test_run_assistant_turn_tool_loop_executes_then_replies(tmp_path: Path, monk
     assert state.messages[-1]["content"] == "Done!"
 
 
+def test_run_assistant_turn_replays_tool_history_for_follow_up_turns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversations_dir = tmp_path / "conversations"
+    conversations_dir.mkdir()
+    db_path = tmp_path / "library.db"
+    schema = Path("backend/sql/schema.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executescript(schema)
+        conn.commit()
+
+    monkeypatch.setenv("DB_PATH", str(db_path))
+    monkeypatch.setattr(config, "get_allowed_tools", lambda: {"list_books"})
+
+    tool_call = {
+        "id": "call_123",
+        "type": "function",
+        "function": {"name": "list_books", "arguments": "{}"},
+    }
+    call_count = 0
+
+    def fake_completion(**kwargs):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return _FakeCompletionWithTools(None, [tool_call])
+        if call_count == 2:
+            return _FakeCompletionResponse("Here are your books")
+
+        messages = kwargs["messages"]
+        tool_message_index = next(i for i, message in enumerate(messages) if message.get("role") == "tool")
+        assistant_tool_message = messages[tool_message_index - 1]
+        assert assistant_tool_message["role"] == "assistant"
+        assert assistant_tool_message["tool_calls"] == [tool_call]
+        assert messages[tool_message_index]["tool_call_id"] == "call_123"
+        return _FakeCompletionResponse("Follow-up reply")
+
+    monkeypatch.setattr("backend.app.services.assistant.completion", fake_completion)
+
+    state, _, _ = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="List my books",
+        image_paths=[],
+        user_id=1,
+    )
+
+    state, _, _ = run_assistant_turn(
+        conversations_dir,
+        60,
+        message="Anything by Orwell?",
+        image_paths=[],
+        conversation_id=state.conversation_id,
+        user_id=1,
+    )
+
+    assert state.messages[-1]["content"] == "Follow-up reply"
+
+
 def test_run_assistant_turn_tool_loop_caps_iterations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conversations_dir = tmp_path / "conversations"
     conversations_dir.mkdir()
@@ -437,7 +496,7 @@ def test_run_assistant_turn_tool_loop_caps_iterations(tmp_path: Path, monkeypatc
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
+            (("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)")),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
@@ -481,7 +540,7 @@ def test_run_assistant_turn_executes_tool_calls_with_json_string_arguments(
     with closing(sqlite3.connect(db_path)) as conn:
         conn.executescript(schema)
         conn.execute(
-            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
+            (("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)")),
             (1, "seed@example.com", "hash", "salt"),
         )
         conn.commit()
