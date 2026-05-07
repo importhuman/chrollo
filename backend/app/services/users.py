@@ -68,10 +68,6 @@ class TokenRecord:
     expires_at: str
 
 
-class SessionLimitError(Exception):
-    pass
-
-
 def create_user(
     conn: sqlite3.Connection,
     *,
@@ -178,19 +174,6 @@ def delete_session(conn: sqlite3.Connection, token: str) -> None:
     )
 
 
-def revoke_oldest_session(conn: sqlite3.Connection, user_id: int) -> bool:
-    row = _fetch_row(
-        conn,
-        ("SELECT session_token FROM sessions WHERE user_id = ? ORDER BY created_at ASC LIMIT 1"),
-        [user_id],
-    )
-    if row is None:
-        return False
-
-    delete_session(conn, row["session_token"])
-    return True
-
-
 _TOKEN_TABLES = {
     "email": "email_verification_tokens",
     "reset": "password_reset_tokens",
@@ -256,11 +239,11 @@ def _get_active_token_for_user(conn: sqlite3.Connection, table_key: str, user_id
 
 
 def get_active_email_verification_token(conn: sqlite3.Connection, user_id: int) -> Optional[TokenRecord]:
-    return _get_active_token_for_user(conn, "email", user_id)
+    return _get_active_token_for_user(conn, "email")
 
 
 def get_active_password_reset_token(conn: sqlite3.Connection, user_id: int) -> Optional[TokenRecord]:
-    return _get_active_token_for_user(conn, "reset", user_id)
+    return _get_active_token_for_user(conn, "reset")
 
 
 def mark_user_verified(conn: sqlite3.Connection, user_id: int) -> None:

@@ -54,7 +54,6 @@ from backend.app.schemas import (
     PasswordResetRequest,
     PersistDraftRequest,
     PersistDraftResponse,
-    RevokeSessionRequest,
     SignupRequest,
     UpdateBookRequest,
     VerifyRequest,
@@ -64,10 +63,8 @@ from backend.app.services import metadata as metadata_service
 from backend.app.services import users
 from backend.app.services.assistant import run_assistant_turn, sanitize_message
 from backend.app.services.auth_helpers import (
-    _consume_revoke_token,
     _future_iso,
     _set_session_cookie,
-    _store_revoke_token,
     _token_expired,
 )
 from backend.app.services.conversations import (
@@ -830,15 +827,7 @@ def create_app() -> FastAPI:
 
             token = auth_service.generate_token()
             expires_at = _future_iso(config.get_session_ttl_seconds())
-            try:
-                users.create_session(conn, user_id=user["id"], token=token, expires_at=expires_at)
-            except users.SessionLimitError as exc:
-                revoke_token = _store_revoke_token(user["id"])
-                return AuthStatusResponse(
-                    status="max_sessions",
-                    message=str(exc),
-                    revoke_token=revoke_token,
-                )
+            users.create_session(conn, user_id=user["id"], token=token, expires_at=expires_at)
 
         _set_session_cookie(response, token)
         return AuthStatusResponse(status="authenticated", message="Logged in")
@@ -871,19 +860,6 @@ def create_app() -> FastAPI:
 
         _set_session_cookie(response, session_token)
         return AuthStatusResponse(status="authenticated", message="Email verified and signed in")
-
-    @app.post("/api/auth/sessions/revoke-oldest", response_model=AuthStatusResponse)
-    def revoke_oldest(payload: RevokeSessionRequest) -> AuthStatusResponse:
-        user_id = _consume_revoke_token(payload.revoke_token)
-        if user_id is None:
-            raise HTTPException(status_code=401, detail="Invalid or expired revoke token")
-
-        db_path = config.get_db_path()
-        with connect(db_path) as conn:
-            if not users.revoke_oldest_session(conn, user_id):
-                raise HTTPException(status_code=404, detail="No session to revoke")
-
-        return AuthStatusResponse(status="verified", message="Oldest session revoked")
 
     @app.post("/api/auth/password-reset", response_model=AuthStatusResponse)
     def request_password_reset(payload: PasswordResetRequest) -> AuthStatusResponse:
