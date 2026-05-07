@@ -111,7 +111,10 @@ def get_user_by_id(conn: sqlite3.Connection, user_id: int) -> Optional[sqlite3.R
 def _active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session]:
     rows = _fetch_rows(
         conn,
-        ("SELECT user_id, session_token, expires_at, created_at FROM sessions WHERE user_id = ?"),
+        (
+            "SELECT user_id, session_token, expires_at, created_at "
+            "FROM sessions WHERE user_id = ? ORDER BY created_at ASC"
+        ),
         [str(user_id)],
     )
     now = _now()
@@ -137,7 +140,7 @@ def list_active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session
 def create_session(conn: sqlite3.Connection, *, user_id: int, token: str, expires_at: str) -> Session:
     active = _active_sessions(conn, user_id)
     if len(active) >= _SESSION_LIMIT:
-        raise SessionLimitError(f"User {user_id} already has {_SESSION_LIMIT} active sessions")
+        delete_session(conn, active[0].token)
 
     created_at = _now().isoformat()
     conn.execute(
