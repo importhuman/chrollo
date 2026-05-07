@@ -82,6 +82,51 @@ def _create_and_verify_account(client):
     return email, password, token
 
 
+def _seed_session_tokens(db_path: Path, *, user_id: int, tokens: list[str], expires_at: str = "2099-01-01T00:00:00+00:00") -> None:
+    with closing(sqlite3.connect(db_path)) as conn:
+        for token in tokens:
+            conn.execute(
+                "INSERT INTO sessions (user_id, session_token, expires_at, created_at) VALUES (?, ?, ?, datetime('now'))",
+                (user_id, token, expires_at),
+            )
+        conn.commit()
+
+
+def _session_tokens_for_email(db_path: Path, email: str) -> list[str]:
+    with closing(sqlite3.connect(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT session_token FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?) ORDER BY created_at ASC",
+            (email,),
+        ).fetchall()
+    return [row[0] for row in rows]
+
+
+def _assert_session_turnover(
+    db_path: Path,
+    *,
+    email: str,
+    oldest_token: str,
+    new_token: str,
+    expected_count: int = 4,
+) -> None:
+    tokens = _session_tokens_for_email(db_path, email)
+    assert len(tokens) == expected_count
+    assert oldest_token not in tokens
+    assert new_token in tokens
+    assert len(set(tokens)) == expected_count
+
+
+def _reset_user_sessions(db_path: Path, *, user_id: int) -> str | None:
+    with closing(sqlite3.connect(db_path)) as conn:
+        row = conn.execute(
+            "SELECT session_token FROM sessions WHERE user_id = ? ORDER BY created_at ASC LIMIT 1",
+            (user_id,),
+        ).fetchone()
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        conn.commit()
+    return row[0] if row else None
+
+
 def _create_book(client, payload: dict) -> dict:
     response = client.post("/api/books", json=payload)
     assert response.status_code == 201
@@ -696,42 +741,62 @@ def test_signup_requires_verification(api_client):
 def test_auth_me_bootstraps_local_user(api_client, monkeypatch):
     client, db_path, _, _ = api_client
     monkeypatch.setattr(config, "get_auth_mode", lambda: "disabled")
+    with closing(sqlite3.connect(db_path)) as conn:
+        local_user = conn.execute("SELECT id, email FROM users WHERE email = ?", ("local@chrollo.app",)).fetchone()
+    local_user_id = local_user[0] if local_user else 2
+    local_email = local_user[1] if local_user else "local@chrollo.app"
+    oldest_token = "bootstrap-oldest"
+    _seed_session_tokens(db_path, user_id=local_user_id, tokens=[oldest_token, "bootstrap-2", "bootstrap-3", "bootstrap-4"])
+
     response = client.get("/api/auth/me")
+
     assert response.status_code == 200
     assert response.json()["status"] == "authenticated"
-    assert "chrollo_session" in response.cookies
-    with closing(sqlite3.connect(db_path)) as conn:
-        user_row = conn.execute("SELECT email FROM users").fetchone()
-    assert user_row is not None
+    session_token = response.cookies.get("chrollo_session")
+    assert session_token
+    _assert_session_turnover(db_path, email=local_email, oldest_token=oldest_token, new_token=session_token)
 
 
 def test_signup_skips_verification_when_disabled(api_client, monkeypatch):
-    client, _, _, _ = api_client
+    client, db_path, _, _ = api_client
     monkeypatch.setattr(config, "get_auth_mode", lambda: "enabled")
     monkeypatch.setattr(config, "get_auth_verification_required", lambda: False)
-    response = client.post("/api/auth/signup", json={"email": _random_email(), "password": "password123"})
+    email = _random_email()
+
+    response = client.post("/api/auth/signup", json={"email": email, "password": "password123"})
+
     assert response.status_code == 200
     assert response.json()["status"] == "authenticated"
-    assert "chrollo_session" in response.cookies
+    session_token = response.cookies.get("chrollo_session")
+    assert session_token
+    _assert_session_turnover(
+        db_path,
+        email=email,
+        oldest_token="signup-oldest",
+        new_token=session_token,
+        expected_count=1,
+    )
 
 
 def test_verify_creates_session_and_marks_user(api_client):
     client, db_path, _, _ = api_client
     signup_response, email, _ = _signup_user(client)
     token = signup_response.json()["verification_token"]
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+    oldest_token = "verify-oldest"
+    _seed_session_tokens(db_path, user_id=user_id, tokens=[oldest_token, "verify-2", "verify-3", "verify-4"])
+
     verify_response = _verify_user(client, token)
 
     assert verify_response.json()["status"] == "authenticated"
-    assert verify_response.cookies.get("chrollo_session")
+    session_token = verify_response.cookies.get("chrollo_session")
+    assert session_token
 
     with closing(sqlite3.connect(db_path)) as conn:
         verified = conn.execute("SELECT is_verified FROM users WHERE email = ?", (email,)).fetchone()[0]
         assert verified == 1
-        session_count = conn.execute(
-            ("SELECT COUNT(*) FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)"),
-            (email,),
-        ).fetchone()[0]
-        assert session_count == 1
+    _assert_session_turnover(db_path, email=email, oldest_token=oldest_token, new_token=session_token)
 
 
 def test_unverified_login_requires_email(api_client):
@@ -744,12 +809,19 @@ def test_unverified_login_requires_email(api_client):
 
 
 def test_login_sets_cookie_after_verification(api_client):
-    client, _, _, _ = api_client
+    client, db_path, _, _ = api_client
     email, password, _ = _create_and_verify_account(client)
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+    oldest_token = _reset_user_sessions(db_path, user_id=user_id) or "login-oldest"
+    _seed_session_tokens(db_path, user_id=user_id, tokens=[oldest_token, "login-2", "login-3", "login-4"])
+
     login_response = client.post("/api/auth/login", json={"email": email, "password": password})
 
     assert login_response.json()["status"] == "authenticated"
-    assert login_response.cookies.get("chrollo_session")
+    session_token = login_response.cookies.get("chrollo_session")
+    assert session_token
+    _assert_session_turnover(db_path, email=email, oldest_token=oldest_token, new_token=session_token)
 
 
 def test_logout_invalidates_cached_session(api_client):
@@ -771,24 +843,21 @@ def test_logout_invalidates_cached_session(api_client):
     assert stale_response.status_code == 401
 
 
-def test_session_limit_returns_revoke_token(api_client):
-    client, _, _, _ = api_client
+def test_session_limit_turnover_keeps_login_authenticated(api_client):
+    client, db_path, _, _ = api_client
     email, password, _ = _create_and_verify_account(client)
-
-    for _ in range(3):
-        client.post("/api/auth/login", json={"email": email, "password": password})
+    with closing(sqlite3.connect(db_path)) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()[0]
+    oldest_token = _reset_user_sessions(db_path, user_id=user_id) or "session-limit-oldest"
+    _seed_session_tokens(db_path, user_id=user_id, tokens=[oldest_token, "limit-2", "limit-3", "limit-4"])
 
     limit_response = client.post("/api/auth/login", json={"email": email, "password": password})
-    data = limit_response.json()
-    assert data["status"] == "max_sessions"
-    assert data.get("revoke_token")
 
-    revoke_response = client.post("/api/auth/sessions/revoke-oldest", json={"revoke_token": data["revoke_token"]})
-    assert revoke_response.status_code == 200
-    assert revoke_response.json()["status"] == "verified"
-
-    retry = client.post("/api/auth/login", json={"email": email, "password": password})
-    assert retry.json()["status"] == "authenticated"
+    assert limit_response.status_code == 200
+    assert limit_response.json()["status"] == "authenticated"
+    session_token = limit_response.cookies.get("chrollo_session")
+    assert session_token
+    _assert_session_turnover(db_path, email=email, oldest_token=oldest_token, new_token=session_token)
 
 
 def test_password_reset_confirm_checks_token_before_password(api_client):
