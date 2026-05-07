@@ -51,7 +51,9 @@ def api_client(tmp_path, monkeypatch):
     monkeypatch.setattr("backend.app.main.USER_DATA_ROOT", user_data_root)
     with database.connect(str(db_path)) as conn:
         conn.execute(
-            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
+            (
+                "INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"
+            ),
             (1, "direct@example.com", "hash", "salt"),
         )
 
@@ -82,7 +84,13 @@ def _create_and_verify_account(client):
     return email, password, token
 
 
-def _seed_session_tokens(db_path: Path, *, user_id: int, tokens: list[str], expires_at: str = "2099-01-01T00:00:00+00:00") -> None:
+def _seed_session_tokens(
+    db_path: Path,
+    *,
+    user_id: int,
+    tokens: list[str],
+    expires_at: str = "2099-01-01T00:00:00+00:00",
+) -> None:
     with closing(sqlite3.connect(db_path)) as conn:
         for token in tokens:
             conn.execute(
@@ -756,6 +764,22 @@ def test_auth_me_bootstraps_local_user(api_client, monkeypatch):
     assert session_token
     _assert_session_turnover(db_path, email=local_email, oldest_token=oldest_token, new_token=session_token)
 
+    second_oldest_token = "bootstrap-2"
+    client.cookies.clear()
+    second_response = client.get("/api/auth/me")
+
+    assert second_response.status_code == 200
+    assert second_response.json()["status"] == "authenticated"
+    second_session_token = second_response.cookies.get("chrollo_session")
+    assert second_session_token
+    assert second_session_token != session_token
+    _assert_session_turnover(
+        db_path,
+        email=local_email,
+        oldest_token=second_oldest_token,
+        new_token=second_session_token,
+    )
+
 
 def test_signup_skips_verification_when_disabled(api_client, monkeypatch):
     client, db_path, _, _ = api_client
@@ -858,6 +882,12 @@ def test_session_limit_turnover_keeps_login_authenticated(api_client):
     session_token = limit_response.cookies.get("chrollo_session")
     assert session_token
     _assert_session_turnover(db_path, email=email, oldest_token=oldest_token, new_token=session_token)
+
+    client.cookies.set("chrollo_session", oldest_token, path="/")
+    stale_response = client.get("/api/books")
+
+    assert stale_response.status_code == 401
+    assert stale_response.json() == {"detail": "Invalid session"}
 
 
 def test_password_reset_confirm_checks_token_before_password(api_client):

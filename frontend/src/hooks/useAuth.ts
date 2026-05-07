@@ -10,7 +10,6 @@ export type AuthPayload = {
   verification_url?: string
   reset_token?: string
   reset_url?: string
-  revoke_token?: string
 }
 
 export type UseAuthOptions = {
