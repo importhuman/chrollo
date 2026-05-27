@@ -5,6 +5,9 @@
 
 ---
 
+## 📅 Log: 2026-05-27
+- [x] Fixed auth session turnover regressions in backend API tests and the frontend App test flow, unblocking `make check`.
+
 ## 📅 Log: 2026-03-04
 - [x] Add pillow as dependency to support Qwen models for image processing.
 - [x] Refreshed unified library after assistant-driven CRUD tool logs, with App test coverage and `make check` verification.
