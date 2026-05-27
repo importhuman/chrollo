@@ -1343,12 +1343,11 @@ describe('App', () => {
     expect(persistedBooks[0].metadata?.tags).toContain('favourites')
   })
 
-
   it('routes authenticated login responses straight into the app without a max-session branch', async () => {
     const user = userEvent.setup()
     let sessionChecked = false
 
-    const fetchStub = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+    const fetchStub = vi.fn((url: RequestInfo | URL) => {
       const resolvedUrl = typeof url === 'string' ? url : url.toString()
       if (resolvedUrl === '/api/config') {
         return Promise.resolve(
@@ -1382,7 +1381,7 @@ describe('App', () => {
 
     renderApp()
 
-    expect(await screen.findByRole('heading', { name: /sign in to chrollo/i })).toBeInTheDocument()
+    expect(await screen.findByText('AI-powered library assistant')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText(/email address/i), 'reader@example.com')
     await user.type(screen.getByLabelText(/^password$/i), 'password123')

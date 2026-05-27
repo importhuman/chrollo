@@ -51,9 +51,7 @@ def api_client(tmp_path, monkeypatch):
     monkeypatch.setattr("backend.app.main.USER_DATA_ROOT", user_data_root)
     with database.connect(str(db_path)) as conn:
         conn.execute(
-            (
-                "INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"
-            ),
+            ("INSERT INTO users (id, email, password_hash, password_salt, is_verified) VALUES (?, ?, ?, ?, 1)"),
             (1, "direct@example.com", "hash", "salt"),
         )
 
@@ -94,7 +92,11 @@ def _seed_session_tokens(
     with closing(sqlite3.connect(db_path)) as conn:
         for token in tokens:
             conn.execute(
-                "INSERT INTO sessions (user_id, session_token, expires_at, created_at) VALUES (?, ?, ?, datetime('now'))",
+                (
+                    "INSERT INTO sessions "
+                    "(user_id, session_token, expires_at, created_at) "
+                    "VALUES (?, ?, ?, datetime('now'))"
+                ),
                 (user_id, token, expires_at),
             )
         conn.commit()
@@ -103,7 +105,11 @@ def _seed_session_tokens(
 def _session_tokens_for_email(db_path: Path, email: str) -> list[str]:
     with closing(sqlite3.connect(db_path)) as conn:
         rows = conn.execute(
-            "SELECT session_token FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?) ORDER BY created_at ASC",
+            (
+                "SELECT session_token FROM sessions "
+                "WHERE user_id = (SELECT id FROM users WHERE email = ?) "
+                "ORDER BY created_at ASC"
+            ),
             (email,),
         ).fetchall()
     return [row[0] for row in rows]
@@ -754,7 +760,9 @@ def test_auth_me_bootstraps_local_user(api_client, monkeypatch):
     local_user_id = local_user[0] if local_user else 2
     local_email = local_user[1] if local_user else "local@chrollo.app"
     oldest_token = "bootstrap-oldest"
-    _seed_session_tokens(db_path, user_id=local_user_id, tokens=[oldest_token, "bootstrap-2", "bootstrap-3", "bootstrap-4"])
+    _seed_session_tokens(
+        db_path, user_id=local_user_id, tokens=[oldest_token, "bootstrap-2", "bootstrap-3", "bootstrap-4"]
+    )
 
     response = client.get("/api/auth/me")
 
