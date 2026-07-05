@@ -771,24 +771,84 @@ def test_logout_invalidates_cached_session(api_client):
     assert stale_response.status_code == 401
 
 
-def test_session_limit_returns_revoke_token(api_client):
-    client, _, _, _ = api_client
+def test_login_succeeds_with_fewer_than_four_active_sessions(api_client):
+    client, db_path, _, _ = api_client
     email, password, _ = _create_and_verify_account(client)
 
+    login_response = client.post("/api/auth/login", json={"email": email, "password": password})
+
+    assert login_response.status_code == 200
+    data = login_response.json()
+    assert data["status"] == "authenticated"
+    assert data["message"] == "Logged in"
+    assert login_response.cookies.get("chrollo_session")
+    with closing(sqlite3.connect(db_path)) as conn:
+        session_count = conn.execute(
+            "SELECT COUNT(*) FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)",
+            (email,),
+        ).fetchone()[0]
+    assert session_count == 2
+
+
+def test_login_with_four_active_sessions_evicts_oldest_session(api_client):
+    client, db_path, _, _ = api_client
+    signup_response, email, password = _signup_user(client)
+    verify_response = _verify_user(client, signup_response.json()["verification_token"])
+    oldest_token = verify_response.cookies.get("chrollo_session")
+    assert oldest_token
+
+    newer_tokens = []
     for _ in range(3):
-        client.post("/api/auth/login", json={"email": email, "password": password})
+        login_response = client.post("/api/auth/login", json={"email": email, "password": password})
+        assert login_response.status_code == 200
+        newer_tokens.append(login_response.cookies.get("chrollo_session"))
 
-    limit_response = client.post("/api/auth/login", json={"email": email, "password": password})
-    data = limit_response.json()
-    assert data["status"] == "max_sessions"
-    assert data.get("revoke_token")
+    rollover_response = client.post("/api/auth/login", json={"email": email, "password": password})
 
-    revoke_response = client.post("/api/auth/sessions/revoke-oldest", json={"revoke_token": data["revoke_token"]})
-    assert revoke_response.status_code == 200
-    assert revoke_response.json()["status"] == "verified"
+    assert rollover_response.status_code == 200
+    data = rollover_response.json()
+    assert data["status"] == "authenticated"
+    assert data["message"] == "Logged in"
+    replacement_token = rollover_response.cookies.get("chrollo_session")
+    assert replacement_token
+    assert replacement_token not in {oldest_token, *newer_tokens}
 
-    retry = client.post("/api/auth/login", json={"email": email, "password": password})
-    assert retry.json()["status"] == "authenticated"
+    with closing(sqlite3.connect(db_path)) as conn:
+        session_count = conn.execute(
+            "SELECT COUNT(*) FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)",
+            (email,),
+        ).fetchone()[0]
+        session_tokens = {
+            row[0]
+            for row in conn.execute(
+                "SELECT session_token FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)",
+                (email,),
+            ).fetchall()
+        }
+
+    assert session_count == 4
+    assert oldest_token not in session_tokens
+    assert set(newer_tokens).issubset(session_tokens)
+    assert replacement_token in session_tokens
+    assert "User " not in rollover_response.text
+    assert '"id"' not in rollover_response.text
+
+
+def test_evicted_oldest_session_is_unauthenticated(api_client):
+    client, _, _, _ = api_client
+    signup_response, email, password = _signup_user(client)
+    verify_response = _verify_user(client, signup_response.json()["verification_token"])
+    oldest_token = verify_response.cookies.get("chrollo_session")
+    assert oldest_token
+
+    for _ in range(4):
+        login_response = client.post("/api/auth/login", json={"email": email, "password": password})
+        assert login_response.status_code == 200
+
+    client.cookies.set("chrollo_session", oldest_token, path="/")
+    stale_response = client.get("/api/books")
+
+    assert stale_response.status_code == 401
 
 
 def test_password_reset_confirm_checks_token_before_password(api_client):
