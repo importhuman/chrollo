@@ -1342,4 +1342,58 @@ describe('App', () => {
     expect(persistedBooks[0].metadata?.genres).toContain('fiction')
     expect(persistedBooks[0].metadata?.tags).toContain('favourites')
   })
+
+  it('routes authenticated login responses straight into the app without a max-session branch', async () => {
+    const user = userEvent.setup()
+    let sessionChecked = false
+
+    const fetchStub = vi.fn((url: RequestInfo | URL) => {
+      const resolvedUrl = typeof url === 'string' ? url : url.toString()
+      if (resolvedUrl === '/api/config') {
+        return Promise.resolve(
+          createResponse({ auth_mode: 'enabled', auth_verification_required: true }),
+        )
+      }
+      if (resolvedUrl === '/api/auth/me') {
+        if (!sessionChecked) {
+          sessionChecked = true
+          return Promise.resolve(new Response(null, { status: 401 }))
+        }
+        return Promise.resolve(
+          createResponse({ status: 'authenticated', message: 'Session valid' }),
+        )
+      }
+      if (resolvedUrl === '/api/auth/login') {
+        return Promise.resolve(createResponse({ status: 'authenticated' }))
+      }
+      if (resolvedUrl === '/api/metadata/vocabulary') {
+        return Promise.resolve(createResponse(metadataVocabularyPayload))
+      }
+      if (resolvedUrl === '/api/books') {
+        return Promise.resolve(createResponse(mockBooks))
+      }
+      if (resolvedUrl === '/api/conversations') {
+        return Promise.resolve(createResponse([]))
+      }
+      return Promise.resolve(createResponse({}))
+    })
+    vi.stubGlobal('fetch', fetchStub)
+
+    renderApp()
+
+    expect(await screen.findByText('AI-powered library assistant')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/email address/i), 'reader@example.com')
+    await user.type(screen.getByLabelText(/^password$/i), 'password123')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(
+      await screen.findByRole('heading', { name: /how can i help you today\?/i }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/maximum session/i)).not.toBeInTheDocument()
+
+    const loginCalls = fetchStub.mock.calls.filter((call) => call[0] === '/api/auth/login')
+    expect(loginCalls).toHaveLength(1)
+    expect(fetchStub.mock.calls.some((call) => call[0] === '/api/books')).toBe(true)
+  })
 })

@@ -68,10 +68,6 @@ class TokenRecord:
     expires_at: str
 
 
-class SessionLimitError(Exception):
-    pass
-
-
 def create_user(
     conn: sqlite3.Connection,
     *,
@@ -111,7 +107,10 @@ def get_user_by_id(conn: sqlite3.Connection, user_id: int) -> Optional[sqlite3.R
 def _active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session]:
     rows = _fetch_rows(
         conn,
-        ("SELECT user_id, session_token, expires_at, created_at FROM sessions WHERE user_id = ?"),
+        (
+            "SELECT user_id, session_token, expires_at, created_at "
+            "FROM sessions WHERE user_id = ? ORDER BY created_at ASC"
+        ),
         [str(user_id)],
     )
     now = _now()
@@ -137,7 +136,7 @@ def list_active_sessions(conn: sqlite3.Connection, user_id: int) -> list[Session
 def create_session(conn: sqlite3.Connection, *, user_id: int, token: str, expires_at: str) -> Session:
     active = _active_sessions(conn, user_id)
     if len(active) >= _SESSION_LIMIT:
-        raise SessionLimitError(f"User {user_id} already has {_SESSION_LIMIT} active sessions")
+        delete_session(conn, active[0].token)
 
     created_at = _now().isoformat()
     conn.execute(
@@ -173,19 +172,6 @@ def delete_session(conn: sqlite3.Connection, token: str) -> None:
         "DELETE FROM sessions WHERE session_token = ?",
         (token,),
     )
-
-
-def revoke_oldest_session(conn: sqlite3.Connection, user_id: int) -> bool:
-    row = _fetch_row(
-        conn,
-        ("SELECT session_token FROM sessions WHERE user_id = ? ORDER BY created_at ASC LIMIT 1"),
-        [user_id],
-    )
-    if row is None:
-        return False
-
-    delete_session(conn, row["session_token"])
-    return True
 
 
 _TOKEN_TABLES = {
@@ -253,11 +239,11 @@ def _get_active_token_for_user(conn: sqlite3.Connection, table_key: str, user_id
 
 
 def get_active_email_verification_token(conn: sqlite3.Connection, user_id: int) -> Optional[TokenRecord]:
-    return _get_active_token_for_user(conn, "email", user_id)
+    return _get_active_token_for_user(conn, "email")
 
 
 def get_active_password_reset_token(conn: sqlite3.Connection, user_id: int) -> Optional[TokenRecord]:
-    return _get_active_token_for_user(conn, "reset", user_id)
+    return _get_active_token_for_user(conn, "reset")
 
 
 def mark_user_verified(conn: sqlite3.Connection, user_id: int) -> None:
